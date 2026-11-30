@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin dashboard — Savora</title>
+    <title>Admin Dashboard — Savora Fine Dining</title>
     <script src="/assets/js/common/theme.js"></script>
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
     <link rel="stylesheet" href="/assets/css/public/home.css?v=4">
@@ -772,7 +772,7 @@
 
                 <div class="feedback-search-row">
                     <label for="feedback-search" class="sr-only">Search feedback</label>
-                    <input type="search" id="feedback-search" class="pasgo-control" placeholder="Search name, Gmail, code or message..." maxlength="200">
+                    <input type="search" id="feedback-search" class="pasgo-control" placeholder="Search name, email, code or message..." maxlength="200">
                 </div>
 
                 <div id="feedback-messages" class="fb-thread-list"></div>
@@ -784,14 +784,14 @@
                 </nav>
             </div>
 
-            <!-- Right Pane: Detail & Gmail Reply Thread -->
+            <!-- Right Pane: Detail & Email Reply Thread -->
             <div class="admin-panel feedback-detail-pane" id="feedback-detail-pane">
                 <div class="fb-detail-empty" id="fb-detail-empty">
                     <div class="fb-detail-empty__icon">
                         <svg class="adm-svg" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
                     </div>
                     <h3>Select a guest feedback</h3>
-                    <p>Choose a message from the inbox on the left to read the full feedback, inspect any sent reply, or respond directly to the guest’s Gmail.</p>
+                    <p>Choose a message from the inbox on the left to read the full feedback, inspect any sent reply, or respond directly to the guest’s email.</p>
                 </div>
 
                 <div id="fb-detail-content" hidden>
@@ -805,7 +805,7 @@
                                     <span class="adm-badge" id="fb-detail-status-badge">PENDING</span>
                                 </div>
                                 <div class="fb-detail-meta">
-                                    <a id="fb-detail-email" href="#">guest@gmail.com</a>
+                                    <a id="fb-detail-email" href="#">guest@example.com</a>
                                     <span>&bull;</span>
                                     <time id="fb-detail-time"></time>
                                 </div>
@@ -835,18 +835,18 @@
                         <div class="fb-bubble fb-bubble--admin" id="fb-saved-reply-card" hidden>
                             <div class="fb-bubble__head">
                                 <span>✦ Official Reply from Savora</span>
-                                <span class="adm-badge" id="fb-reply-email-badge">Sent to Gmail</span>
+                                <span class="adm-badge" id="fb-reply-email-badge">Sent to Email</span>
                             </div>
                             <p class="fb-bubble__body" id="fb-saved-reply-body"></p>
                             <div class="fb-bubble__foot" id="fb-saved-reply-meta"></div>
                         </div>
                     </div>
 
-                    <!-- Reply Composer (Sends to Guest's Gmail) -->
+                    <!-- Reply Composer (Sends to Guest's Email) -->
                     <form id="fb-reply-form" class="fb-reply-composer">
                         <div class="fb-reply-composer__head">
-                            <label for="fb-reply-input" id="fb-reply-heading">Reply via Gmail</label>
-                            <span class="fb-recipient-pill" id="fb-recipient-pill">To: guest@gmail.com</span>
+                            <label for="fb-reply-input" id="fb-reply-heading">Reply via Email</label>
+                            <span class="fb-recipient-pill" id="fb-recipient-pill">To: guest@example.com</span>
                         </div>
 
                         <div class="fb-quick-templates" aria-label="Quick reply templates">
@@ -856,16 +856,16 @@
                         </div>
 
                         <textarea id="fb-reply-input" class="pasgo-control fb-reply-textarea" rows="5"
-                                  placeholder="Write your official response here. Clicking Send will save the reply and email it directly to the guest's Gmail address..."
+                                  placeholder="Write your official response here. Clicking Send will save the reply and email it directly to the guest's email address..."
                                   maxlength="10000" required></textarea>
 
                         <div id="fb-reply-alert" class="fb-reply-alert" hidden></div>
 
                         <div class="fb-reply-actions">
-                            <span class="fb-reply-hint">Delivered to the guest’s Gmail &amp; visible in Feedback Reply Lookup.</span>
+                            <span class="fb-reply-hint">Delivered to the guest’s email &amp; visible in Feedback Reply Lookup.</span>
                             <button type="submit" class="btn btn-primary" id="btn-fb-send-reply" style="display:inline-flex;align-items:center;gap:7px;">
                                 <svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                                <span id="btn-fb-send-reply-label">Send Reply to Guest Gmail</span>
+                                <span id="btn-fb-send-reply-label">Send Reply to Guest Email</span>
                             </button>
                         </div>
                     </form>
@@ -1055,6 +1055,6 @@
 
 
 <script src="/assets/js/common/api.js?v=3"></script>
-<script src="/assets/js/admin/admin.js?v=17"></script>
+<script src="/assets/js/admin/admin.js?v=18"></script>
 </body>
 </html>

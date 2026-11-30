@@ -49,8 +49,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Throwable.class)
     public ResponseEntity<ApiResponse<Void>> handleUnexpected(Throwable ex) {
         ex.printStackTrace();
-        String msg = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.error("COMMON_500", "Server error: " + msg));
+                .body(ApiResponse.error("COMMON_500", "An unexpected error occurred. Please try again later."));
     }
 }

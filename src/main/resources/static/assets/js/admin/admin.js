@@ -1421,7 +1421,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const mailBadge = $('fb-reply-email-badge');
                 if (mailBadge) {
                     mailBadge.className = `adm-badge ${item.emailSent ? 'adm-badge-green' : 'adm-badge-amber'}`;
-                    mailBadge.innerHTML = `${item.emailSent ? SVG_ICONS.mail : SVG_ICONS.alert} <span>${item.emailSent ? 'Sent to Guest Gmail' : 'Gmail Delivery Pending/Failed'}</span>`;
+                    mailBadge.innerHTML = `${item.emailSent ? SVG_ICONS.mail : SVG_ICONS.alert} <span>${item.emailSent ? 'Sent to Guest Email' : 'Email Delivery Pending/Failed'}</span>`;
                 }
             } else {
                 savedCard.hidden = true;
@@ -1429,7 +1429,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if ($('fb-reply-heading')) {
-            $('fb-reply-heading').textContent = isReplied ? 'Update & Resend Reply via Gmail' : 'Reply via Gmail';
+            $('fb-reply-heading').textContent = isReplied ? 'Update & Resend Reply via Email' : 'Reply via Email';
         }
         if ($('fb-recipient-pill')) {
             $('fb-recipient-pill').textContent = `To: ${item.email || 'guest'}`;
@@ -1438,7 +1438,7 @@ document.addEventListener('DOMContentLoaded', () => {
             $('fb-reply-input').value = isReplied && item.adminReply ? item.adminReply : '';
         }
         if ($('btn-fb-send-reply')) {
-            $('btn-fb-send-reply').innerHTML = `${SVG_ICONS.send} <span id="btn-fb-send-reply-label">${isReplied ? 'Resend Reply to Guest Gmail' : 'Send Reply to Guest Gmail'}</span>`;
+            $('btn-fb-send-reply').innerHTML = `${SVG_ICONS.send} <span id="btn-fb-send-reply-label">${isReplied ? 'Resend Reply to Guest Email' : 'Send Reply to Guest Email'}</span>`;
         }
         renderedDetailFeedbackId = item.id;
     }
@@ -1611,7 +1611,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (alertBox) alertBox.hidden = true;
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = `${SVG_ICONS.send} <span id="btn-fb-send-reply-label">Sending to Gmail…</span>`;
+            btn.innerHTML = `${SVG_ICONS.send} <span id="btn-fb-send-reply-label">Sending Email…</span>`;
         }
 
         try {
@@ -1644,7 +1644,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (btn) {
                 btn.disabled = false;
                 const current = getSelectedFeedback();
-                btn.innerHTML = `${SVG_ICONS.send} <span id="btn-fb-send-reply-label">${current?.status === 'REPLIED' ? 'Resend Reply to Guest Gmail' : 'Send Reply to Guest Gmail'}</span>`;
+                btn.innerHTML = `${SVG_ICONS.send} <span id="btn-fb-send-reply-label">${current?.status === 'REPLIED' ? 'Resend Reply to Guest Email' : 'Send Reply to Guest Email'}</span>`;
             }
         }
     });
