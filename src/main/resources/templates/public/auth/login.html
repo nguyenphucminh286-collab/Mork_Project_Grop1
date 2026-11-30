@@ -6,7 +6,7 @@
     <title>Sign In — Savora Fine Dining &amp; Restaurant</title>
     <script src="/assets/js/common/theme.js"></script>
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
-    <link rel="stylesheet" href="/assets/css/public/login.css?v=2">
+    <link rel="stylesheet" href="/assets/css/public/login.css?v=3">
 </head>
 <body>
     <div th:replace="~{fragments/header :: siteHeader}"></div>
@@ -75,6 +75,7 @@
                     <div class="auth-alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
                     <div class="auth-alert" th:if="${param.error}">Social login failed.</div>
                     <div class="auth-alert" th:if="${param.locked}">Your account has been locked by the Administrator. Please contact Savora support.</div>
+                    <div class="auth-alert auth-alert--success" th:if="${param.reset}">Password updated successfully! Please sign in with your new password.</div>
 
 
                     <!-- Email & Password Form -->
@@ -96,7 +97,7 @@
                         <div class="form-group">
                             <div class="form-label-row">
                                 <label for="password">Password</label>
-                                <a href="javascript:void(0)" class="forgot-link" id="forgot-password-link">Forgot password?</a>
+                                <a href="/forgot-password" class="forgot-link" id="forgot-password-link">Forgot password?</a>
                             </div>
                             <div class="input-group">
                                 <span class="input-icon">
@@ -154,7 +155,9 @@
         </div>
     </main>
 
-    <div th:replace="~{fragments/footer :: siteFooter}"></div>
+    <th:block th:with="hideChatbot=true">
+        <div th:replace="~{fragments/footer :: siteFooter}"></div>
+    </th:block>
 
     
     
@@ -166,6 +169,16 @@
                   document.addEventListener('DOMContentLoaded', () => {
                     const t = document.getElementById('theme-toggle');
                     if (t && window.SavoraTheme) SavoraTheme.bind(t);
+                    const forgotLink = document.getElementById('forgot-password-link');
+                    const emailInput = document.getElementById('email');
+                    if (forgotLink && emailInput) {
+                      forgotLink.addEventListener('click', () => {
+                        const typed = (emailInput.value || '').trim();
+                        if (typed) {
+                          forgotLink.href = '/forgot-password?email=' + encodeURIComponent(typed);
+                        }
+                      });
+                    }
                   });
                 </script></body>
 </html>

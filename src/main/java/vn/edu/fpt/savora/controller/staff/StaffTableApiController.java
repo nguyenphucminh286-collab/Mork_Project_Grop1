@@ -41,7 +41,7 @@ public class StaffTableApiController {
             HttpSession session
     ) {
         Integer userId = session != null ? (Integer) session.getAttribute("userId") : null;
-        QrTableSessionResponse updated = qrOrderService.submitQrOrder(request, userId);
+        QrTableSessionResponse updated = qrOrderService.submitQrOrder(request, userId, true);
         return ApiResponse.ok("Added dishes to table " + request.getTableCode() + "!", updated);
     }
 
@@ -60,11 +60,34 @@ public class StaffTableApiController {
     @PostMapping("/tables/{tableCode}/status")
     public ApiResponse<QrTableSessionResponse> updateTableStatus(
             @PathVariable String tableCode,
-            @RequestBody Map<String, String> payload
+            @RequestBody Map<String, Object> payload,
+            HttpSession session
     ) {
-        String action = payload != null ? payload.get("action") : "";
-        QrTableSessionResponse updated = qrOrderService.updateTableStatusByWaiter(tableCode, action);
+        String action = payload != null && payload.get("action") != null ? String.valueOf(payload.get("action")) : "";
+        Integer reservationId = null;
+        if (payload != null && payload.get("reservationId") != null) {
+            try {
+                reservationId = Integer.parseInt(String.valueOf(payload.get("reservationId")));
+            } catch (NumberFormatException ignored) {
+                throw new IllegalArgumentException("Invalid reservationId.");
+            }
+        }
+        Integer staffId = session != null ? (Integer) session.getAttribute("userId") : null;
+        QrTableSessionResponse updated = qrOrderService.updateTableStatusByWaiter(tableCode, action, reservationId, staffId);
         return ApiResponse.ok("Updated table " + tableCode + " status.", updated);
+    }
+
+    @PostMapping("/tables/{tableCode}/voucher")
+    public ApiResponse<QrTableSessionResponse> applyVoucherToTable(
+            @PathVariable String tableCode,
+            @RequestBody(required = false) Map<String, String> payload
+    ) {
+        String voucherCode = payload != null ? payload.get("voucherCode") : null;
+        QrTableSessionResponse updated = qrOrderService.applyVoucherToTableOrder(tableCode, voucherCode);
+        String msg = (voucherCode != null && !voucherCode.isBlank())
+                ? "Applied voucher " + voucherCode.trim().toUpperCase() + " to Table " + tableCode + "!"
+                : "Removed voucher from Table " + tableCode + ".";
+        return ApiResponse.ok(msg, updated);
     }
 
     @PostMapping("/tables/{tableCode}/checkout")
@@ -74,8 +97,12 @@ public class StaffTableApiController {
             HttpSession session
     ) {
         String paymentMethod = payload != null ? payload.get("paymentMethod") : "CASH";
+        boolean hasVoucherKey = payload != null && payload.containsKey("voucherCode");
+        String voucherCode = hasVoucherKey ? payload.get("voucherCode") : null;
         Integer cashierId = session != null ? (Integer) session.getAttribute("userId") : null;
-        QrTableSessionResponse updated = qrOrderService.checkoutTableOrder(tableCode, paymentMethod, cashierId);
+        QrTableSessionResponse updated = hasVoucherKey
+                ? qrOrderService.checkoutTableOrder(tableCode, paymentMethod, voucherCode, true, cashierId)
+                : qrOrderService.checkoutTableOrder(tableCode, paymentMethod, null, false, cashierId);
         return ApiResponse.ok("Bill paid & closed for Table " + tableCode + "!", updated);
     }
 

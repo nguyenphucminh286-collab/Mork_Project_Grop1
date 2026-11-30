@@ -1,5 +1,5 @@
 /* ===== SAVORA RESTAURANT - GLOBAL CSS ===== */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
 :root {
     color-scheme: light;
@@ -216,26 +216,34 @@ img {
 }
 
 .theme-toggle {
-    display: grid;
-    place-items: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex: 0 0 42px;
     width: 42px;
     height: 42px;
     border: 1px solid var(--border-color);
     border-radius: 50%;
     background: var(--bg-white);
-    color: var(--primary-dark);
+    color: var(--text-main);
     cursor: pointer;
-    font: 1.3rem/1 system-ui, sans-serif;
+    transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
 }
 
 .theme-toggle:hover {
     border-color: var(--primary-color);
+    color: var(--primary-color);
 }
 
 .theme-toggle:focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: 3px;
+}
+
+.theme-toggle__moon,
+.theme-toggle__sun {
+    display: block;
+    flex-shrink: 0;
 }
 
 .theme-toggle__sun,
@@ -244,7 +252,211 @@ img {
 }
 
 [data-theme="dark"] .theme-toggle__sun {
-    display: inline;
+    display: block;
+}
+
+/* ===== Merged Navbar User Pill (Sample 4B across all roles) ===== */
+.header-user-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-white);
+    box-shadow: 0 2px 10px rgba(24, 21, 18, 0.05);
+}
+
+.header-user-pill__theme.theme-toggle {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.header-user-pill__theme.theme-toggle:hover {
+    background: var(--subtle-surface);
+    color: var(--primary-color);
+}
+
+.header-user-pill__sep {
+    width: 1px;
+    height: 22px;
+    background: var(--border-color);
+    margin: 0 4px;
+    flex-shrink: 0;
+}
+
+.header-user-menu {
+    position: relative;
+}
+
+.header-user-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 10px 3px 4px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-main);
+    font-family: var(--font-main);
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.header-user-trigger:hover,
+.header-user-trigger[aria-expanded="true"] {
+    background: var(--subtle-surface);
+}
+
+.header-user-trigger:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.header-user-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--brand-fill) 0%, #8f4223 100%);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.header-user-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.15;
+    text-align: left;
+}
+
+.header-user-name {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.header-user-role {
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--primary-color);
+    text-transform: uppercase;
+}
+
+.header-user-chevron {
+    color: var(--text-muted);
+    transition: transform 0.2s ease;
+    flex-shrink: 0;
+}
+
+.header-user-trigger[aria-expanded="true"] .header-user-chevron {
+    transform: rotate(180deg);
+}
+
+.header-user-dropdown {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 10px);
+    min-width: 210px;
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-white);
+    box-shadow: var(--shadow-lg);
+    z-index: 1500;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.header-user-dropdown[hidden] {
+    display: none !important;
+}
+
+.header-user-dropdown__form {
+    margin: 0;
+}
+
+.header-user-dropdown__item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 12px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-main);
+    font-family: var(--font-main);
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.header-user-dropdown__item:hover {
+    background: var(--subtle-surface);
+    color: var(--primary-color);
+}
+
+.header-user-dropdown__item--danger {
+    color: var(--danger-color);
+}
+
+.header-user-dropdown__item--danger:hover {
+    background: rgba(198, 40, 40, 0.1);
+    color: var(--danger-color);
+}
+
+.header-user-dropdown__divider {
+    height: 1px;
+    background: var(--border-color);
+    margin: 4px 6px;
+}
+
+/* ===== Refresh Icon Button (Sample 2B) ===== */
+.btn-icon-refresh {
+    width: 38px;
+    height: 38px;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.btn-icon-refresh svg {
+    transition: transform 0.25s ease;
+}
+
+.btn-icon-refresh:hover svg {
+    transform: rotate(35deg);
+}
+
+.btn-icon-refresh.is-refreshing svg {
+    animation: savoraRefreshSpin 0.7s linear infinite;
+}
+
+@keyframes savoraRefreshSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
 }
 
 /* ===== Buttons & Badges ===== */
@@ -387,6 +599,9 @@ img {
         flex-wrap: wrap;
         gap: 8px;
     }
+    .header-user-name {
+        max-width: 110px;
+    }
     .footer__inner {
         grid-template-columns: 1fr;
     }
@@ -408,27 +623,29 @@ img {
 .savora-chat-launcher {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 11px 18px;
-    border-radius: 999px;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    padding: 0;
+    border-radius: 50%;
     border: 1.5px solid rgba(244, 201, 131, 0.55);
     background: linear-gradient(135deg, #1b130f 0%, #8f4223 55%, #b85c38 100%);
     color: #fff8f0;
     font-family: var(--font-main);
-    font-size: 0.86rem;
-    font-weight: 800;
     cursor: pointer;
     box-shadow: 0 10px 26px rgba(24, 21, 18, 0.34);
     transition: transform 0.22s ease, box-shadow 0.22s ease;
 }
 
 .savora-chat-launcher:hover {
-    transform: translateY(-3px) scale(1.03);
+    transform: translateY(-3px) scale(1.05);
     box-shadow: 0 14px 32px rgba(184, 92, 56, 0.48);
 }
 
 .savora-chat-launcher__icon {
-    font-size: 1.15rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .savora-chat-window {

@@ -1,7 +1,67 @@
+/**
+ * SAVORA — Waiter Floor & Table Order Workspace
+ * 100% English UI, SVG iconography, Interactive KPI Filters,
+ * Segmented Inspector Tabs, Serve All Ready & Sticky Checkout
+ */
 document.addEventListener('DOMContentLoaded', () => {
     const $ = (id) => document.getElementById(id);
-    let allTables = [], allDishes = [], activeZone = 'ALL', activeStatus = 'ALL';
-    let selectedTableCode = null, currentSession = null;
+    let allTables = [];
+    let allDishes = [];
+    let activeZone = 'ALL';
+    let activeStatus = 'ALL';
+    let readyOnlyFilter = false;
+    let selectedTableCode = null;
+    let currentSession = null;
+
+    // Inspector UI state preserved across 3s auto-sync refreshes
+    let activeInspTab = 'bookings'; // 'bookings' | 'orders' | 'add'
+    let activeDishCategory = 'ALL';
+    const quickQtyMap = new Map();
+    const QR_STORAGE_KEY = 'savora_waiter_qr_cache_v1';
+    const generatedQrCache = new Map(); // orderCode -> { amount, url }
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(QR_STORAGE_KEY) || '{}');
+        Object.entries(saved).forEach(([k, v]) => {
+            if (v && typeof v.amount === 'number' && typeof v.url === 'string') {
+                generatedQrCache.set(k, v);
+            }
+        });
+    } catch (_) {}
+    const persistQrCache = () => {
+        try {
+            sessionStorage.setItem(QR_STORAGE_KEY, JSON.stringify(Object.fromEntries(generatedQrCache)));
+        } catch (_) {}
+    };
+    let currentBillOrderCode = '';
+    let currentBillAmount = 0;
+    let qrGenerated = false;
+    let pendingVietQrUrl = '';
+    let currentModalHasUnserved = false;
+    let confirmModalAction = null;
+
+    const W_SVG = {
+        pin: '<svg class="w-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
+        users: '<svg class="w-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        calendar: '<svg class="w-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>',
+        receipt: '<svg class="w-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>',
+        bell: '<svg class="w-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+        clock: '<svg class="w-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+        sparkles: '<svg class="w-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>',
+        ticket: '<svg class="w-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>',
+        note: '<svg class="w-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+        trash: '<svg class="w-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+        check: '<svg class="w-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+        xCircle: '<svg class="w-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+        seat: '<svg class="w-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>',
+        broom: '<svg class="w-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 11 9-9"/><path d="M14.6 12.6c.8.8.9 2.1.2 3L10 22l-8-8 6.4-4.8c.9-.7 2.2-.6 3 .2Z"/></svg>'
+    };
+
+    const escapeHtml = (value) => String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 
     const showToast = (msg) => {
         const toast = $('home-toast');
@@ -23,48 +83,232 @@ document.addEventListener('DOMContentLoaded', () => {
         box.style.display = 'block';
     };
 
+    const openConfirmModal = (title, desc, confirmLabel, onConfirm) => {
+        const modal = $('waiter-confirm-modal');
+        if (!modal) {
+            if (onConfirm) onConfirm();
+            return;
+        }
+        if ($('waiter-confirm-title')) $('waiter-confirm-title').textContent = title || 'Confirm Action';
+        if ($('waiter-confirm-desc')) $('waiter-confirm-desc').textContent = desc || '';
+        if ($('btn-waiter-confirm-ok')) $('btn-waiter-confirm-ok').textContent = confirmLabel || 'Confirm';
+        confirmModalAction = onConfirm;
+        modal.style.display = 'flex';
+    };
+
+    $('btn-waiter-confirm-cancel')?.addEventListener('click', () => {
+        if ($('waiter-confirm-modal')) $('waiter-confirm-modal').style.display = 'none';
+        confirmModalAction = null;
+    });
+
+    $('btn-waiter-confirm-ok')?.addEventListener('click', async () => {
+        const fn = confirmModalAction;
+        confirmModalAction = null;
+        if ($('waiter-confirm-modal')) $('waiter-confirm-modal').style.display = 'none';
+        if (fn) await fn();
+    });
+
+    const invokeTableStatusAction = async (tableCode, action, reservationId = null, successToast = null) => {
+        showAlert(null);
+        const res = await SavoraApp.fetchApi(`/api/staff/tables/${encodeURIComponent(tableCode)}/status`, {
+            method: 'POST',
+            body: JSON.stringify({
+                action,
+                reservationId
+            })
+        });
+        currentSession = res.data;
+        if (successToast) showToast(successToast);
+        await loadFloorTables(false);
+        return res.data;
+    };
+
+    const switchInspectorTab = (tabName) => {
+        activeInspTab = tabName;
+        ['orders', 'add', 'bookings'].forEach((name) => {
+            const pane = $(`insp-pane-${name}`);
+            if (pane) pane.hidden = name !== activeInspTab;
+        });
+        document.querySelectorAll('.waiter-insp-tab').forEach((btn) => {
+            const match = btn.dataset.inspTab === activeInspTab;
+            btn.classList.toggle('active', match);
+            btn.setAttribute('aria-selected', String(match));
+        });
+    };
+
+    const renderDishCategories = () => {
+        const box = $('waiter-dish-cats');
+        if (!box) return;
+        const cats = [...new Set(allDishes.map((d) => d.categoryName).filter(Boolean))];
+        if (activeDishCategory !== 'ALL' && !cats.includes(activeDishCategory)) {
+            activeDishCategory = 'ALL';
+        }
+        box.innerHTML = [
+            `<button type="button" class="waiter-cat-pill ${activeDishCategory === 'ALL' ? 'active' : ''}" data-cat="ALL">All</button>`,
+            ...cats.map((c) => `
+                <button type="button" class="waiter-cat-pill ${activeDishCategory === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">
+                    ${escapeHtml(c)}
+                </button>`)
+        ].join('');
+
+        box.querySelectorAll('.waiter-cat-pill').forEach((pill) => {
+            pill.onclick = () => {
+                activeDishCategory = pill.dataset.cat || 'ALL';
+                renderDishCategories();
+                renderQuickMenu();
+            };
+        });
+    };
+
+    const renderQuickMenu = () => {
+        const listEl = $('waiter-quick-menu');
+        if (!listEl) return;
+
+        const q = ($('waiter-dish-search')?.value || '').trim().toLowerCase();
+        const filtered = allDishes.filter((d) => {
+            const matchCat = activeDishCategory === 'ALL' || d.categoryName === activeDishCategory;
+            const matchQ = !q || [d.dishName, d.categoryName].filter(Boolean).join(' ').toLowerCase().includes(q);
+            return matchCat && matchQ;
+        });
+
+        if (!filtered.length) {
+            listEl.innerHTML = '<div style="text-align:center;padding:20px;font-size:0.8rem;color:var(--text-muted);">No menu dishes match your search.</div>';
+            return;
+        }
+
+        listEl.innerHTML = filtered.map((d) => {
+            const price = d.discountPrice || d.price;
+            const qty = quickQtyMap.get(d.dishId) || 1;
+            return `
+                <div class="waiter-quick-dish-row">
+                    <div class="waiter-quick-dish-info">
+                        <div class="waiter-quick-dish-name">${escapeHtml(d.dishName)}</div>
+                        <div class="waiter-quick-dish-meta">
+                            ${escapeHtml(d.categoryName || 'Menu')} • <strong>${SavoraApp.formatCurrency(price)}</strong>
+                        </div>
+                    </div>
+                    <div class="waiter-quick-dish-actions">
+                        <div class="waiter-qty-stepper">
+                            <button type="button" class="waiter-qty-step-btn" data-step="-1" data-id="${d.dishId}" aria-label="Decrease quantity">−</button>
+                            <span class="waiter-qty-val">${qty}</span>
+                            <button type="button" class="waiter-qty-step-btn" data-step="1" data-id="${d.dishId}" aria-label="Increase quantity">+</button>
+                        </div>
+                        <button type="button" class="btn-quick-add-dish" data-id="${d.dishId}">Add</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        listEl.querySelectorAll('.waiter-qty-step-btn').forEach((btn) => {
+            btn.onclick = () => {
+                const id = Number(btn.dataset.id);
+                const delta = Number(btn.dataset.step);
+                const nextQty = Math.max(1, Math.min(20, (quickQtyMap.get(id) || 1) + delta));
+                quickQtyMap.set(id, nextQty);
+                renderQuickMenu();
+            };
+        });
+
+        listEl.querySelectorAll('.btn-quick-add-dish').forEach((btn) => {
+            btn.onclick = async () => {
+                if (!selectedTableCode) {
+                    showAlert('Please select a dining table first.');
+                    return;
+                }
+                const dishId = Number(btn.dataset.id);
+                const quantity = quickQtyMap.get(dishId) || 1;
+                const note = $('waiter-dish-note')?.value.trim() || null;
+
+                btn.disabled = true;
+                btn.textContent = 'Adding...';
+                showAlert(null);
+                try {
+                    const res = await SavoraApp.fetchApi('/api/staff/tables/order', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            tableCode: selectedTableCode,
+                            items: [{ dishId, quantity, note }]
+                        })
+                    });
+                    currentSession = res.data;
+                    quickQtyMap.set(dishId, 1);
+                    if ($('waiter-dish-note')) $('waiter-dish-note').value = '';
+                    showToast(`Added dish to Table ${selectedTableCode}!`);
+                    switchInspectorTab('orders');
+                    await loadFloorTables(false);
+                } catch (err) {
+                    showAlert(err.message);
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = 'Add';
+                }
+            };
+        });
+    };
+
     const loadMenuDishes = async () => {
         try {
             const res = await SavoraApp.fetchApi('/api/public/pasgo/menu');
             allDishes = res.data || [];
-            const sel = $('waiter-dish-select');
-            if (sel) {
-                sel.innerHTML = allDishes.map((d) => {
-                    const price = d.discountPrice || d.price;
-                    return `<option value="${d.dishId}">${d.dishName} — ${SavoraApp.formatCurrency(price)}</option>`;
-                }).join('');
-            }
+            renderDishCategories();
+            renderQuickMenu();
         } catch (_) {}
     };
 
-    const loadFloorTables = async () => {
+    const pickDefaultTabForTable = (sessionData) => {
+        if (!sessionData) return 'bookings';
+        if (sessionData.placedItems && sessionData.placedItems.length > 0) return 'orders';
+        return 'bookings';
+    };
+
+    const loadFloorTables = async (chooseSmartTab = false) => {
         try {
             const res = await SavoraApp.fetchApi('/api/staff/tables');
             allTables = res.data || [];
-            updateKpis();
+            updateKpisAndFilterUi();
             renderZonePills();
             renderTableGrid();
 
             if (!selectedTableCode && allTables.length) {
-                const firstOccupiedOrReserved = allTables.find((t) => t.status === 'OCCUPIED' || t.status === 'RESERVED');
-                selectedTableCode = (firstOccupiedOrReserved || allTables[0]).tableCode;
+                const firstActive = allTables.find((t) => (t.readyItemsCount || 0) > 0)
+                    || allTables.find((t) => t.status === 'OCCUPIED' || t.status === 'RESERVED');
+                selectedTableCode = (firstActive || allTables[0]).tableCode;
+                chooseSmartTab = true;
             }
             if (selectedTableCode) {
-                await loadSelectedTableSession(selectedTableCode);
+                await loadSelectedTableSession(selectedTableCode, chooseSmartTab);
             }
         } catch (err) {
             showAlert(err.message);
         }
     };
 
-    const updateKpis = () => {
+    const updateKpisAndFilterUi = () => {
         const countBy = (st) => allTables.filter((t) => t.status === st).length;
-        const readyTotal = allTables.reduce((sum, t) => sum + (t.readyItemsCount || 0), 0);
+        const readyDishesTotal = allTables.reduce((sum, t) => sum + (t.readyItemsCount || 0), 0);
+        const readyTablesTotal = allTables.filter((t) => (t.readyItemsCount || 0) > 0).length;
+
         if ($('kpi-available')) $('kpi-available').textContent = String(countBy('AVAILABLE'));
         if ($('kpi-reserved')) $('kpi-reserved').textContent = String(countBy('RESERVED'));
         if ($('kpi-occupied')) $('kpi-occupied').textContent = String(countBy('OCCUPIED'));
         if ($('kpi-cleaning')) $('kpi-cleaning').textContent = String(countBy('CLEANING'));
-        if ($('kpi-ready-dishes')) $('kpi-ready-dishes').textContent = String(readyTotal);
+        if ($('kpi-ready-dishes')) $('kpi-ready-dishes').textContent = String(readyDishesTotal);
+        if ($('waiter-ready-tables-cnt')) $('waiter-ready-tables-cnt').textContent = String(readyTablesTotal);
+
+        const readyBtn = $('btn-waiter-ready-filter');
+        if (readyBtn) {
+            readyBtn.classList.toggle('active', readyOnlyFilter);
+            readyBtn.setAttribute('aria-pressed', String(readyOnlyFilter));
+        }
+
+        document.querySelectorAll('.waiter-kpi').forEach((card) => {
+            const st = card.dataset.kpiStatus;
+            const active = st === 'READY_ONLY'
+                ? readyOnlyFilter
+                : (!readyOnlyFilter && activeStatus === st);
+            card.classList.toggle('active', active);
+            card.setAttribute('aria-pressed', String(active));
+        });
     };
 
     const renderZonePills = () => {
@@ -75,7 +319,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         box.innerHTML = [
             `<button type="button" class="zone-pill ${activeZone === 'ALL' ? 'active' : ''}" data-zone="ALL">All Zones (${allTables.length})</button>`,
-            ...zones.map((z) => `<button type="button" class="zone-pill ${activeZone === z ? 'active' : ''}" data-zone="${z}">${z}</button>`)
+            ...zones.map((z) => `<button type="button" class="zone-pill ${activeZone === z ? 'active' : ''}" data-zone="${escapeHtml(z)}">${escapeHtml(z)}</button>`)
         ].join('');
 
         box.querySelectorAll('.zone-pill').forEach((pill) => {
@@ -101,73 +345,81 @@ document.addEventListener('DOMContentLoaded', () => {
         return list.filter((r) => !r.reservationDate || r.reservationDate === todayIso);
     };
 
-    const parseSlotStartMinutes = (timeSlot) => {
-        if (!timeSlot) return 9999;
-        const match = String(timeSlot).match(/(\d{1,2}):(\d{2})/);
-        if (!match) return 9999;
-        return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
-    };
-
-    const pickClosestRealTimeBooking = (list) => {
-        const todayList = filterTodayBookings(list);
-        const activeList = todayList.filter(
-            (r) => r.status === 'SEATED' || r.status === 'CONFIRMED' || r.status === 'PENDING'
-        );
-        if (!activeList.length) return null;
-
-        const now = new Date();
-        const nowMins = now.getHours() * 60 + now.getMinutes();
-
-        return activeList.slice().sort((a, b) => {
-            if (a.status === 'SEATED' && b.status !== 'SEATED') return -1;
-            if (b.status === 'SEATED' && a.status !== 'SEATED') return 1;
-            const diffA = Math.abs(parseSlotStartMinutes(a.timeSlot) - nowMins);
-            const diffB = Math.abs(parseSlotStartMinutes(b.timeSlot) - nowMins);
-            return diffA - diffB;
-        })[0];
-    };
-
     const renderTableGrid = () => {
         const grid = $('waiter-table-grid');
         if (!grid) return;
 
         const filtered = allTables.filter((t) =>
             (activeZone === 'ALL' || t.area === activeZone) &&
-            (activeStatus === 'ALL' || t.status === activeStatus)
+            (activeStatus === 'ALL' || t.status === activeStatus) &&
+            (!readyOnlyFilter || (t.readyItemsCount || 0) > 0)
         );
+
+        if (!filtered.length) {
+            grid.innerHTML = '<div style="grid-column:1 / -1;text-align:center;padding:36px 14px;color:var(--text-muted);font-size:0.84rem;">No dining tables match the current filter.</div>';
+            return;
+        }
 
         grid.innerHTML = filtered.map((t) => {
             const isSel = t.tableCode === selectedTableCode;
-            const closestBooking = pickClosestRealTimeBooking(t.tableReservations);
+            const servingTagHtml = t.servingMode === 'WALK_IN'
+                ? `<div class="w-serving-tag w-serving-tag--walkin">${W_SVG.users}<span>SERVING: WALK-IN GUEST</span></div>`
+                : (t.servingMode === 'BOOKING'
+                    ? `<div class="w-serving-tag w-serving-tag--booking">${W_SVG.calendar}<span>SERVING: ${escapeHtml(t.reservationCode)} • ${escapeHtml(t.reservedCustomerName)}</span></div>`
+                    : (t.status === 'CLEANING' || t.status === 'MAINTENANCE'
+                        ? ''
+                        : `<div class="w-serving-tag ${t.walkInAllowed ? 'w-serving-tag--idle' : 'w-serving-tag--locked'}">${W_SVG.clock}<span>${t.walkInAllowed ? 'Walk-in Open (&ge;60m)' : 'Walk-in Locked (&lt;60m)'}</span></div>`));
+
+            const previewBooking = t.servingMode === 'BOOKING' && t.reservationCode
+                ? {
+                    code: t.reservationCode,
+                    slot: t.reservedTimeSlot,
+                    name: t.reservedCustomerName,
+                    label: 'Active Booking'
+                }
+                : (t.nextBookingCode
+                    ? {
+                        code: t.nextBookingCode,
+                        slot: t.nextBookingTimeSlot,
+                        name: t.nextBookingCustomerName,
+                        label: 'Next Booking'
+                    }
+                    : null);
+
             return `
-                <div class="w-table-card st-${t.status} ${isSel ? 'active-table' : ''}" data-code="${t.tableCode}">
+                <div class="w-table-card st-${escapeHtml(t.status)} ${isSel ? 'active-table' : ''}" data-code="${escapeHtml(t.tableCode)}">
                     <div>
                         <div class="table-card__top">
-                            <span class="table-card__code">${t.tableCode}</span>
-                            <span class="table-status-badge badge-status-${t.status}">${t.status}</span>
+                            <span class="table-card__code">${escapeHtml(t.tableCode)}</span>
+                            <span class="table-status-badge badge-status-${escapeHtml(t.status)}">${escapeHtml(t.status)}</span>
                         </div>
-                        <h4 class="table-card__name" style="margin-top: 8px;">${t.tableName}</h4>
+                        <h4 class="table-card__name" style="margin-top: 8px;">${escapeHtml(t.tableName)}</h4>
                         <div class="table-card__meta" style="margin-top: 4px;">
-                            <span>📍 ${t.area}</span>
-                            <span>👥 Max ${t.capacity} Seats</span>
+                            <span class="w-card-meta-inline">${W_SVG.pin}<span>${escapeHtml(t.area)}</span></span>
+                            <span class="w-card-meta-inline">${W_SVG.users}<span>${Number(t.capacity)} Seats</span></span>
                         </div>
 
-                        ${closestBooking ? `
+                        ${servingTagHtml}
+
+                        ${previewBooking ? `
                             <div class="w-res-box" style="margin-top: 8px;">
-                                📅 <strong>${closestBooking.reservationCode}</strong> (${closestBooking.timeSlot})<br>
-                                👤 ${closestBooking.customerName} • ${closestBooking.guestCount} guests
+                                <div class="w-card-meta-inline" style="font-weight:700;">
+                                    ${W_SVG.calendar}
+                                    <span>${escapeHtml(previewBooking.label)}: ${escapeHtml(previewBooking.code)} (${escapeHtml(previewBooking.slot)})</span>
+                                </div>
+                                <div style="margin-top:2px;">${escapeHtml(previewBooking.name)}</div>
                             </div>` : ''}
 
                         ${t.orderCode ? `
                             <div class="w-order-box" style="margin-top: 8px;">
                                 <div style="display:flex;justify-content:space-between;font-weight:700;">
-                                    <span>🧾 ${t.orderCode}</span>
+                                    <span class="w-card-meta-inline">${W_SVG.receipt}<span>${escapeHtml(t.orderCode)}</span></span>
                                     <span style="color:var(--primary-color);">${SavoraApp.formatCurrency(t.totalAmount)}</span>
                                 </div>
-                                <div style="font-size:0.73rem;color:var(--text-muted);margin-top:3px;">
-                                    ⏳ ${t.pendingItemsCount} Pending • 🔥 ${t.cookingItemsCount} Cooking • ✓ ${t.servedItemsCount} Served
+                                <div style="font-size:0.72rem;color:var(--text-muted);margin-top:3px;">
+                                    ${t.pendingItemsCount} Pending • ${t.cookingItemsCount} Cooking • ${t.servedItemsCount} Served
                                 </div>
-                                ${t.readyItemsCount > 0 ? `<span class="w-ready-alert">🔔 ${t.readyItemsCount} READY TO SERVE!</span>` : ''}
+                                ${t.readyItemsCount > 0 ? `<span class="w-ready-alert">${W_SVG.bell}<span>${t.readyItemsCount} READY TO SERVE</span></span>` : ''}
                             </div>` : ''}
                     </div>
                 </div>`;
@@ -175,18 +427,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
         grid.querySelectorAll('.w-table-card').forEach((card) => {
             card.onclick = () => {
-                selectedTableCode = card.dataset.code;
+                const clickedCode = card.dataset.code;
+                const changedTable = clickedCode !== selectedTableCode;
+                selectedTableCode = clickedCode;
                 renderTableGrid();
-                loadSelectedTableSession(selectedTableCode);
+                loadSelectedTableSession(selectedTableCode, changedTable);
             };
         });
     };
 
-    const loadSelectedTableSession = async (tableCode) => {
+    const loadSelectedTableSession = async (tableCode, chooseSmartTab = false) => {
         showAlert(null);
         try {
             const res = await SavoraApp.fetchApi(`/api/staff/tables/${encodeURIComponent(tableCode)}/session`);
             currentSession = res.data;
+            if (chooseSmartTab) {
+                switchInspectorTab(pickDefaultTabForTable(currentSession));
+            }
             renderInspector();
         } catch (err) {
             showAlert(err.message);
@@ -197,7 +454,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!currentSession) return;
         const s = currentSession;
         if ($('insp-table-title')) $('insp-table-title').textContent = `${s.tableCode} — ${s.tableName}`;
-        if ($('insp-table-meta')) $('insp-table-meta').textContent = `📍 ${s.area} • 👥 Max ${s.capacity} Seats`;
+        if ($('insp-table-meta')) {
+            $('insp-table-meta').innerHTML = `
+                <span class="w-card-meta-inline">${W_SVG.pin}<span>${escapeHtml(s.area)}</span></span>
+                <span class="w-card-meta-inline">${W_SVG.users}<span>Max ${Number(s.capacity)} Seats</span></span>
+            `;
+        }
 
         const badge = $('insp-table-status');
         if (badge) {
@@ -205,30 +467,51 @@ document.addEventListener('DOMContentLoaded', () => {
             badge.textContent = s.tableStatus;
         }
 
-        // Render Operational Table Action Buttons
+        const items = s.placedItems || [];
+
+        // Explicit Currently Serving Status Strip
+        const servingBanner = $('insp-serving-banner');
+        if (servingBanner) {
+            if (s.servingMode === 'WALK_IN') {
+                servingBanner.className = 'waiter-serving-banner is-walkin';
+                servingBanner.innerHTML = `
+                    <div class="waiter-serving-banner__title">Currently Serving: Walk-in Guest</div>
+                    <div class="waiter-serving-banner__sub">${escapeHtml(s.walkInStatusReason || 'No booking voucher attached • Scheduled reservations remain untouched.')}</div>
+                `;
+            } else if (s.servingMode === 'BOOKING') {
+                servingBanner.className = 'waiter-serving-banner is-booking';
+                const voucherTag = s.reservedVoucherCode ? ` • Voucher: ${escapeHtml(s.reservedVoucherCode)} (-${Number(s.reservedDiscountPercent)}%)` : '';
+                servingBanner.innerHTML = `
+                    <div class="waiter-serving-banner__title">Currently Serving: Booking ${escapeHtml(s.reservationCode)}</div>
+                    <div class="waiter-serving-banner__sub">Guest: <strong>${escapeHtml(s.reservedCustomerName)}</strong> (${escapeHtml(s.reservedTimeSlot)})${voucherTag}</div>
+                `;
+            } else {
+                servingBanner.className = 'waiter-serving-banner is-idle';
+                servingBanner.innerHTML = `
+                    <div class="waiter-serving-banner__title">Currently Serving: Not Seated Yet</div>
+                    <div class="waiter-serving-banner__sub">Select <strong>Walk-in Guest</strong> or a specific <strong>Booking</strong> in the Guests tab below.</div>
+                `;
+            }
+        }
+
+        // Operational Table Status Buttons (Cleaning / Cancel Empty Seating)
         const actionBox = $('insp-status-actions');
         if (actionBox) {
             let btns = '';
-            if (s.tableStatus === 'AVAILABLE' || s.tableStatus === 'RESERVED') {
-                btns += `<button type="button" class="btn btn-primary btn-table-action" data-action="SEAT_GUEST" style="padding:7px 12px;font-size:0.78rem;flex:1;">🪑 Seat Guests (Set Occupied)</button>`;
-            }
-            if (s.tableStatus === 'OCCUPIED') {
-                btns += `<button type="button" class="btn btn-outline btn-table-action" data-action="CLOSE_TO_CLEANING" style="padding:7px 12px;font-size:0.78rem;flex:1;">🧹 Close Table (Set Cleaning)</button>`;
+            if (s.tableStatus === 'OCCUPIED' && items.length === 0) {
+                btns += `<button type="button" class="btn-insp-status btn-table-action" data-action="CANCEL_SEATING">${W_SVG.xCircle}<span>Cancel Seating</span></button>`;
+                btns += `<button type="button" class="btn-insp-status btn-table-action" data-action="CLOSE_TO_CLEANING">${W_SVG.broom}<span>Set Cleaning</span></button>`;
             }
             if (s.tableStatus === 'CLEANING') {
-                btns += `<button type="button" class="btn btn-primary btn-table-action" data-action="SET_AVAILABLE" style="padding:7px 12px;font-size:0.78rem;flex:1;background:#2e7d32;">✓ Complete Cleaning (Set Available)</button>`;
+                btns += `<button type="button" class="btn-insp-status btn-insp-status--success btn-table-action" data-action="SET_AVAILABLE">${W_SVG.check}<span>Complete Cleaning (Set Available)</span></button>`;
             }
             actionBox.innerHTML = btns;
             actionBox.querySelectorAll('.btn-table-action').forEach((b) => {
                 b.onclick = async () => {
+                    const act = b.dataset.action;
                     b.disabled = true;
                     try {
-                        await SavoraApp.fetchApi(`/api/staff/tables/${encodeURIComponent(s.tableCode)}/status`, {
-                            method: 'POST',
-                            body: JSON.stringify({ action: b.dataset.action })
-                        });
-                        showToast(`Updated Table ${s.tableCode} status!`);
-                        await loadFloorTables();
+                        await invokeTableStatusAction(s.tableCode, act, null, `Updated Table ${s.tableCode} status!`);
                     } catch (err) {
                         showAlert(err.message);
                     } finally {
@@ -238,98 +521,263 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // Linked Reservation Schedule List (Strictly Today's Bookings + Customer Note + Cancel Reason)
+        // Tab: Guests (Walk-in >=60m Rule + Today's Bookings Selector)
+        const bookings = filterTodayBookings(s.tableReservations);
+        if ($('insp-booking-count')) $('insp-booking-count').textContent = String(bookings.length);
+
+        const walkinBox = $('insp-walkin-box');
+        if (walkinBox) {
+            const isWalkInActive = s.servingMode === 'WALK_IN';
+            const chipCls = isWalkInActive ? 'is-active' : (s.walkInAllowed ? 'is-ok' : 'is-locked');
+            let chipText = 'Ready';
+            if (isWalkInActive) {
+                chipText = 'Active Now';
+            } else if (s.tableStatus === 'CLEANING' || s.tableStatus === 'MAINTENANCE') {
+                chipText = s.tableStatus;
+            } else if (s.servingMode === 'BOOKING') {
+                chipText = 'Booking Active';
+            } else if (s.minutesUntilNextBooking != null) {
+                chipText = s.minutesUntilNextBooking > 0
+                    ? `${s.minutesUntilNextBooking}m to booking`
+                    : 'Booking due now';
+            } else {
+                chipText = 'Free All Day';
+            }
+
+            const walkinCardCls = isWalkInActive ? 'is-active' : (s.walkInAllowed ? '' : 'is-locked');
+            const disableWalkinBtn = !s.walkInAllowed || isWalkInActive || (s.servingMode === 'BOOKING' && items.length > 0);
+            const walkinBtnText = s.walkInAllowed
+                ? 'Serve Walk-in Guest'
+                : (s.servingMode === 'BOOKING'
+                    ? 'Table Serving a Booking'
+                    : (s.tableStatus === 'CLEANING' || s.tableStatus === 'MAINTENANCE'
+                        ? `Table is ${s.tableStatus}`
+                        : 'Walk-in Locked (< 60m to Booking)'));
+
+            walkinBox.innerHTML = `
+                <div class="waiter-section-heading">
+                    <span>1. Walk-in Service (&ge; 60m Rule)</span>
+                    <span class="waiter-walkin-chip ${chipCls}">${escapeHtml(chipText)}</span>
+                </div>
+                <div class="waiter-walkin-card ${walkinCardCls}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                        <strong>Walk-in Guest (Unbooked)</strong>
+                        ${isWalkInActive ? '<span class="waiter-serving-pill" style="background:#0277bd;">ACTIVE</span>' : ''}
+                    </div>
+                    <div style="margin-top:4px;color:var(--text-muted);">${escapeHtml(s.walkInStatusReason || '')}</div>
+                    ${!isWalkInActive ? `
+                        <button type="button" class="btn-walkin-seat" id="btn-seat-walkin" ${disableWalkinBtn ? 'disabled' : ''}>
+                            ${W_SVG.seat}<span>${escapeHtml(walkinBtnText)}</span>
+                        </button>` : ''}
+                </div>
+            `;
+
+            $('btn-seat-walkin')?.addEventListener('click', async () => {
+                const btn = $('btn-seat-walkin');
+                if (!btn) return;
+                btn.disabled = true;
+                try {
+                    await invokeTableStatusAction(
+                        s.tableCode,
+                        'SEAT_WALKIN',
+                        null,
+                        `Table ${s.tableCode} is now serving a Walk-in Guest!`
+                    );
+                } catch (err) {
+                    showAlert(err.message);
+                    btn.disabled = false;
+                }
+            });
+        }
+
         const resBox = $('insp-reservation-box');
         if (resBox) {
-            const bookings = filterTodayBookings(s.tableReservations);
-            if (bookings.length > 0 || s.orderNote) {
-                resBox.style.display = 'block';
-                let html = '';
+            if (bookings.length > 0) {
+                resBox.innerHTML = bookings.map((r) => {
+                    const isCancelled = r.status === 'CANCELLED';
+                    const isNoShow = r.status === 'NO_SHOW';
+                    const isCompleted = r.status === 'COMPLETED';
+                    const isCurrentlyServing = s.servingMode === 'BOOKING' && s.reservationId === r.reservationId;
+                    const badgeStyle = (isCancelled || isNoShow)
+                        ? 'background:rgba(198,40,40,0.14);color:#c62828;'
+                        : (r.status === 'SEATED' ? 'background:rgba(21,101,192,0.14);color:#1565c0;'
+                        : (isCompleted ? 'background:rgba(117,117,117,0.15);color:#616161;' : 'background:rgba(46,125,50,0.14);color:#2e7d32;'));
 
-                if (bookings.length > 0) {
-                    html += `<div style="font-size:0.8rem;font-weight:800;margin-bottom:8px;color:#bf360c;display:flex;justify-content:space-between;align-items:center;">
-                        <span>📅 Today's Table Bookings (${bookings.length})</span>
-                    </div>`;
-                    html += bookings.map((r) => {
-                        const isCancelled = r.status === 'CANCELLED';
-                        const isCompleted = r.status === 'COMPLETED';
-                        const badgeBg = isCancelled ? '#ffebee' : (r.status === 'SEATED' ? '#e3f2fd' : (isCompleted ? '#eeeeee' : '#e8f5e9'));
-                        const badgeColor = isCancelled ? '#c62828' : (r.status === 'SEATED' ? '#0d47a1' : (isCompleted ? '#616161' : '#1b5e20'));
-                        const cardBorder = isCancelled ? '1.5px solid #ef9a9a' : '1px solid rgba(230, 81, 0, 0.28)';
-                        const cardBg = isCancelled ? '#fff5f5' : 'rgba(255, 255, 255, 0.72)';
+                    const minsEarly = r.minutesUntilStart != null ? Number(r.minutesUntilStart) : null;
+                    const earlyTag = !isCurrentlyServing && r.canCheckIn && minsEarly != null && minsEarly > 30
+                        ? `<span style="font-size:0.71rem;color:#b45309;font-weight:700;"> (in ${minsEarly}m)</span>`
+                        : '';
+                    const isSwitchingWalkIn = s.servingMode === 'WALK_IN' && items.length > 0;
+                    const canSelect = r.canCheckIn && !isCurrentlyServing && s.tableStatus !== 'CLEANING' && s.tableStatus !== 'MAINTENANCE';
 
-                        return `
-                            <div style="padding:8px 10px;border-radius:8px;border:${cardBorder};background:${cardBg};margin-bottom:7px;color:#3e2723;">
-                                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                                    <strong>⏰ ${r.timeSlot} <small style="font-weight:600;opacity:0.8;">(${r.reservationCode})</small></strong>
-                                    <span style="padding:2px 8px;border-radius:999px;font-size:0.68rem;font-weight:800;background:${badgeBg};color:${badgeColor};">
-                                        ${r.status}
-                                    </span>
-                                </div>
-                                <div style="margin-top:3px;font-size:0.75rem;">
-                                    👤 <strong>${r.customerName}</strong> ${r.customerPhone ? `(${r.customerPhone})` : ''} • ${r.guestCount} guests
-                                    ${r.occasion ? ` • 🎉 ${r.occasion}` : ''}
-                                    ${r.voucherCode ? ` • 🎁 <strong>${r.voucherCode} (-${r.discountPercent}%)</strong>` : ''}
-                                </div>
-                                <div style="margin-top:2px;font-size:0.74rem;">
-                                    📝 Note: <strong>${r.specialRequest && r.specialRequest.trim() ? r.specialRequest : 'No special request'}</strong>
-                                </div>
-                                ${isCancelled ? `
-                                    <div style="margin-top:5px;padding:5px 8px;border-radius:6px;background:#ffebee;border:1px dashed #e53935;color:#b71c1c;font-size:0.74rem;font-weight:700;">
-                                        ❌ Cancel Reason: "${r.cancelReason && r.cancelReason.trim() ? r.cancelReason : 'Cancelled by customer'}"
-                                    </div>
-                                ` : ''}
+                    return `
+                        <div class="waiter-booking-card ${isCancelled ? 'is-cancelled' : ''} ${isNoShow ? 'is-noshow' : ''} ${isCurrentlyServing ? 'is-serving' : ''}">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                                <span class="w-card-meta-inline"><strong>${W_SVG.clock}</strong><strong>${escapeHtml(r.timeSlot)} (${escapeHtml(r.reservationCode)})</strong></span>
+                                <span style="padding:2px 8px;border-radius:999px;font-size:0.68rem;font-weight:800;${badgeStyle}">${escapeHtml(r.status)}</span>
                             </div>
-                        `;
-                    }).join('');
-                } else if (s.reservationCode) {
-                    html += `📅 <strong>Booked Online: ${s.reservationCode} (${s.reservedTimeSlot})</strong>` +
-                        (s.reservedOccasion ? ` • 🎉 ${s.reservedOccasion}` : '') +
-                        `<br>👤 Guest: <strong>${s.reservedCustomerName}</strong> (${s.reservedGuestCount} guests)` +
-                        (s.reservedVoucherCode ? ` • Deal: <strong>${s.reservedVoucherCode} (-${s.reservedDiscountPercent}%)</strong>` : '') +
-                        `<br>📝 Customer Note: <strong>${s.reservedSpecialRequest && s.reservedSpecialRequest.trim() ? s.reservedSpecialRequest : 'No special request'}</strong>`;
-                }
+                            <div style="margin-top:4px;">
+                                <strong>${escapeHtml(r.customerName)}</strong> ${r.customerPhone ? `(${escapeHtml(r.customerPhone)})` : ''} • ${Number(r.guestCount)} guests${earlyTag}
+                            </div>
+                            ${r.occasion || r.voucherCode ? `
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:0.72rem;">
+                                    ${r.occasion ? `<span class="w-card-meta-inline">${W_SVG.sparkles}<span>${escapeHtml(r.occasion)}</span></span>` : ''}
+                                    ${r.voucherCode ? `<span class="w-card-meta-inline" style="color:var(--primary-color);font-weight:700;">${W_SVG.ticket}<span>${escapeHtml(r.voucherCode)} (-${Number(r.discountPercent)}%)</span></span>` : ''}
+                                </div>` : ''}
+                            <div class="w-card-meta-inline" style="margin-top:4px;color:var(--text-muted);align-items:flex-start;">
+                                ${W_SVG.note}<span>${r.specialRequest && r.specialRequest.trim() ? escapeHtml(r.specialRequest) : 'No special request'}</span>
+                            </div>
+                            ${(isCancelled || isNoShow) ? `
+                                <div class="waiter-cancel-note">
+                                    ${W_SVG.xCircle}<span>${isNoShow ? 'No-Show' : 'Cancel Reason'}: "${escapeHtml(r.cancelReason && r.cancelReason.trim() ? r.cancelReason : 'Cancelled by customer')}"</span>
+                                </div>` : ''}
+                            <div class="waiter-booking-actions">
+                                ${isCurrentlyServing ? `
+                                    <span class="waiter-serving-pill">${W_SVG.check}<span>Currently Serving</span></span>` : ''}
+                                ${canSelect ? `
+                                    <button type="button" class="btn-serve-booking" data-res-id="${r.reservationId}" data-res-code="${escapeHtml(r.reservationCode)}" data-res-name="${escapeHtml(r.customerName)}" data-res-slot="${escapeHtml(r.timeSlot)}" data-early-mins="${minsEarly != null ? minsEarly : 0}" data-voucher="${escapeHtml(r.voucherCode || '')}">
+                                        ${W_SVG.seat}<span>${isSwitchingWalkIn ? 'Switch Order to Booking' : 'Serve This Booking'}</span>
+                                    </button>` : ''}
+                                ${r.canMarkNoShow && !isCurrentlyServing ? `
+                                    <button type="button" class="btn-mark-noshow" data-res-id="${r.reservationId}" data-res-code="${escapeHtml(r.reservationCode)}" data-res-name="${escapeHtml(r.customerName)}" data-res-slot="${escapeHtml(r.timeSlot)}">
+                                        Mark No-Show
+                                    </button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
 
-                if (s.orderNote && s.orderNote.trim()) {
-                    html += `<div style="margin-top:4px;padding-top:4px;border-top:1px dashed rgba(230,81,0,0.3);">🍽️ Table Order Note: <strong>${s.orderNote}</strong></div>`;
-                }
-                resBox.innerHTML = html;
+                resBox.querySelectorAll('.btn-serve-booking').forEach((btn) => {
+                    btn.onclick = () => {
+                        const resId = Number(btn.dataset.resId);
+                        const resCode = btn.dataset.resCode;
+                        const resName = btn.dataset.resName;
+                        const resSlot = btn.dataset.resSlot;
+                        const earlyMins = Number(btn.dataset.earlyMins || 0);
+                        const voucher = btn.dataset.voucher;
+
+                        const doSeat = async () => {
+                            try {
+                                await invokeTableStatusAction(
+                                    s.tableCode,
+                                    'SEAT_BOOKING',
+                                    resId,
+                                    `Now serving booking ${resCode} (${resName})${voucher ? ` with voucher ${voucher}` : ''}!`
+                                );
+                            } catch (err) {
+                                showAlert(err.message);
+                            }
+                        };
+
+                        if (s.servingMode === 'WALK_IN' && items.length > 0) {
+                            openConfirmModal(
+                                `Switch Order to Booking ${resCode}?`,
+                                `Table ${s.tableCode} already has ${items.length} dish(es) ordered under Walk-in mode. Linking to ${resName} (${resSlot})${voucher ? ` will apply voucher ${voucher}` : ''}.`,
+                                'Switch to Booking',
+                                doSeat
+                            );
+                        } else if (earlyMins > 30) {
+                            openConfirmModal(
+                                `Early Check-in (${resCode})`,
+                                `Booking ${resCode} for ${resName} is scheduled at ${resSlot} (${earlyMins} mins from now). Confirm this booked guest actually arrived early so a Walk-in guest does not consume this booking?`,
+                                'Confirm Early Check-in',
+                                doSeat
+                            );
+                        } else {
+                            doSeat();
+                        }
+                    };
+                });
+
+                resBox.querySelectorAll('.btn-mark-noshow').forEach((btn) => {
+                    btn.onclick = () => {
+                        const resId = Number(btn.dataset.resId);
+                        const resCode = btn.dataset.resCode;
+                        const resName = btn.dataset.resName;
+                        const resSlot = btn.dataset.resSlot;
+
+                        openConfirmModal(
+                            `Mark Booking ${resCode} as No-Show?`,
+                            `This cancels ${resName}'s reservation (${resSlot}) as NO_SHOW and immediately releases Table ${s.tableCode} for Walk-in guests.`,
+                            'Mark No-Show',
+                            async () => {
+                                try {
+                                    await invokeTableStatusAction(
+                                        s.tableCode,
+                                        'MARK_NO_SHOW',
+                                        resId,
+                                        `Marked ${resCode} (${resName}) as NO_SHOW. Table ${s.tableCode} released.`
+                                    );
+                                } catch (err) {
+                                    showAlert(err.message);
+                                }
+                            }
+                        );
+                    };
+                });
             } else {
-                resBox.style.display = 'none';
+                resBox.innerHTML = '<div style="text-align:center;padding:18px 10px;color:var(--text-muted);font-size:0.78rem;">No bookings scheduled for this table today.</div>';
             }
         }
 
-        // Ordered Dishes List
-        const items = s.placedItems || [];
+        // Guard banner in Add Dish tab when table is idle & locked for Walk-in
+        const addGuard = $('waiter-add-guard');
+        if (addGuard) {
+            if (s.servingMode === 'IDLE' && !s.walkInAllowed) {
+                addGuard.hidden = false;
+                addGuard.textContent = s.walkInStatusReason || 'Select Serve This Booking or Mark No-Show in the Guests tab before taking dishes.';
+            } else {
+                addGuard.hidden = true;
+            }
+        }
+
+        // Tab: Ordered Dishes + Ready Banner
+        const readyItems = items.filter((i) => i.itemStatus === 'READY');
+
         if ($('insp-item-count')) $('insp-item-count').textContent = String(items.reduce((sum, i) => sum + i.quantity, 0));
         if ($('insp-order-code')) $('insp-order-code').textContent = s.orderCode ? `Order: ${s.orderCode}` : 'No active order';
+
+        const noteTag = $('insp-order-note-tag');
+        if (noteTag) {
+            if (s.orderNote && s.orderNote.trim()) {
+                noteTag.hidden = false;
+                noteTag.textContent = `Note: ${s.orderNote}`;
+            } else {
+                noteTag.hidden = true;
+            }
+        }
+
+        const readyBanner = $('insp-ready-banner');
+        if (readyBanner) {
+            readyBanner.hidden = readyItems.length === 0;
+            if ($('insp-ready-count')) $('insp-ready-count').textContent = String(readyItems.length);
+        }
 
         const listBox = $('insp-items-list');
         if (listBox) {
             listBox.innerHTML = items.length ? items.map((i) => `
-                <div class="waiter-item-card">
+                <div class="waiter-item-card ${i.itemStatus === 'READY' ? 'is-ready' : ''}">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                        <strong style="font-size:0.88rem;">${i.quantity}x ${i.dishName}</strong>
-                        <span class="kitchen-badge k-status-${i.itemStatus}">${i.itemStatus}</span>
+                        <strong style="font-size:0.86rem;">${Number(i.quantity)}x ${escapeHtml(i.dishName)}</strong>
+                        <span class="kitchen-badge k-status-${escapeHtml(i.itemStatus)}">${escapeHtml(i.itemStatus)}</span>
                     </div>
-                    <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
-                        <span>${i.note ? `📝 ${i.note}` : 'Standard prep'} ${i.orderedAt ? `• ${i.orderedAt}` : ''}</span>
-                        <strong>${SavoraApp.formatCurrency(i.lineTotal)}</strong>
+                    <div style="display:flex;justify-content:space-between;font-size:0.76rem;color:var(--text-muted);margin-top:4px;">
+                        <span>${i.note ? escapeHtml(i.note) : 'Standard prep'} ${i.orderedAt ? `• ${escapeHtml(i.orderedAt)}` : ''}</span>
+                        <strong style="color:var(--text-main);">${SavoraApp.formatCurrency(i.lineTotal)}</strong>
                     </div>
                     <div class="waiter-item-actions">
                         ${i.itemStatus === 'PENDING' ? `
-                            <button type="button" class="btn-remove-pending" data-item-id="${i.orderItemId}" data-dish-name="${i.dishName}">
-                                🗑 Remove (Pending)
+                            <button type="button" class="btn-remove-pending" data-item-id="${i.orderItemId}" data-dish-name="${escapeHtml(i.dishName)}">
+                                ${W_SVG.trash}<span>Remove (Pending)</span>
                             </button>` : ''}
                         ${i.itemStatus === 'READY' ? `
                             <button type="button" class="btn-serve-item" data-item-id="${i.orderItemId}">
-                                ✓ Mark Served
+                                ${W_SVG.check}<span>Mark Served</span>
                             </button>` : ''}
                     </div>
                 </div>`).join('')
-                : `<p style="text-align:center;color:var(--text-muted);font-size:0.84rem;padding:20px 0;">No dishes ordered for this table yet.</p>`;
+                : '<p style="text-align:center;color:var(--text-muted);font-size:0.82rem;padding:24px 0;">No dishes ordered for this table yet. Switch to the Add Dish tab to take an order.</p>';
 
-            // Remove PENDING dish button handler
             listBox.querySelectorAll('.btn-remove-pending').forEach((btn) => {
                 btn.onclick = async () => {
                     const itemId = btn.dataset.itemId;
@@ -339,7 +787,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         const res = await SavoraApp.fetchApi(`/api/staff/order-items/${itemId}`, { method: 'DELETE' });
                         currentSession = res.data;
                         showToast(`Removed pending dish "${dishName}" from Table ${s.tableCode}!`);
-                        await loadFloorTables();
+                        await loadFloorTables(false);
                     } catch (err) {
                         showAlert(err.message);
                         btn.disabled = false;
@@ -347,7 +795,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 };
             });
 
-            // Mark dish as SERVED button handler
             listBox.querySelectorAll('.btn-serve-item').forEach((btn) => {
                 btn.onclick = async () => {
                     const itemId = btn.dataset.itemId;
@@ -356,7 +803,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         const res = await SavoraApp.fetchApi(`/api/staff/order-items/${itemId}/serve`, { method: 'POST' });
                         currentSession = res.data;
                         showToast(`Dish marked as SERVED at Table ${s.tableCode}!`);
-                        await loadFloorTables();
+                        await loadFloorTables(false);
                     } catch (err) {
                         showAlert(err.message);
                         btn.disabled = false;
@@ -365,23 +812,67 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // Running Bill Summary + Generate Bill & Checkout Button
+        // Sticky Checkout Footer (automatically applies booking voucher if guest selected one when booking)
         const billBox = $('insp-bill-summary');
         if (billBox) {
             if (s.orderId && items.length > 0) {
+                const unservedCount = items.filter((i) => i.itemStatus !== 'SERVED').length;
+                const showMinHint = s.appliedVoucherCode
+                    && s.voucherMinOrderValue
+                    && Number(s.voucherMinOrderValue) > 0
+                    && Number(s.subtotalAmount || 0) < Number(s.voucherMinOrderValue);
+
+                billBox.hidden = false;
                 billBox.innerHTML = `
                     <div class="qr-bill-row"><span>Subtotal:</span><strong>${SavoraApp.formatCurrency(s.subtotalAmount)}</strong></div>
-                    <div class="qr-bill-row"><span>Voucher Discount ${s.appliedVoucherCode ? `(${s.appliedVoucherCode} -${s.appliedDiscountPercent}%)` : ''}:</span><strong style="color:#2e7d32;">-${SavoraApp.formatCurrency(s.discountAmount)}</strong></div>
+                    <div class="qr-bill-row"><span>Voucher Discount ${s.appliedVoucherCode ? `(${escapeHtml(s.appliedVoucherCode)} -${Number(s.appliedDiscountPercent)}%)` : ''}:</span><strong style="color:#2e7d32;">-${SavoraApp.formatCurrency(s.discountAmount)}</strong></div>
+                    ${showMinHint ? `
+                        <div style="font-size:0.71rem;color:#b45309;font-weight:700;margin:-2px 0 4px;">
+                            Min order ${SavoraApp.formatCurrency(s.voucherMinOrderValue)} required for ${escapeHtml(s.appliedVoucherCode)}
+                        </div>` : ''}
                     <div class="qr-bill-row qr-bill-row--total"><span>Total Table Bill:</span><span>${SavoraApp.formatCurrency(s.totalAmount)}</span></div>
-                    <button type="button" class="btn-generate-bill" id="btn-open-bill-modal">
-                        🧾 Generate Bill &amp; Checkout
+                    ${unservedCount > 0 ? `
+                        <div class="waiter-checkout-lock-note">
+                            ${unservedCount} dish(es) not SERVED yet — all dishes must be served before payment.
+                        </div>` : ''}
+                    <button type="button" class="btn-generate-bill" id="btn-open-bill-modal" ${unservedCount > 0 ? 'disabled' : ''}>
+                        ${W_SVG.receipt}<span>${unservedCount > 0 ? 'Serve All Dishes to Pay' : 'Proceed to Payment'}</span>
                     </button>`;
-                $('btn-open-bill-modal')?.addEventListener('click', () => openBillModal(s));
+                if (unservedCount === 0) {
+                    $('btn-open-bill-modal')?.addEventListener('click', () => openBillModal(s));
+                }
             } else {
+                billBox.hidden = true;
                 billBox.innerHTML = '';
             }
         }
     };
+
+    // Serve All Ready Items for current table
+    $('btn-waiter-serve-all')?.addEventListener('click', async () => {
+        if (!currentSession || !currentSession.placedItems) return;
+        const readyIds = currentSession.placedItems
+            .filter((i) => i.itemStatus === 'READY')
+            .map((i) => i.orderItemId);
+        if (!readyIds.length) return;
+
+        const btn = $('btn-waiter-serve-all');
+        btn.disabled = true;
+        btn.textContent = 'Serving...';
+        try {
+            const results = await Promise.allSettled(
+                readyIds.map((id) => SavoraApp.fetchApi(`/api/staff/order-items/${id}/serve`, { method: 'POST' }))
+            );
+            const okCount = results.filter((r) => r.status === 'fulfilled').length;
+            showToast(`Marked ${okCount} dish(es) as SERVED at Table ${currentSession.tableCode}!`);
+            await loadFloorTables(false);
+        } catch (err) {
+            showAlert(err.message);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Serve All Ready';
+        }
+    });
 
     // Open Official Bill & Checkout Modal
     const openBillModal = (s) => {
@@ -394,34 +885,33 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         if ($('bill-header-table-badge')) {
-            $('bill-header-table-badge').textContent = `🍽️ TABLE: ${s.tableCode} — ${s.tableName || 'Dining Table'} (${s.area || 'Main Hall'})`;
+            $('bill-header-table-badge').textContent = `TABLE: ${s.tableCode} — ${s.tableName || 'Dining Table'} (${s.area || 'Main Hall'})`;
         }
 
         if ($('bill-modal-meta')) {
+            const guestDisplay = s.servingMode === 'BOOKING' && s.reservedCustomerName
+                ? s.reservedCustomerName
+                : 'Walk-in Guest';
             $('bill-modal-meta').innerHTML = `
-                <div><strong>Bill / Order No:</strong> ${s.orderCode}</div>
-                <div><strong>Date &amp; Time:</strong> ${nowStr}</div>
-                <div><strong>Table Number:</strong> ${s.tableCode} (${s.area})</div>
-                <div><strong>Guest:</strong> ${s.reservedCustomerName || 'Walk-in Guest'}</div>
-                ${s.reservationCode ? `<div style="grid-column:1 / -1;"><strong>Linked Booking:</strong> ${s.reservationCode} (${s.reservedTimeSlot})</div>` : ''}
+                <div><strong>Bill / Order No:</strong> ${escapeHtml(s.orderCode)}</div>
+                <div><strong>Date &amp; Time:</strong> ${escapeHtml(nowStr)}</div>
+                <div><strong>Table Number:</strong> ${escapeHtml(s.tableCode)} (${escapeHtml(s.area)})</div>
+                <div><strong>Guest:</strong> ${escapeHtml(guestDisplay)}</div>
+                ${s.servingMode === 'BOOKING' && s.reservationCode ? `<div style="grid-column:1 / -1;"><strong>Linked Booking:</strong> ${escapeHtml(s.reservationCode)} (${escapeHtml(s.reservedTimeSlot)})</div>` : ''}
             `;
         }
 
         const items = s.placedItems || [];
         const unservedItems = items.filter((i) => i.itemStatus !== 'SERVED');
+        currentModalHasUnserved = unservedItems.length > 0;
         const warnBox = $('bill-modal-warning');
-        const confirmBtn = $('btn-bill-confirm-pay');
 
-        if (warnBox && confirmBtn) {
-            if (unservedItems.length > 0) {
+        if (warnBox) {
+            if (currentModalHasUnserved) {
                 warnBox.style.display = 'block';
-                warnBox.textContent = `⚠️ Warning: ${unservedItems.length} dish(es) are not marked as SERVED yet (${unservedItems.map(u => `${u.dishName} [${u.itemStatus}]`).join(', ')}). Please mark all dishes SERVED or remove PENDING items before completing payment.`;
-                confirmBtn.disabled = true;
-                confirmBtn.style.opacity = '0.55';
+                warnBox.textContent = `Notice: ${unservedItems.length} dish(es) are not marked as SERVED yet (${unservedItems.map((u) => `${u.dishName} [${u.itemStatus}]`).join(', ')}). Please mark all dishes SERVED or remove PENDING items before completing payment.`;
             } else {
                 warnBox.style.display = 'none';
-                confirmBtn.disabled = false;
-                confirmBtn.style.opacity = '1';
             }
         }
 
@@ -429,10 +919,10 @@ document.addEventListener('DOMContentLoaded', () => {
             $('bill-modal-items').innerHTML = items.map((i) => `
                 <tr>
                     <td>
-                        <strong>${i.dishName}</strong>
-                        <span style="font-size:0.7rem;color:var(--text-muted);display:block;">Status: ${i.itemStatus}</span>
+                        <strong>${escapeHtml(i.dishName)}</strong>
+                        <span style="font-size:0.7rem;color:var(--text-muted);display:block;">Status: ${escapeHtml(i.itemStatus)}</span>
                     </td>
-                    <td style="text-align:center;font-weight:700;">${i.quantity}</td>
+                    <td style="text-align:center;font-weight:700;">${Number(i.quantity)}</td>
                     <td style="text-align:right;">${SavoraApp.formatCurrency(i.unitPrice)}</td>
                     <td style="text-align:right;font-weight:700;">${SavoraApp.formatCurrency(i.lineTotal)}</td>
                 </tr>
@@ -440,9 +930,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if ($('bill-modal-totals')) {
+            const subAmt = Number(s.subtotalAmount || 0);
+            const minReq = Number(s.voucherMinOrderValue || 0);
+            const showMinHint = Boolean(s.appliedVoucherCode && minReq > 0 && subAmt < minReq);
+            const missingAmt = Math.max(0, minReq - subAmt);
             $('bill-modal-totals').innerHTML = `
                 <div class="qr-bill-row"><span>Subtotal:</span><strong>${SavoraApp.formatCurrency(s.subtotalAmount)}</strong></div>
-                <div class="qr-bill-row"><span>Voucher Discount ${s.appliedVoucherCode ? `(${s.appliedVoucherCode} -${s.appliedDiscountPercent}%)` : ''}:</span><strong style="color:#2e7d32;">-${SavoraApp.formatCurrency(s.discountAmount)}</strong></div>
+                <div class="qr-bill-row"><span>Voucher Discount ${s.appliedVoucherCode ? `(${escapeHtml(s.appliedVoucherCode)} -${Number(s.appliedDiscountPercent)}%)` : ''}:</span><strong style="color:#2e7d32;">-${SavoraApp.formatCurrency(s.discountAmount)}</strong></div>
+                ${showMinHint ? `
+                    <div style="font-size:0.76rem;color:#b45309;font-weight:700;margin:2px 0 6px;padding:6px 9px;border-radius:7px;background:rgba(237,108,2,0.1);border:1px dashed rgba(237,108,2,0.4);">
+                        Not yet eligible: ${escapeHtml(s.appliedVoucherCode)} requires a minimum order of ${SavoraApp.formatCurrency(minReq)} (add ${SavoraApp.formatCurrency(missingAmt)} more to apply).
+                    </div>` : ''}
                 <div class="qr-bill-row qr-bill-row--total" style="font-size:1.05rem;margin-top:6px;padding-top:8px;border-top:1.5px solid var(--border-color);">
                     <span>TOTAL AMOUNT DUE:</span>
                     <span style="color:#d32f2f;font-weight:800;">${SavoraApp.formatCurrency(s.totalAmount)}</span>
@@ -450,42 +948,92 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
         }
 
-        // Populate Dynamic VietQR (MBBank - 0332280605 - NGUYENMINH) with amount & bill code
         const rawAmount = Math.max(0, Math.round(Number(s.totalAmount || 0)));
         const billCode = (s.orderCode || 'SAVORA').trim();
-        const vietQrUrl = `https://img.vietqr.io/image/MB-0332280605-qr_only.png?amount=${rawAmount}&addInfo=${encodeURIComponent(billCode)}&accountName=${encodeURIComponent('NGUYENMINH')}`;
+        currentBillOrderCode = billCode;
+        currentBillAmount = rawAmount;
+        pendingVietQrUrl = `https://img.vietqr.io/image/MB-0332280605-qr_only.png?amount=${rawAmount}&addInfo=${encodeURIComponent(billCode)}&accountName=${encodeURIComponent('NGUYENMINH')}`;
 
-        if ($('bill-vietqr-img')) {
-            $('bill-vietqr-img').src = vietQrUrl;
+        // Keep previously generated QR for the same order & amount so switching payment methods or reopening never requires re-generating
+        const cachedQr = generatedQrCache.get(billCode);
+        qrGenerated = Boolean(cachedQr && cachedQr.amount === rawAmount && cachedQr.url);
+        if (qrGenerated) {
+            pendingVietQrUrl = cachedQr.url;
         }
-        if ($('bill-vietqr-amount')) {
-            $('bill-vietqr-amount').textContent = SavoraApp.formatCurrency(rawAmount);
+
+        // Require explicit payment method selection; reuse QR if already generated for this order
+        document.querySelectorAll('#bill-method-options input[name="waiterPaymentMethod"]').forEach((radio) => {
+            radio.checked = false;
+            radio.closest('.bill-method-option')?.classList.remove('active');
+        });
+        const img = $('bill-vietqr-img');
+        if (img) {
+            if (qrGenerated) img.src = pendingVietQrUrl;
+            else img.removeAttribute('src');
         }
-        if ($('bill-vietqr-addinfo')) {
-            $('bill-vietqr-addinfo').textContent = billCode;
-        }
-        if ($('bill-cash-amount')) {
-            $('bill-cash-amount').textContent = SavoraApp.formatCurrency(rawAmount);
-        }
+        if ($('bill-qr-prompt-amount')) $('bill-qr-prompt-amount').textContent = SavoraApp.formatCurrency(rawAmount);
+        if ($('bill-vietqr-amount')) $('bill-vietqr-amount').textContent = SavoraApp.formatCurrency(rawAmount);
+        if ($('bill-vietqr-addinfo')) $('bill-vietqr-addinfo').textContent = billCode;
+        if ($('bill-cash-amount')) $('bill-cash-amount').textContent = SavoraApp.formatCurrency(rawAmount);
 
         syncPaymentMethodView();
         modal.style.display = 'flex';
     };
 
     const syncPaymentMethodView = () => {
-        const selectedMethod = document.querySelector('input[name="waiterPaymentMethod"]:checked')?.value || 'BANK_TRANSFER';
+        const selectedMethod = document.querySelector('input[name="waiterPaymentMethod"]:checked')?.value || null;
+        const hintEl = $('bill-method-hint');
+        const qrPromptBox = $('bill-vietqr-prompt');
         const qrBox = $('bill-vietqr-box');
         const cashBox = $('bill-cash-box');
-        if (selectedMethod === 'BANK_TRANSFER') {
-            if (qrBox) qrBox.style.display = 'block';
+        const confirmBtn = $('btn-bill-confirm-pay');
+
+        if (!selectedMethod) {
+            if (hintEl) hintEl.style.display = 'block';
+            if (qrPromptBox) qrPromptBox.style.display = 'none';
+            if (qrBox) qrBox.style.display = 'none';
             if (cashBox) cashBox.style.display = 'none';
+            if (confirmBtn) confirmBtn.disabled = true;
+            return;
+        }
+
+        if (hintEl) hintEl.style.display = 'none';
+
+        if (selectedMethod === 'BANK_TRANSFER') {
+            if (cashBox) cashBox.style.display = 'none';
+            if (qrGenerated) {
+                const img = $('bill-vietqr-img');
+                if (img && pendingVietQrUrl && img.getAttribute('src') !== pendingVietQrUrl) {
+                    img.src = pendingVietQrUrl;
+                }
+                if (qrPromptBox) qrPromptBox.style.display = 'none';
+                if (qrBox) qrBox.style.display = 'block';
+                if (confirmBtn) confirmBtn.disabled = currentModalHasUnserved;
+            } else {
+                if (qrPromptBox) qrPromptBox.style.display = 'block';
+                if (qrBox) qrBox.style.display = 'none';
+                if (confirmBtn) confirmBtn.disabled = true;
+            }
         } else {
+            if (qrPromptBox) qrPromptBox.style.display = 'none';
             if (qrBox) qrBox.style.display = 'none';
             if (cashBox) cashBox.style.display = 'block';
+            if (confirmBtn) confirmBtn.disabled = currentModalHasUnserved;
         }
     };
 
-    // Payment method radio highlighting & toggling between VietQR and Cash
+    $('btn-generate-vietqr')?.addEventListener('click', () => {
+        if (!pendingVietQrUrl) return;
+        const img = $('bill-vietqr-img');
+        if (img) img.src = pendingVietQrUrl;
+        qrGenerated = true;
+        if (currentBillOrderCode) {
+            generatedQrCache.set(currentBillOrderCode, { amount: currentBillAmount, url: pendingVietQrUrl });
+            persistQrCache();
+        }
+        syncPaymentMethodView();
+    });
+
     document.querySelectorAll('#bill-method-options input[name="waiterPaymentMethod"]').forEach((radio) => {
         radio.addEventListener('change', () => {
             document.querySelectorAll('#bill-method-options .bill-method-option').forEach((lbl) => lbl.classList.remove('active'));
@@ -506,21 +1054,39 @@ document.addEventListener('DOMContentLoaded', () => {
 
     $('btn-bill-confirm-pay')?.addEventListener('click', async () => {
         if (!currentSession || !currentSession.tableCode) return;
-        const selectedMethod = document.querySelector('input[name="waiterPaymentMethod"]:checked')?.value || 'CASH';
+        const selectedMethod = document.querySelector('input[name="waiterPaymentMethod"]:checked')?.value || null;
+        if (!selectedMethod) {
+            showToast('Please select a payment method first.');
+            return;
+        }
+        if (selectedMethod === 'BANK_TRANSFER' && !qrGenerated) {
+            showToast('Please click Generate QR Code before confirming bank transfer.');
+            return;
+        }
+        if (currentModalHasUnserved) {
+            showToast('All dishes must be marked as SERVED before payment.');
+            return;
+        }
+
         const btn = $('btn-bill-confirm-pay');
+        const labelEl = $('btn-bill-confirm-label');
         btn.disabled = true;
-        const origText = btn.textContent;
-        btn.textContent = 'Processing Payment...';
+        if (labelEl) labelEl.textContent = 'Processing Payment...';
 
         try {
+            const paidOrderCode = currentSession.orderCode;
             const res = await SavoraApp.fetchApi(`/api/staff/tables/${encodeURIComponent(currentSession.tableCode)}/checkout`, {
                 method: 'POST',
                 body: JSON.stringify({ paymentMethod: selectedMethod })
             });
+            if (paidOrderCode) {
+                generatedQrCache.delete(paidOrderCode);
+                persistQrCache();
+            }
             currentSession = res.data;
             if ($('waiter-bill-modal')) $('waiter-bill-modal').style.display = 'none';
-            showToast(`✅ Bill paid (${selectedMethod})! Table ${currentSession.tableCode} is now set to CLEANING.`);
-            await loadFloorTables();
+            showToast(`Bill paid (${selectedMethod})! Table ${currentSession.tableCode} is now set to CLEANING.`);
+            await loadFloorTables(false);
         } catch (err) {
             const warnBox = $('bill-modal-warning');
             if (warnBox) {
@@ -528,61 +1094,71 @@ document.addEventListener('DOMContentLoaded', () => {
                 warnBox.textContent = err.message;
             }
         } finally {
-            btn.disabled = false;
-            btn.textContent = origText;
+            if (labelEl) labelEl.textContent = 'Confirm Payment';
+            syncPaymentMethodView();
         }
     });
 
-    // Waiter Adds Dish to Selected Table
-    $('btn-waiter-add-dish')?.addEventListener('click', async () => {
-        if (!selectedTableCode) {
-            showAlert('Please select a dining table first.');
-            return;
-        }
-        const dishId = parseInt($('waiter-dish-select')?.value || '0', 10);
-        const quantity = Math.max(1, parseInt($('waiter-dish-qty')?.value || '1', 10));
-        const note = $('waiter-dish-note')?.value.trim() || null;
-
-        if (!dishId) return;
-
-        const btn = $('btn-waiter-add-dish');
-        btn.disabled = true;
-        showAlert(null);
-
-        try {
-            const res = await SavoraApp.fetchApi('/api/staff/tables/order', {
-                method: 'POST',
-                body: JSON.stringify({
-                    tableCode: selectedTableCode,
-                    items: [{ dishId, quantity, note }]
-                })
-            });
-            currentSession = res.data;
-            if ($('waiter-dish-qty')) $('waiter-dish-qty').value = '1';
-            if ($('waiter-dish-note')) $('waiter-dish-note').value = '';
-            showToast(`Added dish to Table ${selectedTableCode}!`);
-            await loadFloorTables();
-        } catch (err) {
-            showAlert(err.message);
-        } finally {
-            btn.disabled = false;
-        }
+    // Event bindings for Tabs, Search, KPI Filter Cards, Ready Filter
+    document.querySelectorAll('.waiter-insp-tab').forEach((btn) => {
+        btn.addEventListener('click', () => switchInspectorTab(btn.dataset.inspTab || 'orders'));
     });
+
+    $('waiter-dish-search')?.addEventListener('input', renderQuickMenu);
 
     $('waiter-status-filter')?.addEventListener('change', (e) => {
+        readyOnlyFilter = false;
         activeStatus = e.target.value || 'ALL';
+        updateKpisAndFilterUi();
         renderTableGrid();
     });
 
-    $('btn-waiter-refresh')?.addEventListener('click', () => {
-        loadFloorTables();
-        showToast('Refreshed floor & kitchen status!');
+    $('btn-waiter-ready-filter')?.addEventListener('click', () => {
+        readyOnlyFilter = !readyOnlyFilter;
+        if (readyOnlyFilter) {
+            activeStatus = 'ALL';
+            if ($('waiter-status-filter')) $('waiter-status-filter').value = 'ALL';
+        }
+        updateKpisAndFilterUi();
+        renderTableGrid();
+    });
+
+    document.querySelectorAll('.waiter-kpi').forEach((card) => {
+        card.addEventListener('click', () => {
+            const st = card.dataset.kpiStatus;
+            if (st === 'READY_ONLY') {
+                readyOnlyFilter = !readyOnlyFilter;
+                if (readyOnlyFilter) {
+                    activeStatus = 'ALL';
+                    if ($('waiter-status-filter')) $('waiter-status-filter').value = 'ALL';
+                }
+            } else {
+                readyOnlyFilter = false;
+                activeStatus = activeStatus === st ? 'ALL' : st;
+                if ($('waiter-status-filter')) $('waiter-status-filter').value = activeStatus;
+            }
+            updateKpisAndFilterUi();
+            renderTableGrid();
+        });
+    });
+
+    $('btn-waiter-refresh')?.addEventListener('click', async (event) => {
+        const btn = event.currentTarget;
+        btn.disabled = true;
+        btn.classList.add('is-refreshing');
+        try {
+            await loadFloorTables(false);
+            showToast('Refreshed floor & kitchen status!');
+        } finally {
+            btn.disabled = false;
+            btn.classList.remove('is-refreshing');
+        }
     });
 
     loadMenuDishes();
-    loadFloorTables();
+    loadFloorTables(true);
     if (window.SavoraApp && SavoraApp.onRealtimeSync) {
-        SavoraApp.onRealtimeSync(loadFloorTables);
+        SavoraApp.onRealtimeSync(() => loadFloorTables(false));
     }
-    setInterval(loadFloorTables, 3000);
+    setInterval(() => loadFloorTables(false), 3000);
 });

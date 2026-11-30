@@ -503,3 +503,399 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* ===== Forgot Password (OTP 3-Step Flow) Styles ===== */
+.auth-alert--success {
+    background: rgba(46, 125, 50, 0.12) !important;
+    border-color: rgba(46, 125, 50, 0.35) !important;
+    color: #1b5e20 !important;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border-width: 1px;
+    border-style: solid;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 16px;
+}
+
+.auth-alert--warning {
+    background: rgba(237, 108, 2, 0.11) !important;
+    border-color: rgba(237, 108, 2, 0.38) !important;
+    color: #b45309 !important;
+}
+
+:root[data-theme="dark"] .auth-alert--success {
+    color: #86efac !important;
+}
+
+:root[data-theme="dark"] .auth-alert--warning {
+    color: #fdba74 !important;
+}
+
+.fp-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.fp-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    transition: color 0.16s ease;
+}
+
+.fp-back-link:hover {
+    color: var(--primary-color);
+}
+
+.fp-stepper {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.fp-step-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border-color);
+    background: var(--subtle-surface);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.fp-step-pill__num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--border-color);
+    color: var(--text-main);
+    font-size: 0.74rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.fp-step-pill.is-active {
+    border-color: var(--primary-color);
+    background: rgba(184, 92, 56, 0.1);
+    color: var(--primary-color);
+}
+
+.fp-step-pill.is-active .fp-step-pill__num {
+    background: var(--primary-color);
+    color: #ffffff;
+}
+
+.fp-step-pill.is-done {
+    border-color: rgba(46, 125, 50, 0.42);
+    background: rgba(46, 125, 50, 0.08);
+    color: #2e7d32;
+}
+
+.fp-step-pill.is-done .fp-step-pill__num {
+    background: #2e7d32;
+    color: #ffffff;
+}
+
+:root[data-theme="dark"] .fp-step-pill.is-done {
+    color: #86efac;
+}
+
+.fp-otp-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background: var(--subtle-surface);
+    font-size: 0.82rem;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.fp-otp-timer {
+    font-weight: 800;
+    color: #b45309;
+    font-variant-numeric: tabular-nums;
+}
+
+.fp-otp-timer.is-expired {
+    color: #c62828;
+}
+
+:root[data-theme="dark"] .fp-otp-timer {
+    color: #fdba74;
+}
+
+.fp-otp-boxes {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+}
+
+.fp-otp-box {
+    width: 100%;
+    height: 52px;
+    text-align: center;
+    font-size: 1.35rem;
+    font-weight: 800;
+    font-family: var(--font-heading);
+    border-radius: 11px;
+    border: 1.5px solid var(--border-color);
+    background: var(--input-surface);
+    color: var(--text-main);
+    transition: all 0.16s ease;
+}
+
+.fp-otp-box:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    background: var(--bg-white);
+    box-shadow: 0 0 0 4px rgba(184, 92, 56, 0.14);
+}
+
+.fp-resend-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 12px 0 18px;
+    font-size: 0.83rem;
+    color: var(--text-muted);
+}
+
+.fp-btn-resend {
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: inherit;
+    font-size: 0.83rem;
+    font-weight: 700;
+    color: var(--primary-color);
+    cursor: pointer;
+}
+
+.fp-btn-resend:hover:not(:disabled) {
+    text-decoration: underline;
+}
+
+.fp-btn-resend:disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+}
+
+.fp-strength-wrap {
+    margin-top: 8px;
+}
+
+.fp-strength-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--border-color);
+    overflow: hidden;
+}
+
+.fp-strength-bar {
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.fp-strength-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    margin-top: 5px;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.fp-match-hint {
+    font-size: 0.76rem;
+    font-weight: 700;
+    margin-top: 5px;
+}
+
+.fp-success-box {
+    text-align: center;
+    padding: 18px 8px;
+}
+
+.fp-success-icon {
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 14px;
+    border-radius: 16px;
+    background: rgba(46, 125, 50, 0.14);
+    color: #2e7d32;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+:root[data-theme="dark"] .fp-success-icon {
+    color: #86efac;
+}
+
+.auth-alert--critical {
+    background: rgba(198, 40, 40, 0.14) !important;
+    border-color: rgba(198, 40, 40, 0.52) !important;
+    color: #991b1b !important;
+    font-weight: 700;
+}
+
+:root[data-theme="dark"] .auth-alert--critical {
+    color: #fca5a5 !important;
+}
+
+.fp-security-strip {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.fp-status-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background: var(--subtle-surface);
+    font-size: 0.77rem;
+    color: var(--text-muted);
+}
+
+.fp-status-pill strong {
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+}
+
+.fp-status-pill.is-warning {
+    border-color: rgba(217, 119, 6, 0.45);
+    background: rgba(217, 119, 6, 0.11);
+    color: #92400e;
+}
+
+.fp-status-pill.is-warning strong {
+    color: #92400e;
+}
+
+.fp-status-pill.is-critical {
+    border-color: rgba(198, 40, 40, 0.48);
+    background: rgba(198, 40, 40, 0.11);
+    color: #991b1b;
+}
+
+.fp-status-pill.is-critical strong {
+    color: #991b1b;
+}
+
+:root[data-theme="dark"] .fp-status-pill.is-warning,
+:root[data-theme="dark"] .fp-status-pill.is-warning strong {
+    color: #fdba74;
+}
+
+:root[data-theme="dark"] .fp-status-pill.is-critical,
+:root[data-theme="dark"] .fp-status-pill.is-critical strong {
+    color: #fca5a5;
+}
+
+.fp-daily-lock-card {
+    border-radius: 16px;
+    border: 1.5px solid rgba(198, 40, 40, 0.42);
+    background: rgba(198, 40, 40, 0.07);
+    padding: 18px;
+    margin-bottom: 16px;
+}
+
+.fp-daily-lock-card__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.fp-daily-lock-card__icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: #c62828;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.fp-daily-lock-card__title {
+    margin: 0 0 4px;
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: #991b1b;
+}
+
+.fp-daily-lock-card__desc {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-main);
+}
+
+.fp-daily-lock-card__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(198, 40, 40, 0.25);
+    background: var(--bg-white);
+    font-size: 0.8rem;
+    margin-bottom: 12px;
+}
+
+.fp-daily-lock-card__meta strong {
+    color: #b91c1c;
+    font-variant-numeric: tabular-nums;
+}
+
+.fp-daily-lock-card__note {
+    margin: 0 0 14px;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+
+.fp-daily-lock-card__actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+:root[data-theme="dark"] .fp-daily-lock-card__title,
+:root[data-theme="dark"] .fp-daily-lock-card__meta strong {
+    color: #fca5a5;
+}
+
+@media (max-width: 520px) {
+    .fp-security-strip {
+        grid-template-columns: 1fr;
+    }
+}

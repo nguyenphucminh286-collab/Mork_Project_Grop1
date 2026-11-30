@@ -131,4 +131,13 @@ public class AdminApiController {
         adminPortalService.toggleUserStatus(userId);
         return ApiResponse.ok("Updated account lock/active status!", null);
     }
+
+    @DeleteMapping("/users/{userId}")
+    public ApiResponse<Void> deleteUser(@PathVariable Integer userId, HttpSession session) {
+        Integer actingUserId = session != null && session.getAttribute("userId") instanceof Number num
+                ? num.intValue()
+                : null;
+        String message = adminPortalService.deleteUser(userId, actingUserId);
+        return ApiResponse.ok(message, null);
+    }
 }

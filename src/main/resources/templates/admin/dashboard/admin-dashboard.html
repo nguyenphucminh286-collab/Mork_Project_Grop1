@@ -19,22 +19,73 @@
         <nav id="admin-tabs-nav" aria-label="Dashboard sections">
             <div class="admin-nav-group">
                 <h2>Operations</h2>
-                <a href="#tab-overview" class="admin-tab-btn active" data-tab="tab-overview" aria-current="page"><span>Overview</span></a>
-                <a href="#tab-orders" class="admin-tab-btn" data-tab="tab-orders"><span>Invoices</span></a>
-                <a href="#tab-reservations" class="admin-tab-btn" data-tab="tab-reservations"><span>Reservations</span></a>
-                <a href="#tab-feedback" class="admin-tab-btn" data-tab="tab-feedback"><span>Guest feedback</span><span class="nav-count nav-count--badge" id="adm-kpi-feedback" hidden></span></a>
+                <a href="#tab-overview" class="admin-tab-btn active" data-tab="tab-overview" aria-current="page">
+                    <span class="adm-nav-label">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+                        <span class="adm-nav-title">Overview</span>
+                    </span>
+                </a>
+                <a href="#tab-orders" class="admin-tab-btn" data-tab="tab-orders">
+                    <span class="adm-nav-label">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+                        <span class="adm-nav-title">Invoices</span>
+                    </span>
+                </a>
+                <a href="#tab-reservations" class="admin-tab-btn" data-tab="tab-reservations">
+                    <span class="adm-nav-label">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+                        <span class="adm-nav-title">Reservations</span>
+                    </span>
+                </a>
+                <a href="#tab-feedback" class="admin-tab-btn" data-tab="tab-feedback">
+                    <span class="adm-nav-label">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+                        <span class="adm-nav-title">Guest feedback</span>
+                    </span>
+                    <span class="nav-count nav-count--badge" id="adm-kpi-feedback" hidden></span>
+                </a>
             </div>
             <div class="admin-nav-group">
                 <h2>Restaurant</h2>
-                <a href="#tab-dishes" class="admin-tab-btn" data-tab="tab-dishes"><span>Menu</span></a>
-                <a href="#tab-tables" class="admin-tab-btn" data-tab="tab-tables"><span>Tables &amp; QR</span></a>
-                <a href="#tab-vouchers" class="admin-tab-btn" data-tab="tab-vouchers"><span>Vouchers</span></a>
+                <a href="#tab-dishes" class="admin-tab-btn" data-tab="tab-dishes">
+                    <span class="adm-nav-label">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                        <span class="adm-nav-title">Menu</span>
+                    </span>
+                </a>
+                <a href="#tab-tables" class="admin-tab-btn" data-tab="tab-tables">
+                    <span class="adm-nav-label">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4v4h-4z"/></svg>
+                        <span class="adm-nav-title">Tables &amp; QR</span>
+                    </span>
+                </a>
+                <a href="#tab-vouchers" class="admin-tab-btn" data-tab="tab-vouchers">
+                    <span class="adm-nav-label">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>
+                        <span class="adm-nav-title">Vouchers</span>
+                    </span>
+                </a>
             </div>
             <div class="admin-nav-group">
                 <h2>Administration</h2>
-                <a href="#tab-users" class="admin-tab-btn" data-tab="tab-users"><span>Accounts</span></a>
-                <a href="#tab-tracking" class="admin-tab-btn" data-tab="tab-tracking"><span>Activity log</span></a>
-                <a href="#tab-ai" class="admin-tab-btn" data-tab="tab-ai"><span>AI &amp; API Token</span></a>
+                <a href="#tab-users" class="admin-tab-btn" data-tab="tab-users">
+                    <span class="adm-nav-label">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        <span class="adm-nav-title">Accounts</span>
+                    </span>
+                </a>
+                <a href="#tab-tracking" class="admin-tab-btn" data-tab="tab-tracking">
+                    <span class="adm-nav-label">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                        <span class="adm-nav-title">Activity log</span>
+                    </span>
+                </a>
+                <a href="#tab-ai" class="admin-tab-btn" data-tab="tab-ai">
+                    <span class="adm-nav-label">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
+                        <span class="adm-nav-title">AI &amp; API Token</span>
+                    </span>
+                </a>
             </div>
         </nav>
     </aside>
@@ -44,7 +95,14 @@
                 <p id="admin-section-group">Operations</p>
                 <h1 id="admin-page-title" tabindex="-1">Overview</h1>
             </div>
-            <button type="button" class="adm-refresh" id="btn-admin-refresh">Refresh</button>
+            <button type="button" class="adm-refresh btn-icon-refresh" id="btn-admin-refresh" title="Refresh" aria-label="Refresh">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>
+                    <path d="M21 3v5h-5"/>
+                    <path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>
+                    <path d="M8 16H3v5"/>
+                </svg>
+            </button>
         </header>
 
     <section class="admin-tab-pane active" id="tab-overview" aria-label="Overview">
@@ -103,17 +161,17 @@
                     <span>Billing history</span>
                     <span id="adm-order-filter-summary" class="adm-chart-pill" style="margin-left:10px;font-size:0.73rem;"></span>
                 </div>
-                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-                    <input type="text" id="adm-order-search" class="pasgo-control" placeholder="Search order code, guest..." style="width:210px;padding:7px 12px;font-size:0.82rem;">
-                    <select id="adm-order-table-filter" class="pasgo-control" style="width:auto;padding:7px 12px;font-size:0.82rem;">
-                        <option value="ALL">🪑 All Tables</option>
+                <div class="adm-toolbar-controls">
+                    <input type="text" id="adm-order-search" class="pasgo-control adm-filter-search" placeholder="Search order code, guest...">
+                    <select id="adm-order-table-filter" class="pasgo-control adm-filter-select">
+                        <option value="ALL">All Tables</option>
                     </select>
-                    <select id="adm-order-status-filter" class="pasgo-control" style="width:auto;padding:7px 12px;font-size:0.82rem;">
+                    <select id="adm-order-status-filter" class="pasgo-control adm-filter-select">
                         <option value="ALL">All Statuses</option>
-                        <option value="PAID">✅ PAID</option>
-                        <option value="OPEN">🟢 OPEN</option>
-                        <option value="PREPARING">🔥 PREPARING</option>
-                        <option value="CLOSED">⚪ CLOSED</option>
+                        <option value="PAID">PAID</option>
+                        <option value="OPEN">OPEN</option>
+                        <option value="PREPARING">PREPARING</option>
+                        <option value="CLOSED">CLOSED</option>
                     </select>
                 </div>
             </div>
@@ -148,18 +206,18 @@
                     <span>Booking history</span>
                     <span id="adm-res-filter-summary" class="adm-chart-pill" style="margin-left:10px;font-size:0.73rem;"></span>
                 </div>
-                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-                    <input type="text" id="adm-res-search" class="pasgo-control" placeholder="Search booking code, guest, phone..." style="width:215px;padding:7px 12px;font-size:0.82rem;">
-                    <select id="adm-res-table-filter" class="pasgo-control" style="width:auto;padding:7px 12px;font-size:0.82rem;">
-                        <option value="ALL">🪑 All Dining Tables</option>
+                <div class="adm-toolbar-controls">
+                    <input type="text" id="adm-res-search" class="pasgo-control adm-filter-search" placeholder="Search booking code, guest, phone...">
+                    <select id="adm-res-table-filter" class="pasgo-control adm-filter-select">
+                        <option value="ALL">All Dining Tables</option>
                     </select>
-                    <select id="adm-res-status-filter" class="pasgo-control" style="width:auto;padding:7px 12px;font-size:0.82rem;">
+                    <select id="adm-res-status-filter" class="pasgo-control adm-filter-select">
                         <option value="ALL">All Statuses</option>
-                        <option value="CONFIRMED">✅ CONFIRMED</option>
-                        <option value="SEATED">🪑 SEATED</option>
-                        <option value="PENDING">⏳ PENDING</option>
-                        <option value="COMPLETED">✓ COMPLETED</option>
-                        <option value="CANCELLED">❌ CANCELLED</option>
+                        <option value="CONFIRMED">CONFIRMED</option>
+                        <option value="SEATED">SEATED</option>
+                        <option value="PENDING">PENDING</option>
+                        <option value="COMPLETED">COMPLETED</option>
+                        <option value="CANCELLED">CANCELLED</option>
                     </select>
                 </div>
             </div>
@@ -173,7 +231,7 @@
                             <th>Guest &amp; Phone</th>
                             <th>Party Size &amp; Occasion</th>
                             <th>Voucher Deal</th>
-                            <th>Customer Note &amp; Cancel Reason</th>
+                            <th>Note &amp; Cancel Reason</th>
                             <th>Status</th>
                         </tr>
                     </thead>
@@ -223,9 +281,9 @@
                         <div class="pasgo-field">
                             <label>Status</label>
                             <select id="adm-dish-status" class="pasgo-control">
-                                <option value="AVAILABLE">AVAILABLE</option>
-                                <option value="OUT_OF_STOCK">OUT_OF_STOCK</option>
-                                <option value="HIDDEN">HIDDEN</option>
+                                <option value="AVAILABLE">Available</option>
+                                <option value="OUT_OF_STOCK">Sold Out</option>
+                                <option value="HIDDEN">Hidden</option>
                             </select>
                         </div>
                         <div class="pasgo-field">
@@ -237,7 +295,10 @@
                         </div>
                     </div>
                     <div class="pasgo-field">
-                        <label>📷 Upload Dish Photo (Cloudinary — Max 5MB)</label>
+                        <label class="adm-label-icon">
+                            <svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                            <span>Upload Dish Photo (Cloudinary — Max 5MB)</span>
+                        </label>
                         <input type="file" id="adm-dish-file" accept="image/*" class="pasgo-control" style="padding:7px;">
                         <div id="adm-upload-status" style="font-size:0.74rem;color:var(--primary-color);font-weight:700;margin-top:4px;display:none;"></div>
                     </div>
@@ -252,7 +313,10 @@
                         <label>Culinary Description</label>
                         <input type="text" id="adm-dish-desc" class="pasgo-control" placeholder="Short description of ingredients...">
                     </div>
-                    <button type="submit" class="btn btn-primary" id="btn-adm-dish-save" style="width:100%;margin-top:8px;">💾 Save Menu Dish</button>
+                    <button type="submit" class="btn btn-primary adm-submit-btn" id="btn-adm-dish-save">
+                        <svg class="adm-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                        <span>Save Menu Dish</span>
+                    </button>
                 </form>
             </div>
 
@@ -328,7 +392,10 @@
                         <label>Table Note / Description</label>
                         <input type="text" id="adm-table-note" class="pasgo-control" placeholder="e.g. Romantic window view for couples">
                     </div>
-                    <button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px;">💾 Save Dining Table</button>
+                    <button type="submit" class="btn btn-primary adm-submit-btn">
+                        <svg class="adm-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                        <span>Save Dining Table</span>
+                    </button>
                 </form>
             </div>
 
@@ -389,7 +456,10 @@
                         <label>Offer Description *</label>
                         <input type="text" id="adm-voucher-desc" class="pasgo-control" required placeholder="e.g. 25% OFF Summer Fine Dining Feast">
                     </div>
-                    <button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px;">💾 Save Voucher</button>
+                    <button type="submit" class="btn btn-primary adm-submit-btn">
+                        <svg class="adm-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                        <span>Save Voucher</span>
+                    </button>
                 </form>
             </div>
 
@@ -479,13 +549,16 @@
                     <div class="pasgo-field">
                         <label>Assign Portal Role *</label>
                         <select id="adm-user-role" class="pasgo-control">
-                            <option value="STAFF">🪑 STAFF (Waiter / Cashier)</option>
-                            <option value="CHEF">👨‍🍳 CHEF (Kitchen Display)</option>
-                            <option value="ADMIN">👑 ADMIN (Restaurant Manager)</option>
-                            <option value="CUSTOMER">👤 CUSTOMER (Online Guest)</option>
+                            <option value="STAFF">STAFF (Waiter / Cashier)</option>
+                            <option value="CHEF">CHEF (Kitchen Display)</option>
+                            <option value="ADMIN">ADMIN (Restaurant Manager)</option>
+                            <option value="CUSTOMER">CUSTOMER (Online Guest)</option>
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px;">➕ Create Account</button>
+                    <button type="submit" class="btn btn-primary adm-submit-btn">
+                        <svg class="adm-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+                        <span>Create Account</span>
+                    </button>
                 </form>
             </div>
 
@@ -495,13 +568,13 @@
                         <span>User directory</span>
                         <span id="adm-user-filter-summary" class="adm-chart-pill" style="margin-left:10px;font-size:0.73rem;"></span>
                     </div>
-                    <div class="users-filter-controls">
-                        <input type="search" id="adm-user-search" class="pasgo-control" placeholder="Search name, email, phone..." style="width:205px;padding:7px 12px;font-size:0.82rem;">
-                        <select id="adm-user-status-filter" class="pasgo-control" style="width:auto;padding:7px 12px;font-size:0.82rem;">
+                    <div class="users-filter-controls adm-toolbar-controls">
+                        <input type="search" id="adm-user-search" class="pasgo-control adm-filter-search" placeholder="Search name, email, phone...">
+                        <select id="adm-user-status-filter" class="pasgo-control adm-filter-select">
                             <option value="ALL">All Statuses</option>
-                            <option value="ACTIVE">✅ ACTIVE</option>
-                            <option value="LOCKED">🔒 LOCKED</option>
-                            <option value="PENDING">⏳ PENDING</option>
+                            <option value="ACTIVE">ACTIVE</option>
+                            <option value="LOCKED">LOCKED</option>
+                            <option value="PENDING">PENDING</option>
                         </select>
                     </div>
                 </div>
@@ -563,10 +636,14 @@
         <div class="tracking-part-bar">
             <div class="users-role-tabs" id="adm-tracking-part-tabs" role="tablist" aria-label="Activity log sections" style="margin-bottom:0;">
                 <button type="button" class="fb-filter-pill active" data-trk-part="logins" role="tab" aria-selected="true">
-                    🔐 Sign-in history <span class="role-tab-count" id="adm-trk-tab-logins">0</span>
+                    <svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                    <span>Sign-in history</span>
+                    <span class="role-tab-count" id="adm-trk-tab-logins">0</span>
                 </button>
                 <button type="button" class="fb-filter-pill" data-trk-part="visits" role="tab" aria-selected="false">
-                    🧭 Page visits <span class="role-tab-count" id="adm-trk-tab-visits">0</span>
+                    <svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                    <span>Page visits</span>
+                    <span class="role-tab-count" id="adm-trk-tab-visits">0</span>
                 </button>
             </div>
             <span class="tracking-part-hint">Switch between the two audit logs without scrolling</span>
@@ -617,12 +694,12 @@
                         Chronological trail of every page/route visited by Customers, QR Guests, Waiters, Chefs, and Admins
                     </div>
                 </div>
-                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-                    <input type="text" id="adm-track-search" class="pasgo-control" placeholder="Search user, location, or page URL..." style="width:210px;padding:7px 12px;font-size:0.82rem;">
-                    <select id="adm-track-type-filter" class="pasgo-control" style="width:auto;padding:7px 12px;font-size:0.82rem;">
+                <div class="adm-toolbar-controls">
+                    <input type="text" id="adm-track-search" class="pasgo-control adm-filter-search" placeholder="Search user, location, or page URL...">
+                    <select id="adm-track-type-filter" class="pasgo-control adm-filter-select">
                         <option value="ALL">All Events (Logins + Visits)</option>
-                        <option value="PAGE_VISIT">🧭 Page Visits Only</option>
-                        <option value="LOGIN">🔐 User Logins Only</option>
+                        <option value="PAGE_VISIT">Page Visits Only</option>
+                        <option value="LOGIN">User Logins Only</option>
                     </select>
                     <select id="adm-track-role-filter" class="pasgo-control" style="width:auto;padding:7px 12px;font-size:0.82rem;">
                         <option value="ALL">All Roles</option>
@@ -710,7 +787,9 @@
             <!-- Right Pane: Detail & Gmail Reply Thread -->
             <div class="admin-panel feedback-detail-pane" id="feedback-detail-pane">
                 <div class="fb-detail-empty" id="fb-detail-empty">
-                    <div class="fb-detail-empty__icon">✉️</div>
+                    <div class="fb-detail-empty__icon">
+                        <svg class="adm-svg" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    </div>
                     <h3>Select a guest feedback</h3>
                     <p>Choose a message from the inbox on the left to read the full feedback, inspect any sent reply, or respond directly to the guest’s Gmail.</p>
                 </div>
@@ -732,7 +811,10 @@
                                 </div>
                             </div>
                         </div>
-                        <button type="button" class="adm-btn-xs fb-btn-delete" id="btn-fb-delete" title="Delete feedback">🗑 Delete</button>
+                        <button type="button" class="adm-btn-xs adm-btn-danger fb-btn-delete" id="btn-fb-delete" title="Delete feedback">
+                            <svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                            <span>Delete</span>
+                        </button>
                     </div>
 
                     <!-- Conversation Thread -->
@@ -740,7 +822,10 @@
                         <!-- Guest Original Message -->
                         <div class="fb-bubble fb-bubble--guest">
                             <div class="fb-bubble__head">
-                                <span>💬 Guest Message</span>
+                                <span style="display:inline-flex;align-items:center;gap:6px;">
+                                    <svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                                    <span>Guest Message</span>
+                                </span>
                                 <span id="fb-guest-subtime"></span>
                             </div>
                             <p class="fb-bubble__body" id="fb-detail-message"></p>
@@ -765,9 +850,9 @@
                         </div>
 
                         <div class="fb-quick-templates" aria-label="Quick reply templates">
-                            <button type="button" class="fb-template-chip" data-tpl="thank">🙏 Thank &amp; Acknowledge</button>
-                            <button type="button" class="fb-template-chip" data-tpl="apology">💐 Service Follow-up</button>
-                            <button type="button" class="fb-template-chip" data-tpl="invite">🍽️ Welcome Back</button>
+                            <button type="button" class="fb-template-chip" data-tpl="thank">Thank &amp; Acknowledge</button>
+                            <button type="button" class="fb-template-chip" data-tpl="apology">Service Follow-up</button>
+                            <button type="button" class="fb-template-chip" data-tpl="invite">Welcome Back</button>
                         </div>
 
                         <textarea id="fb-reply-input" class="pasgo-control fb-reply-textarea" rows="5"
@@ -778,8 +863,9 @@
 
                         <div class="fb-reply-actions">
                             <span class="fb-reply-hint">Delivered to the guest’s Gmail &amp; visible in Feedback Reply Lookup.</span>
-                            <button type="submit" class="btn btn-primary" id="btn-fb-send-reply">
-                                ✉️ Send Reply to Guest Gmail
+                            <button type="submit" class="btn btn-primary" id="btn-fb-send-reply" style="display:inline-flex;align-items:center;gap:7px;">
+                                <svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                                <span id="btn-fb-send-reply-label">Send Reply to Guest Gmail</span>
                             </button>
                         </div>
                     </form>
@@ -826,7 +912,9 @@
                         <div class="ai-token-input-row">
                             <input type="password" id="adm-ai-token" class="pasgo-control" autocomplete="off"
                                    placeholder="Paste new AQ... or AIza... key (leave blank to keep current)">
-                            <button type="button" class="adm-btn-xs" id="btn-adm-ai-toggle-vis" title="Show/Hide Token">👁</button>
+                            <button type="button" class="adm-btn-xs" id="btn-adm-ai-toggle-vis" title="Show/Hide Token" aria-label="Show or hide token">
+                                <svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
                         </div>
                         <small id="adm-ai-token-hint" style="display:block;margin-top:5px;font-size:0.74rem;color:var(--text-muted);">
                             Stored safely in DB or overridden by <code>application-local.properties</code> / <code>GEMINI_API_KEY</code> env if DB token is cleared.
@@ -870,11 +958,18 @@
                     </div>
 
                     <div class="ai-form-actions">
-                        <button type="submit" class="btn btn-primary" id="btn-adm-ai-save" style="flex:1;">💾 Save AI Settings</button>
-                        <button type="button" class="btn btn-outline" id="btn-adm-ai-test">⚡ Test Token</button>
+                        <button type="submit" class="btn btn-primary" id="btn-adm-ai-save" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;">
+                            <svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                            <span>Save AI Settings</span>
+                        </button>
+                        <button type="button" class="btn btn-outline" id="btn-adm-ai-test" style="display:inline-flex;align-items:center;gap:7px;">
+                            <svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                            <span>Test Token</span>
+                        </button>
                     </div>
-                    <button type="button" class="adm-btn-xs" id="btn-adm-ai-clear-token" style="margin-top:10px;width:100%;padding:7px 10px;">
-                        🗑 Clear Saved DB Token (Fallback to Env / Local Mode)
+                    <button type="button" class="adm-btn-xs adm-btn-danger" id="btn-adm-ai-clear-token" style="margin-top:10px;width:100%;padding:7px 10px;justify-content:center;">
+                        <svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                        <span>Clear Saved DB Token (Fallback to Env / Local Mode)</span>
                     </button>
                 </form>
 
@@ -889,7 +984,10 @@
                             Real-time prompt, output &amp; total token telemetry per Gemini chatbox request
                         </div>
                     </div>
-                    <button type="button" class="adm-btn-xs" id="btn-adm-ai-clear-logs">🗑 Clear Logs</button>
+                    <button type="button" class="adm-btn-xs adm-btn-danger" id="btn-adm-ai-clear-logs">
+                        <svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                        <span>Clear Logs</span>
+                    </button>
                 </div>
 
                 <div class="admin-table-wrap">
@@ -927,7 +1025,7 @@
                 </div>
             </div>
             <div class="bill-title-tag">OFFICIAL DINING BILL / INVOICE RECORD</div>
-            <div class="bill-table-highlight" id="adm-bill-table-badge">🍽️ TABLE: T1-B01</div>
+            <div class="bill-table-highlight" id="adm-bill-table-badge">TABLE: T1-B01</div>
         </div>
         <div class="bill-meta-grid" id="adm-bill-meta"></div>
         <table class="bill-items-table">
@@ -944,7 +1042,10 @@
         <div class="bill-totals-box" id="adm-bill-totals"></div>
         <div class="bill-modal-actions no-print">
             <button type="button" class="btn btn-outline" id="btn-adm-bill-close">Close</button>
-            <button type="button" class="btn btn-primary" id="btn-adm-bill-print">🖨️ Print Invoice</button>
+            <button type="button" class="btn btn-primary" id="btn-adm-bill-print" style="display:inline-flex;align-items:center;gap:7px;">
+                <svg class="adm-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+                <span>Print Invoice</span>
+            </button>
         </div>
     </div>
 </div>

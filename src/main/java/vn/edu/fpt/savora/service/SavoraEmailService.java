@@ -217,6 +217,71 @@ public class SavoraEmailService {
         }
     }
 
+    public void sendPasswordResetOtpEmail(String recipientName, String toEmail, String otpCode, int expireSeconds) {
+        if (toEmail == null || toEmail.isBlank()) {
+            throw new IllegalArgumentException("Recipient email address is missing.");
+        }
+        String safeName = escapeHtml(recipientName != null && !recipientName.isBlank() ? recipientName.trim() : "Valued Guest");
+        String safeOtp = escapeHtml(otpCode != null ? otpCode.trim() : "");
+        String requestedAt = LocalDateTime.now().format(DT_FMT);
+        String durationLabel = formatDurationLabel(expireSeconds);
+
+        String subject = "Password Reset Verification Code (" + safeOtp + ") — Savora Fine Dining";
+        String bodyHtml = """
+                <p style="margin:0 0 14px;font-size:16px;font-weight:700;color:#241f1c;">
+                    Dear %s,
+                </p>
+
+                <p style="margin:0 0 18px;font-size:14px;line-height:1.65;color:#4a423d;">
+                    We received a request to reset the password for your <strong>Savora Fine Dining &amp; Lounge</strong> account. Enter the 6-digit verification code below to proceed:
+                </p>
+
+                <div style="background-color:#fff8f0;border:2px dashed #b85c38;border-radius:14px;padding:20px 24px;text-align:center;margin:18px 0 22px;">
+                    <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#8f4223;text-transform:uppercase;margin-bottom:8px;">
+                        One-Time Verification Code
+                    </div>
+                    <div style="font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:800;letter-spacing:10px;color:#b85c38;line-height:1.2;">
+                        %s
+                    </div>
+                    <div style="margin-top:10px;font-size:12px;color:#6e655f;">
+                        Valid for <strong style="color:#241f1c;">%s</strong> &bull; Requested at %s
+                    </div>
+                </div>
+
+                <div style="background-color:#faf6f0;border:1px solid #e6ded3;border-radius:10px;padding:12px 16px;margin-bottom:20px;font-size:12px;line-height:1.55;color:#5a5049;">
+                    <strong>Security Notice:</strong> Never share this code with anyone. You may resend a code once if needed; exceeding 3 incorrect OTP attempts will lock password recovery for the rest of today.
+                </div>
+
+                <p style="margin:0;font-size:13px;line-height:1.6;color:#6e655f;">
+                    Warmest regards,<br>
+                    <strong style="color:#241f1c;">Savora Security &amp; Concierge Team</strong>
+                </p>
+                """.formatted(safeName, safeOtp, durationLabel, requestedAt);
+
+        String html = wrapSavoraEmailLayout("Password Reset Verification", bodyHtml);
+
+        try {
+            sendEmail(toEmail.trim(), subject, html);
+        } catch (MessagingException e) {
+            throw new IllegalArgumentException("Unable to send verification email: " + e.getMessage());
+        }
+    }
+
+    private String formatDurationLabel(int expireSeconds) {
+        if (expireSeconds <= 0) {
+            return "a short time";
+        }
+        int minutes = expireSeconds / 60;
+        int seconds = expireSeconds % 60;
+        if (minutes > 0 && seconds > 0) {
+            return minutes + (minutes == 1 ? " minute " : " minutes ") + seconds + " seconds (" + expireSeconds + "s)";
+        }
+        if (minutes > 0) {
+            return minutes + (minutes == 1 ? " minute" : " minutes");
+        }
+        return seconds + " seconds";
+    }
+
     private String wrapSavoraEmailLayout(String headingTitle, String innerBodyHtml) {
         return """
                 <!DOCTYPE html>

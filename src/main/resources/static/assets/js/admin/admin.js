@@ -15,6 +15,47 @@ document.addEventListener('DOMContentLoaded', () => {
         activityLogs: []
     };
 
+    const SVG_ICONS = {
+        calendar: '<svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>',
+        clock: '<svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+        phone: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+        users: '<svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        sparkles: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>',
+        ticket: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>',
+        note: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+        xCircle: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+        edit: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+        soldOut: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>',
+        checkCircle: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+        trash: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+        receipt: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>',
+        shield: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>',
+        lock: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+        unlock: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
+        login: '<svg class="adm-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>',
+        compass: '<svg class="adm-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>',
+        pin: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
+        monitor: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+        qr: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>',
+        mail: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
+        send: '<svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
+        bank: '<svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg>',
+        cash: '<svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>',
+        trophy: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+        zap: '<svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+        alert: '<svg class="adm-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
+    };
+
+    const iconEl = (tag, svgHtml, value, className) => {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        element.innerHTML = svgHtml;
+        const label = document.createElement('span');
+        label.textContent = value;
+        element.appendChild(label);
+        return element;
+    };
+
     const showToast = (msg) => {
         const toast = $('home-toast');
         if (!toast) return;
@@ -38,7 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('.admin-tab-pane').forEach(pane => {
             pane.classList.toggle('active', pane.id === activeSection);
         });
-        const title = link.firstElementChild.textContent;
+        const title = (link.querySelector('.adm-nav-title')?.textContent || link.textContent || '').trim();
         $('admin-section-group').textContent = link.closest('.admin-nav-group').querySelector('h2').textContent;
         $('admin-page-title').textContent = title;
         document.title = title + ' — Savora Admin';
@@ -198,7 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="adm-breakdown-section">
                 <div class="adm-breakdown-item">
                     <div class="adm-breakdown-head">
-                        <span>🏦 VietQR Bank Transfer</span>
+                        <span class="adm-inline-icon">${SVG_ICONS.bank} <span>VietQR Bank Transfer</span></span>
                         <span style="color:#1565c0;">${SavoraApp.formatCurrency(bankRevenue)} (${bankPct}%)</span>
                     </div>
                     <div class="adm-progress-track">
@@ -208,7 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 <div class="adm-breakdown-item">
                     <div class="adm-breakdown-head">
-                        <span>💵 Cash Payment</span>
+                        <span class="adm-inline-icon">${SVG_ICONS.cash} <span>Cash Payment</span></span>
                         <span style="color:#2e7d32;">${SavoraApp.formatCurrency(cashRevenue)} (${cashPct}%)</span>
                     </div>
                     <div class="adm-progress-track">
@@ -218,8 +259,8 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
 
             <div class="adm-top-dishes-box">
-                <div style="font-size:0.74rem;font-weight:800;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px;">
-                    🏆 Top Revenue Dishes
+                <div class="adm-inline-icon adm-inline-icon--accent" style="font-size:0.74rem;font-weight:800;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px;">
+                    ${SVG_ICONS.trophy} <span>Top Revenue Dishes</span>
                 </div>
                 ${topDishes.length ? topDishes.map(([name, info], idx) => `
                     <div class="adm-top-dish-row">
@@ -255,10 +296,10 @@ document.addEventListener('DOMContentLoaded', () => {
             countByTable[c] = (countByTable[c] || 0) + 1;
         });
 
-        const options = [`<option value="ALL">🪑 All Tables (${(overviewData.orders || []).length} bills)</option>`];
+        const options = [`<option value="ALL">All Tables (${(overviewData.orders || []).length} bills)</option>`];
         Array.from(tableMap.entries()).forEach(([code, label]) => {
             const cnt = countByTable[code] || 0;
-            options.push(`<option value="${code}">🍽️ ${label} (${cnt} bill${cnt === 1 ? '' : 's'})</option>`);
+            options.push(`<option value="${code}">${label} (${cnt} bill${cnt === 1 ? '' : 's'})</option>`);
         });
 
         sel.innerHTML = options.join('');
@@ -317,7 +358,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td><span class="adm-badge ${stBadge}">${o.status}</span></td>
                     <td style="font-size:0.74rem;color:var(--text-muted);">${o.closedAt || o.createdAt}</td>
                     <td>
-                        <button type="button" class="adm-btn-xs btn-view-invoice" data-id="${o.orderId}">🧾 View Bill</button>
+                        <button type="button" class="adm-btn-xs btn-view-invoice" data-id="${o.orderId}">${SVG_ICONS.receipt} <span>View Bill</span></button>
                     </td>
                 </tr>
             `;
@@ -335,7 +376,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const modal = $('admin-bill-modal');
         if (!modal) return;
         if ($('adm-bill-table-badge')) {
-            $('adm-bill-table-badge').textContent = `🍽️ TABLE: ${o.tableCode} — ${o.tableName || ''} (${o.area || 'Main Hall'})`;
+            $('adm-bill-table-badge').textContent = `TABLE: ${o.tableCode} — ${o.tableName || ''} (${o.area || 'Main Hall'})`;
         }
         if ($('adm-bill-meta')) {
             $('adm-bill-meta').innerHTML = `
@@ -404,10 +445,10 @@ document.addEventListener('DOMContentLoaded', () => {
             countByTable[c] = (countByTable[c] || 0) + 1;
         });
 
-        const options = [`<option value="ALL">🪑 All Dining Tables (${(overviewData.reservations || []).length} bookings)</option>`];
+        const options = [`<option value="ALL">All Dining Tables (${(overviewData.reservations || []).length} bookings)</option>`];
         Array.from(tableMap.entries()).forEach(([code, label]) => {
             const cnt = countByTable[code] || 0;
-            options.push(`<option value="${code}">🍽️ ${label} (${cnt} booking${cnt === 1 ? '' : 's'})</option>`);
+            options.push(`<option value="${code}">${label} (${cnt} booking${cnt === 1 ? '' : 's'})</option>`);
         });
 
         sel.innerHTML = options.join('');
@@ -456,29 +497,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
             return `
                 <tr>
-                    <td><strong>${r.reservationCode}</strong></td>
+                    <td style="white-space:nowrap;"><strong>${r.reservationCode}</strong></td>
                     <td>
                         <span class="adm-badge adm-badge-blue">${r.tableCode}</span>
-                        <div style="font-size:0.71rem;color:var(--text-muted);margin-top:2px;">${r.area || ''}</div>
+                        <div style="font-size:0.71rem;color:var(--text-muted);margin-top:2px;white-space:nowrap;">${r.area || ''}</div>
                     </td>
                     <td style="white-space:nowrap;">
-                        <strong>📅 ${r.reservationDate}</strong>
-                        <div style="font-size:0.75rem;color:var(--primary-color);font-weight:700;">⏰ ${r.timeSlot}</div>
+                        <div class="adm-inline-icon"><strong>${SVG_ICONS.calendar}</strong><strong>${r.reservationDate}</strong></div>
+                        <div class="adm-inline-icon adm-inline-icon--accent" style="font-size:0.75rem;color:var(--primary-color);font-weight:700;margin-top:2px;">${SVG_ICONS.clock}<span>${r.timeSlot}</span></div>
                     </td>
                     <td>
                         <strong>${r.customerName}</strong>
-                        <div style="font-size:0.73rem;color:var(--text-muted);">📞 ${r.customerPhone || '—'}</div>
+                        <div class="adm-inline-icon" style="font-size:0.73rem;color:var(--text-muted);margin-top:2px;">${SVG_ICONS.phone}<span>${r.customerPhone || '—'}</span></div>
                     </td>
                     <td>
-                        <strong>👥 ${r.guestCount} Guests</strong> <small style="color:var(--text-muted);">(${r.adultCount || r.guestCount}A, ${r.childCount || 0}C)</small>
-                        ${r.occasion ? `<div style="font-size:0.72rem;color:var(--text-muted);">🎉 ${r.occasion}</div>` : ''}
+                        <div class="adm-inline-icon"><strong>${SVG_ICONS.users}</strong><strong>${r.guestCount} Guests</strong> <small style="color:var(--text-muted);">(${r.adultCount || r.guestCount}A, ${r.childCount || 0}C)</small></div>
+                        ${r.occasion ? `<div class="adm-inline-icon" style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${SVG_ICONS.sparkles}<span>${r.occasion}</span></div>` : ''}
                     </td>
                     <td>
-                        ${r.voucherCode ? `<span class="adm-badge adm-badge-amber">🎁 ${r.voucherCode} (-${r.discountPercent}%)</span>` : `<span style="color:var(--text-muted);font-size:0.75rem;">None</span>`}
+                        ${r.voucherCode ? `<span class="adm-badge adm-badge-amber adm-inline-icon">${SVG_ICONS.ticket}<span>${r.voucherCode} (-${r.discountPercent}%)</span></span>` : `<span style="color:var(--text-muted);font-size:0.75rem;">None</span>`}
                     </td>
-                    <td style="max-width:250px;">
-                        <div style="font-size:0.76rem;">📝 ${r.specialRequest && r.specialRequest.trim() ? r.specialRequest : '<span style="color:var(--text-muted);">No special note</span>'}</div>
-                        ${r.status === 'CANCELLED' ? `<div style="margin-top:4px;padding:3px 7px;border-radius:6px;background:#ffebee;color:#b71c1c;font-size:0.72rem;font-weight:700;">❌ Cancel Reason: "${r.cancelReason || 'Cancelled by customer'}"</div>` : ''}
+                    <td style="max-width:210px;">
+                        <div class="adm-inline-icon" style="font-size:0.76rem;align-items:flex-start;max-width:210px;">${SVG_ICONS.note}<span>${r.specialRequest && r.specialRequest.trim() ? r.specialRequest : '<span style="color:var(--text-muted);">No special note</span>'}</span></div>
+                        ${r.status === 'CANCELLED' ? `<div class="adm-cancel-reason">${SVG_ICONS.xCircle}<span>Cancel Reason: "${r.cancelReason || 'Cancelled by customer'}"</span></div>` : ''}
                     </td>
                     <td><span class="adm-badge ${stBadge}">${r.status}</span></td>
                 </tr>
@@ -525,7 +566,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <img src="${d.thumbnailUrl}" alt="${d.dishName}" class="admin-dish-thumb">
                             <div>
                                 <strong>${d.dishName}</strong>
-                                ${d.isSignature ? `<span class="adm-badge adm-badge-amber" style="margin-left:4px;">★ Signature</span>` : ''}
+                                ${d.isSignature ? `<span class="adm-badge adm-badge-amber" style="margin-left:4px;">${SVG_ICONS.sparkles} <span>Signature</span></span>` : ''}
                             </div>
                         </div>
                     </td>
@@ -535,15 +576,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         ${d.discountPrice ? `<div style="font-size:0.72rem;text-decoration:line-through;color:var(--text-muted);">${SavoraApp.formatCurrency(d.price)}</div>` : ''}
                     </td>
                     <td>${d.prepTime || 15}m</td>
-                    <td><span class="adm-badge ${stClass}">${d.status}</span></td>
+                    <td><span class="adm-badge ${stClass}">${d.status === 'OUT_OF_STOCK' ? 'SOLD OUT' : d.status}</span></td>
                     <td>
                         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                            <button type="button" class="adm-btn-xs btn-edit-dish" data-id="${d.dishId}">✏️ Edit</button>
+                            <button type="button" class="adm-btn-xs btn-edit-dish" data-id="${d.dishId}">${SVG_ICONS.edit} <span>Edit</span></button>
                             <button type="button" class="adm-btn-xs btn-toggle-dish" data-id="${d.dishId}">
-                                ${d.status === 'AVAILABLE' ? '🚫 Set Out' : '✅ Set Available'}
+                                ${d.status === 'AVAILABLE' ? `${SVG_ICONS.soldOut} <span>Sold Out</span>` : `${SVG_ICONS.checkCircle} <span>Set Available</span>`}
                             </button>
                             <button type="button" class="adm-btn-xs btn-delete-dish" data-id="${d.dishId}" data-name="${d.dishName}" style="color:#c62828;border-color:#ffcdd2;">
-                                🗑 Delete
+                                ${SVG_ICONS.trash} <span>Delete</span>
                             </button>
                         </div>
                     </td>
@@ -568,7 +609,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     $('adm-dish-preview').src = d.thumbnailUrl;
                 }
                 $('adm-dish-desc').value = d.description || '';
-                $('adm-dish-form-title').textContent = `✏️ Edit Dish #${d.dishId}`;
+                $('adm-dish-form-title').textContent = `Edit Dish #${d.dishId}`;
             };
         });
 
@@ -607,7 +648,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const saveBtn = $('btn-adm-dish-save');
         if (statusEl) {
             statusEl.style.display = 'block';
-            statusEl.textContent = '☁️ Uploading image to Cloudinary (dej5mxdrt)...';
+            statusEl.textContent = 'Uploading image to Cloudinary (dej5mxdrt)...';
         }
         if (saveBtn) saveBtn.disabled = true;
 
@@ -629,11 +670,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (imageUrl) {
                 $('adm-dish-thumb').value = imageUrl;
                 if ($('adm-dish-preview')) $('adm-dish-preview').src = imageUrl;
-                if (statusEl) statusEl.textContent = '✅ Uploaded to Cloudinary successfully!';
-                showToast('☁️ Image uploaded to Cloudinary!');
+                if (statusEl) statusEl.textContent = 'Uploaded to Cloudinary successfully!';
+                showToast('Image uploaded to Cloudinary!');
             }
         } catch (err) {
-            if (statusEl) statusEl.textContent = `❌ ${err.message}`;
+            if (statusEl) statusEl.textContent = `Upload failed: ${err.message}`;
             showToast(err.message);
         } finally {
             if (saveBtn) saveBtn.disabled = false;
@@ -651,7 +692,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('adm-dish-form')?.reset();
         $('adm-dish-id').value = '';
         if ($('adm-upload-status')) $('adm-upload-status').style.display = 'none';
-        $('adm-dish-form-title').textContent = '➕ Add / Edit Menu Dish';
+        $('adm-dish-form-title').textContent = 'Add / Edit Menu Dish';
     });
 
     $('adm-dish-form')?.addEventListener('submit', async (e) => {
@@ -689,14 +730,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td><strong>${t.tableCode}</strong></td>
                 <td>${t.tableName}</td>
                 <td>${t.area}</td>
-                <td>👥 ${t.capacity} Seats</td>
+                <td><span class="adm-inline-icon" style="white-space:nowrap;">${SVG_ICONS.users} <span>${t.capacity} Seats</span></span></td>
                 <td><span class="table-status-badge badge-status-${t.status}">${t.status}</span></td>
                 <td>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                        <button type="button" class="adm-btn-xs btn-view-table-bookings" data-code="${t.tableCode}" style="color:#1565c0;border-color:#bbdefb;">📅 Bookings</button>
-                        <button type="button" class="adm-btn-xs btn-edit-table" data-id="${t.tableId}">✏️ Edit</button>
-                        <button type="button" class="adm-btn-xs btn-delete-table" data-id="${t.tableId}" data-code="${t.tableCode}" style="color:#c62828;border-color:#ffcdd2;">🗑 Delete</button>
-                        <a href="/qr/table/${encodeURIComponent(t.tableCode)}" target="_blank" class="adm-btn-xs" style="text-decoration:none;">📱 Table QR</a>
+                    <div class="adm-table-actions-grid">
+                        <button type="button" class="adm-btn-xs adm-btn-info btn-view-table-bookings" data-code="${t.tableCode}">${SVG_ICONS.calendar} <span>Bookings</span></button>
+                        <button type="button" class="adm-btn-xs btn-edit-table" data-id="${t.tableId}">${SVG_ICONS.edit} <span>Edit</span></button>
+                        <a href="/qr/table/${encodeURIComponent(t.tableCode)}" target="_blank" class="adm-btn-xs" style="text-decoration:none;">${SVG_ICONS.qr} <span>Table QR</span></a>
+                        <button type="button" class="adm-btn-xs adm-btn-danger btn-delete-table" data-id="${t.tableId}" data-code="${t.tableCode}">${SVG_ICONS.trash} <span>Delete</span></button>
                     </div>
                 </td>
             </tr>
@@ -727,7 +768,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 $('adm-table-capacity').value = t.capacity;
                 $('adm-table-status').value = t.status;
                 $('adm-table-note').value = t.note || '';
-                $('adm-table-form-title').textContent = `✏️ Edit Table ${t.tableCode}`;
+                $('adm-table-form-title').textContent = `Edit Table ${t.tableCode}`;
             };
         });
 
@@ -749,7 +790,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btn-adm-table-reset')?.addEventListener('click', () => {
         $('adm-table-form')?.reset();
         $('adm-table-id').value = '';
-        $('adm-table-form-title').textContent = '➕ Add / Edit Dining Table';
+        $('adm-table-form-title').textContent = 'Add / Edit Dining Table';
     });
 
     $('adm-table-form')?.addEventListener('submit', async (e) => {
@@ -787,10 +828,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td style="font-size:0.75rem;color:var(--text-muted);">${v.startDate} → ${v.endDate}</td>
                 <td><span class="adm-badge ${v.status === 'ACTIVE' ? 'adm-badge-green' : 'adm-badge-gray'}">${v.status}</span></td>
                 <td>
-                    <div style="display:flex;gap:6px;">
-                        <button type="button" class="adm-btn-xs btn-edit-voucher" data-id="${v.voucherId}">✏️ Edit</button>
+                    <div class="adm-table-actions-row">
+                        <button type="button" class="adm-btn-xs btn-edit-voucher" data-id="${v.voucherId}">${SVG_ICONS.edit} <span>Edit</span></button>
                         <button type="button" class="adm-btn-xs btn-toggle-voucher" data-id="${v.voucherId}">
-                            ${v.status === 'ACTIVE' ? 'Disable' : 'Activate'}
+                            ${v.status === 'ACTIVE' ? SVG_ICONS.xCircle : SVG_ICONS.checkCircle}
+                            <span>${v.status === 'ACTIVE' ? 'Disable' : 'Activate'}</span>
                         </button>
                     </div>
                 </td>
@@ -804,8 +846,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 $('adm-voucher-id').value = v.voucherId;
                 $('adm-voucher-code').value = v.voucherCode;
                 $('adm-voucher-pct').value = v.discountPercent;
-                $('adm-voucher-max').value = v.maxDiscountAmount || 300000;
-                $('adm-voucher-min').value = v.minOrderValue || 0;
+                $('adm-voucher-max').value = v.maxDiscountAmount ?? 300000;
+                $('adm-voucher-min').value = v.minOrderValue ?? 0;
                 $('adm-voucher-desc').value = v.description || '';
             };
         });
@@ -968,27 +1010,61 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const tdAction = document.createElement('td');
             if (isAdmin) {
-                tdAction.appendChild(textNode('span', '🛡 Protected', 'adm-badge adm-badge-gray'));
+                tdAction.appendChild(iconEl('span', SVG_ICONS.shield, 'Protected', 'adm-badge adm-badge-gray'));
             } else {
-                const btn = textNode(
+                const actionWrap = document.createElement('div');
+                actionWrap.className = 'adm-table-actions-row';
+
+                const toggleBtn = iconEl(
                     'button',
-                    u.status === 'ACTIVE' ? '🔒 Lock' : '🔓 Unlock',
+                    u.status === 'ACTIVE' ? SVG_ICONS.lock : SVG_ICONS.unlock,
+                    u.status === 'ACTIVE' ? 'Lock' : 'Unlock',
                     'adm-btn-xs btn-toggle-user'
                 );
-                btn.type = 'button';
-                btn.dataset.id = u.userId;
-                btn.addEventListener('click', async () => {
-                    btn.disabled = true;
+                toggleBtn.type = 'button';
+                toggleBtn.dataset.id = u.userId;
+
+                const delBtn = iconEl(
+                    'button',
+                    SVG_ICONS.trash,
+                    'Delete',
+                    'adm-btn-xs adm-btn-danger btn-delete-user'
+                );
+                delBtn.type = 'button';
+                delBtn.dataset.id = u.userId;
+
+                toggleBtn.addEventListener('click', async () => {
+                    toggleBtn.disabled = true;
+                    delBtn.disabled = true;
                     try {
                         await SavoraApp.fetchApi(`/api/admin/users/${u.userId}/toggle-status`, { method: 'POST' });
                         showToast('Updated account status!');
                         await loadAdminOverview();
                     } catch (err) {
                         showToast(err.message);
-                        btn.disabled = false;
+                        toggleBtn.disabled = false;
+                        delBtn.disabled = false;
                     }
                 });
-                tdAction.appendChild(btn);
+
+                delBtn.addEventListener('click', async () => {
+                    const label = u.fullName ? `"${u.fullName}" (${u.email || `#${u.userId}`})` : (u.email || `#${u.userId}`);
+                    if (!window.confirm(`Are you sure you want to delete account ${label}? Past orders and bookings will be kept safely.`)) return;
+                    toggleBtn.disabled = true;
+                    delBtn.disabled = true;
+                    try {
+                        const res = await SavoraApp.fetchApi(`/api/admin/users/${u.userId}`, { method: 'DELETE' });
+                        showToast(res.message || `Deleted account ${label}!`);
+                        await loadAdminOverview();
+                    } catch (err) {
+                        showToast(err.message || 'Unable to delete account.');
+                        toggleBtn.disabled = false;
+                        delBtn.disabled = false;
+                    }
+                });
+
+                actionWrap.append(toggleBtn, delBtn);
+                tdAction.appendChild(actionWrap);
             }
 
             tr.append(tdId, tdName, tdContact, tdRole, tdStatus, tdAction);
@@ -1034,14 +1110,14 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btn-admin-refresh')?.addEventListener('click', async event => {
         const button = event.currentTarget;
         button.disabled = true;
-        button.textContent = 'Refreshing…';
+        button.classList.add('is-refreshing');
         try {
             if (activeSection === 'tab-feedback') await loadFeedback();
             else if (activeSection === 'tab-ai') await loadAiSettings();
             else await loadAdminOverview();
         } finally {
             button.disabled = false;
-            button.textContent = 'Refresh';
+            button.classList.remove('is-refreshing');
         }
     });
 
@@ -1167,17 +1243,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (loginTbody) {
             loginTbody.innerHTML = loginSlice.length ? loginSlice.map((l) => `
                 <tr>
-                    <td><strong>🕒 ${l.createdAt}</strong></td>
+                    <td><span class="adm-inline-icon" style="white-space:nowrap;">${SVG_ICONS.clock} <strong>${l.createdAt}</strong></span></td>
                     <td>
                         <strong>${l.userFullName}</strong>
                         <div style="font-size:0.73rem;color:var(--text-muted);">${l.userEmail}</div>
                     </td>
                     <td><span class="adm-badge ${roleBadgeClass(l.userRole)}">${l.userRole}</span></td>
                     <td>
-                        <div style="font-weight:700;">📍 ${l.location}</div>
+                        <div class="adm-inline-icon" style="font-weight:700;">${SVG_ICONS.pin} <span>${l.location}</span></div>
                         <div style="font-size:0.72rem;color:var(--text-muted);">IP: ${l.ipAddress}</div>
                     </td>
-                    <td>💻 ${l.deviceInfo}</td>
+                    <td><span class="adm-inline-icon">${SVG_ICONS.monitor} <span>${l.deviceInfo}</span></span></td>
                     <td>
                         <span class="adm-badge adm-badge-blue">${l.pagePath}</span>
                         <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${l.pageTitle || ''}</div>
@@ -1219,7 +1295,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td style="white-space:nowrap;"><strong>${l.createdAt}</strong></td>
                     <td>
                         <span class="adm-badge ${isLogin ? 'adm-badge-amber' : 'adm-badge-green'}">
-                            ${isLogin ? '🔐 LOGIN' : '🧭 PAGE VISIT'}
+                            ${isLogin ? SVG_ICONS.login : SVG_ICONS.compass}
+                            <span>${isLogin ? 'LOGIN' : 'PAGE VISIT'}</span>
                         </span>
                     </td>
                     <td>
@@ -1228,7 +1305,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </td>
                     <td><span class="adm-badge ${roleBadgeClass(l.userRole)}">${l.userRole}</span></td>
                     <td>
-                        <div style="font-weight:600;">📍 ${l.location}</div>
+                        <div class="adm-inline-icon" style="font-weight:600;">${SVG_ICONS.pin} <span>${l.location}</span></div>
                         <div style="font-size:0.71rem;color:var(--text-muted);">IP: ${l.ipAddress}</div>
                     </td>
                     <td>
@@ -1320,7 +1397,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const stBadge = $('fb-detail-status-badge');
         if (stBadge) {
             stBadge.className = `adm-badge ${isReplied ? 'adm-badge-green' : 'adm-badge-amber'}`;
-            stBadge.textContent = isReplied ? '✅ REPLIED' : '⏳ PENDING REPLY';
+            stBadge.innerHTML = `${isReplied ? SVG_ICONS.checkCircle : SVG_ICONS.clock} <span>${isReplied ? 'REPLIED' : 'PENDING REPLY'}</span>`;
         }
 
         const emailLink = $('fb-detail-email');
@@ -1344,7 +1421,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const mailBadge = $('fb-reply-email-badge');
                 if (mailBadge) {
                     mailBadge.className = `adm-badge ${item.emailSent ? 'adm-badge-green' : 'adm-badge-amber'}`;
-                    mailBadge.textContent = item.emailSent ? '✉️ Sent to Guest Gmail' : '⚠️ Gmail Delivery Pending/Failed';
+                    mailBadge.innerHTML = `${item.emailSent ? SVG_ICONS.mail : SVG_ICONS.alert} <span>${item.emailSent ? 'Sent to Guest Gmail' : 'Gmail Delivery Pending/Failed'}</span>`;
                 }
             } else {
                 savedCard.hidden = true;
@@ -1361,7 +1438,7 @@ document.addEventListener('DOMContentLoaded', () => {
             $('fb-reply-input').value = isReplied && item.adminReply ? item.adminReply : '';
         }
         if ($('btn-fb-send-reply')) {
-            $('btn-fb-send-reply').textContent = isReplied ? '✉️ Resend Reply to Guest Gmail' : '✉️ Send Reply to Guest Gmail';
+            $('btn-fb-send-reply').innerHTML = `${SVG_ICONS.send} <span id="btn-fb-send-reply-label">${isReplied ? 'Resend Reply to Guest Gmail' : 'Send Reply to Guest Gmail'}</span>`;
         }
         renderedDetailFeedbackId = item.id;
     }
@@ -1392,7 +1469,7 @@ document.addEventListener('DOMContentLoaded', () => {
             top.className = 'fb-thread-item__top';
             top.append(
                 textNode('span', item.name || 'Guest', 'fb-thread-item__name'),
-                textNode('span', isReplied ? '✅ Replied' : '⏳ Pending', `adm-badge ${isReplied ? 'adm-badge-green' : 'adm-badge-amber'}`)
+                iconEl('span', isReplied ? SVG_ICONS.checkCircle : SVG_ICONS.clock, isReplied ? 'Replied' : 'Pending', `adm-badge ${isReplied ? 'adm-badge-green' : 'adm-badge-amber'}`)
             );
 
             const meta = document.createElement('div');
@@ -1534,7 +1611,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (alertBox) alertBox.hidden = true;
         if (btn) {
             btn.disabled = true;
-            btn.textContent = 'Sending to Gmail…';
+            btn.innerHTML = `${SVG_ICONS.send} <span id="btn-fb-send-reply-label">Sending to Gmail…</span>`;
         }
 
         try {
@@ -1567,7 +1644,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (btn) {
                 btn.disabled = false;
                 const current = getSelectedFeedback();
-                btn.textContent = current?.status === 'REPLIED' ? '✉️ Resend Reply to Guest Gmail' : '✉️ Send Reply to Guest Gmail';
+                btn.innerHTML = `${SVG_ICONS.send} <span id="btn-fb-send-reply-label">${current?.status === 'REPLIED' ? 'Resend Reply to Guest Gmail' : 'Send Reply to Guest Gmail'}</span>`;
             }
         }
     });
@@ -1678,7 +1755,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const badgeCls = l.status === 'SUCCESS'
                         ? 'adm-badge-green'
                         : (l.status === 'FALLBACK' ? 'adm-badge-amber' : (l.status === 'BLOCKED' ? 'adm-badge-gray' : 'adm-badge-red'));
-                    const note = l.errorMessage ? `${l.userMessagePreview || ''} — ⚠ ${l.errorMessage}` : (l.userMessagePreview || '');
+                    const note = l.errorMessage ? `${l.userMessagePreview || ''} — Error: ${l.errorMessage}` : (l.userMessagePreview || '');
                     return `
                         <tr>
                             <td style="font-size:0.74rem;color:var(--text-muted);white-space:nowrap;">${escapeHtml(l.createdAt)}</td>
@@ -1774,7 +1851,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const box = $('adm-ai-test-result');
         if (btn) {
             btn.disabled = true;
-            btn.textContent = 'Testing…';
+            btn.innerHTML = `${SVG_ICONS.zap} <span>Testing…</span>`;
         }
         if (box) box.hidden = true;
         try {
@@ -1803,7 +1880,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } finally {
             if (btn) {
                 btn.disabled = false;
-                btn.textContent = '⚡ Test Token';
+                btn.innerHTML = `${SVG_ICONS.zap} <span>Test Token</span>`;
             }
         }
     });

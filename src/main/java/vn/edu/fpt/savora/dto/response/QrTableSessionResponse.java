@@ -23,7 +23,16 @@ public class QrTableSessionResponse {
     private String tableStatus;
     private String tableNote;
 
-    // 2. Linked Today's Reservation (if booked online)
+    // 2. Active Serving Mode & Walk-in (>=60m buffer rule) State
+    private String servingMode; // "WALK_IN" | "BOOKING" | "IDLE"
+    private boolean walkInAllowed;
+    private String walkInStatusReason;
+    private Long minutesUntilNextBooking;
+    private String nextBookingCode;
+    private String nextBookingTimeSlot;
+    private String nextBookingCustomerName;
+
+    // 3. Linked Booking Details (only populated when servingMode == "BOOKING")
     private Integer reservationId;
     private String reservationCode;
     private String reservedCustomerName;
@@ -43,6 +52,8 @@ public class QrTableSessionResponse {
     private String orderStatus;
     private String appliedVoucherCode;
     private Integer appliedDiscountPercent;
+    private BigDecimal voucherMinOrderValue;
+    private BigDecimal voucherMaxDiscountAmount;
     private BigDecimal subtotalAmount;
     private BigDecimal discountAmount;
     private BigDecimal taxAmount;
@@ -86,5 +97,8 @@ public class QrTableSessionResponse {
         private Integer discountPercent;
         private String status;
         private String cancelReason;
+        private Long minutesUntilStart;
+        private boolean canCheckIn;
+        private boolean canMarkNoShow;
     }
 }

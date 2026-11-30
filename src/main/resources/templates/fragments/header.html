@@ -29,35 +29,84 @@
             </ul>
         </nav>
 
-        <!-- Right Actions -->
-        <div class="header__actions">
-            <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Dark mode" aria-pressed="false">
-                <span class="theme-toggle__moon" aria-hidden="true">☾</span>
-                <span class="theme-toggle__sun" aria-hidden="true">☀</span>
-            </button>
+        <!-- Right Actions (Unified Pill for All Authenticated Roles + Compact Guest Bar) -->
+        <div class="header__actions" id="header-auth-area">
+            <!-- Unauthenticated Guest -->
+            <th:block th:if="${session.userId == null}">
+                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Dark mode" aria-pressed="false">
+                    <svg class="theme-toggle__moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                    </svg>
+                    <svg class="theme-toggle__sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2"/><path d="M12 20v2"/>
+                        <path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+                        <path d="M2 12h2"/><path d="M20 12h2"/>
+                        <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+                    </svg>
+                </button>
+                <a href="/login" class="btn btn-outline" style="padding: 9px 18px; white-space: nowrap;">Sign In</a>
+                <a href="/register" class="btn btn-primary" style="padding: 9px 18px; white-space: nowrap;">Sign Up</a>
+            </th:block>
 
-            <div class="header__actions" id="header-auth-area">
-                <!-- Unauthenticated -->
-                <a th:if="${session.userId == null}" href="/login" class="btn btn-outline" style="padding: 9px 18px; white-space: nowrap;">Sign In</a>
-                <a th:if="${session.userId == null}" href="/register" class="btn btn-primary" style="padding: 9px 18px; white-space: nowrap;">Sign Up</a>
+            <!-- Authenticated (Admin = 1, Customer = 2, Staff = 3, Chef = 4): Merged 4B Pill -->
+            <div class="header-user-pill" th:if="${session.userId != null}">
+                <button type="button" class="theme-toggle header-user-pill__theme" id="theme-toggle" aria-label="Dark mode" aria-pressed="false">
+                    <svg class="theme-toggle__moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                    </svg>
+                    <svg class="theme-toggle__sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2"/><path d="M12 20v2"/>
+                        <path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+                        <path d="M2 12h2"/><path d="M20 12h2"/>
+                        <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+                    </svg>
+                </button>
+                <span class="header-user-pill__sep" aria-hidden="true"></span>
+                <div class="header-user-menu">
+                    <button type="button"
+                            class="header-user-trigger"
+                            id="header-user-menu-btn"
+                            aria-expanded="false"
+                            aria-haspopup="true"
+                            aria-controls="header-user-dropdown">
+                        <span class="header-user-avatar" aria-hidden="true"
+                              th:text="${session.fullName != null and !#strings.isEmpty(#strings.trim(session.fullName)) ? #strings.toUpperCase(#strings.substring(#strings.trim(session.fullName), 0, 1)) : 'U'}">U</span>
+                        <span class="header-user-meta">
+                            <span class="header-user-name" th:text="${session.fullName != null ? session.fullName : 'User'}">User</span>
+                            <span class="header-user-role"
+                                  th:text="${session.roleName != null ? #strings.toUpperCase(session.roleName) : (session.roleId == 1 ? 'ADMIN' : (session.roleId == 3 ? 'STAFF' : (session.roleId == 4 ? 'CHEF' : 'CUSTOMER')))}">CUSTOMER</span>
+                        </span>
+                        <svg class="header-user-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
 
-                <!-- Admin (roleId == 1), Waiter (roleId == 3) or Chef (roleId == 4): Profile button -->
-                <a th:if="${session.userId != null and (session.roleId == 1 or session.roleId == 3 or session.roleId == 4)}" href="/staff/profile" class="btn btn-primary" style="padding: 8px 14px; font-size: 0.84rem; white-space: nowrap;">
-                    👤 Profile
-                </a>
-
-                <!-- Customer (roleId == 2): My Bookings & Profile -->
-                <a th:if="${session.userId != null and session.roleId == 2}" href="/customer/reservations" class="btn btn-primary" style="padding: 8px 14px; font-size: 0.84rem; white-space: nowrap;">
-                    📅 My Bookings
-                </a>
-                <a th:if="${session.userId != null and session.roleId == 2}" href="/customer/profile" class="btn btn-outline" style="padding: 8px 14px; font-size: 0.84rem; white-space: nowrap;">
-                    👤 Profile
-                </a>
-
-                <span th:if="${session.userId != null}" style="font-size: 0.88rem; font-weight: 600; white-space: nowrap;" th:text="${session.fullName}">User</span>
-                <form th:if="${session.userId != null}" th:action="@{/logout}" method="post" style="display:inline;">
-                    <button type="submit" class="btn btn-outline" style="padding: 8px 14px; white-space: nowrap;">Sign Out</button>
-                </form>
+                    <div class="header-user-dropdown" id="header-user-dropdown" role="menu" hidden>
+                        <a th:if="${session.roleId == 2}" href="/customer/reservations" class="header-user-dropdown__item" role="menuitem">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>
+                            </svg>
+                            <span>My Bookings</span>
+                        </a>
+                        <a th:href="${session.roleId == 2 ? '/customer/profile' : '/staff/profile'}" class="header-user-dropdown__item" role="menuitem">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                            </svg>
+                            <span>My Profile</span>
+                        </a>
+                        <div class="header-user-dropdown__divider" role="separator"></div>
+                        <form th:action="@{/logout}" method="post" class="header-user-dropdown__form">
+                            <button type="submit" class="header-user-dropdown__item header-user-dropdown__item--danger" role="menuitem">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+                                </svg>
+                                <span>Sign Out</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

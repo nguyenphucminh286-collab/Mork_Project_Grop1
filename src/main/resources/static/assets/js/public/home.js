@@ -223,39 +223,63 @@ document.addEventListener('DOMContentLoaded', () => {
         const res = await SavoraApp.fetchApi('/api/public/pasgo/vouchers');
         const vouchers = res.data || [];
         const box = $('pasgo-deals-container');
-        if (box && vouchers.length) {
-            box.innerHTML = vouchers.map((v, i) => `
+        if (box) {
+            if (vouchers.length) {
+                box.innerHTML = vouchers.map((v, i) => {
+                    const rules = [];
+                    if (v.minOrderValue && Number(v.minOrderValue) > 0) rules.push(`Min bill ${SavoraApp.formatCurrency(v.minOrderValue)}`);
+                    if (v.maxDiscountAmount && Number(v.maxDiscountAmount) > 0) rules.push(`Max off ${SavoraApp.formatCurrency(v.maxDiscountAmount)}`);
+                    const ruleTxt = rules.length ? rules.join(' • ') : '';
+                    return `
                 <div class="pasgo-deal-item ${i === 0 ? 'selected' : ''}" data-voucher-id="${v.voucherId}" data-voucher-code="${v.voucherCode}">
                     <div>
                         <span class="pasgo-deal-badge">SAVE ${v.discountPercent}%</span>
                         <div class="pasgo-deal-title">Code: ${v.voucherCode} — ${v.discountPercent}% OFF</div>
-                        <div class="pasgo-deal-desc">${v.description || ''}</div>
+                        <div class="pasgo-deal-desc">${v.description || ''}${ruleTxt ? ` <strong style="color:var(--primary-color);">(${ruleTxt})</strong>` : ''}</div>
                     </div>
                     <button type="button" class="btn ${i === 0 ? 'btn-primary' : 'btn-outline'} btn-select-deal"
                             data-voucher-id="${v.voucherId}" data-voucher-code="${v.voucherCode}"
                             style="padding:8px 16px;font-size:0.82rem;white-space:nowrap;">
                         ${i === 0 ? '✓ Selected' : 'Apply Deal'}
                     </button>
-                </div>`).join('');
-            if (voucherSelect) {
-                voucherSelect.innerHTML = vouchers.map((v, i) =>
-                    `<option value="${v.voucherId}" ${i === 0 ? 'selected' : ''}>${v.voucherCode} (-${v.discountPercent}%)</option>`
-                ).join('') + `<option value="">No offer</option>`;
+                </div>`;
+                }).join('');
+            } else {
+                box.innerHTML = '<div style="padding:14px;font-size:0.84rem;color:var(--text-muted);">No promotional deals are currently active.</div>';
             }
         }
+        if (voucherSelect) {
+            voucherSelect.innerHTML = (vouchers.length
+                ? vouchers.map((v, i) => {
+                    const minHint = v.minOrderValue && Number(v.minOrderValue) > 0
+                        ? ` • Min ${SavoraApp.formatCurrency(v.minOrderValue)}`
+                        : '';
+                    return `<option value="${v.voucherId}" ${i === 0 ? 'selected' : ''}>${v.voucherCode} (-${v.discountPercent}%${minHint})</option>`;
+                }).join('')
+                : '') + `<option value="" ${vouchers.length ? '' : 'selected'}>No offer</option>`;
+        }
+        const syncDealCards = (voucherIdStr) => {
+            document.querySelectorAll('.pasgo-deal-item').forEach((el) => {
+                const matched = Boolean(voucherIdStr) && String(el.dataset.voucherId) === String(voucherIdStr);
+                el.classList.toggle('selected', matched);
+            });
+            document.querySelectorAll('.btn-select-deal').forEach((b) => {
+                const matched = Boolean(voucherIdStr) && String(b.dataset.voucherId) === String(voucherIdStr);
+                b.className = matched ? 'btn btn-primary btn-select-deal' : 'btn btn-outline btn-select-deal';
+                b.textContent = matched ? '✓ Selected' : 'Apply Deal';
+            });
+        };
+
         document.querySelectorAll('.btn-select-deal').forEach((btn) => {
             btn.onclick = () => {
-                document.querySelectorAll('.pasgo-deal-item').forEach((el) => el.classList.remove('selected'));
-                document.querySelectorAll('.btn-select-deal').forEach((b) => {
-                    b.className = 'btn btn-outline btn-select-deal';
-                    b.textContent = 'Apply Deal';
-                });
-                btn.closest('.pasgo-deal-item')?.classList.add('selected');
-                btn.className = 'btn btn-primary btn-select-deal';
-                btn.textContent = '✓ Selected';
                 if (voucherSelect) voucherSelect.value = btn.dataset.voucherId;
+                syncDealCards(btn.dataset.voucherId);
             };
         });
+
+        if (voucherSelect) {
+            voucherSelect.onchange = () => syncDealCards(voucherSelect.value);
+        }
     };
 
     // Event bindings

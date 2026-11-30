@@ -8,56 +8,89 @@
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
     <link rel="stylesheet" href="/assets/css/public/home.css?v=4">
     <link rel="stylesheet" href="/assets/css/public/qr-order.css?v=2">
-    <link rel="stylesheet" href="/assets/css/staff/waiter.css?v=4">
+    <link rel="stylesheet" href="/assets/css/staff/waiter.css?v=6">
 </head>
 <body>
     <!-- Shared Header -->
     <div th:replace="~{fragments/header :: siteHeader}"></div>
 
     <main class="waiter-page">
-        <div class="container">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;">
+        <div class="container waiter-container">
+            <!-- Top Workspace Header -->
+            <div class="waiter-top-bar">
                 <div>
-                    <span style="font-size: 0.75rem; font-weight: 800; letter-spacing: 1.5px; color: var(--primary-color);">SERVICE STAFF WORKSPACE</span>
-                    <h1 style="font-family: var(--font-heading); font-size: 1.9rem; color: var(--text-main);">Waiter Floor &amp; Table Order Management</h1>
+                    <span class="waiter-eyebrow">SERVICE STAFF WORKSPACE</span>
+                    <h1 class="waiter-heading">Waiter Floor &amp; Table Inspector</h1>
                 </div>
-                <button type="button" class="btn btn-outline" id="btn-waiter-refresh" style="padding: 8px 16px;">
-                    🔄 Refresh Floor &amp; Kitchen Status
-                </button>
+
+                <div class="waiter-top-actions">
+                    <button type="button" class="waiter-ready-toggle" id="btn-waiter-ready-filter" aria-pressed="false">
+                        <svg class="w-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+                        </svg>
+                        <span>Ready Dishes (<span id="waiter-ready-tables-cnt">0</span> tables)</span>
+                    </button>
+
+                    <button type="button" class="btn btn-outline btn-icon-refresh" id="btn-waiter-refresh" title="Refresh Floor &amp; Kitchen Status" aria-label="Refresh Floor &amp; Kitchen Status">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>
+                            <path d="M21 3v5h-5"/>
+                            <path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>
+                            <path d="M8 16H3v5"/>
+                        </svg>
+                    </button>
+                </div>
             </div>
 
-            <!-- 1. Top KPI Summary Cards -->
-            <section class="waiter-kpis">
-                <div class="waiter-kpi">
+            <!-- 1. Top Interactive KPI Filter Cards -->
+            <section class="waiter-kpis" aria-label="Floor status quick filters">
+                <button type="button" class="waiter-kpi" data-kpi-status="AVAILABLE" aria-pressed="false">
                     <div>
-                        <div class="waiter-kpi__label">🟢 Available</div>
+                        <div class="waiter-kpi__label">
+                            <span class="legend-dot dot-available"></span>
+                            <span>Available</span>
+                        </div>
                         <div class="waiter-kpi__val" id="kpi-available" style="color: #2e7d32;">0</div>
                     </div>
-                </div>
-                <div class="waiter-kpi">
+                </button>
+                <button type="button" class="waiter-kpi" data-kpi-status="RESERVED" aria-pressed="false">
                     <div>
-                        <div class="waiter-kpi__label">🟡 Reserved</div>
+                        <div class="waiter-kpi__label">
+                            <span class="legend-dot dot-reserved"></span>
+                            <span>Reserved</span>
+                        </div>
                         <div class="waiter-kpi__val" id="kpi-reserved" style="color: #ed6c02;">0</div>
                     </div>
-                </div>
-                <div class="waiter-kpi">
+                </button>
+                <button type="button" class="waiter-kpi" data-kpi-status="OCCUPIED" aria-pressed="false">
                     <div>
-                        <div class="waiter-kpi__label">🔴 Occupied</div>
+                        <div class="waiter-kpi__label">
+                            <span class="legend-dot dot-occupied"></span>
+                            <span>Occupied</span>
+                        </div>
                         <div class="waiter-kpi__val" id="kpi-occupied" style="color: #d32f2f;">0</div>
                     </div>
-                </div>
-                <div class="waiter-kpi">
+                </button>
+                <button type="button" class="waiter-kpi" data-kpi-status="CLEANING" aria-pressed="false">
                     <div>
-                        <div class="waiter-kpi__label">🔵 Cleaning</div>
+                        <div class="waiter-kpi__label">
+                            <span class="legend-dot dot-cleaning"></span>
+                            <span>Cleaning</span>
+                        </div>
                         <div class="waiter-kpi__val" id="kpi-cleaning" style="color: #0288d1;">0</div>
                     </div>
-                </div>
-                <div class="waiter-kpi" style="border-color: #2e7d32;">
+                </button>
+                <button type="button" class="waiter-kpi waiter-kpi--ready" data-kpi-status="READY_ONLY" aria-pressed="false">
                     <div>
-                        <div class="waiter-kpi__label">🔔 Ready to Serve</div>
+                        <div class="waiter-kpi__label" style="color: #2e7d32;">
+                            <svg class="w-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+                            </svg>
+                            <span>Ready to Serve</span>
+                        </div>
                         <div class="waiter-kpi__val" id="kpi-ready-dishes" style="color: #2e7d32;">0</div>
                     </div>
-                </div>
+                </button>
             </section>
 
             <!-- 2. Main Two-Column Waiter Layout -->
@@ -69,20 +102,20 @@
                             <button type="button" class="zone-pill active" data-zone="ALL">All Zones</button>
                         </div>
 
-                        <select id="waiter-status-filter" class="pasgo-control" style="width: auto; padding: 7px 14px;">
+                        <select id="waiter-status-filter" class="pasgo-control waiter-status-select">
                             <option value="ALL">All Statuses</option>
-                            <option value="AVAILABLE">🟢 AVAILABLE</option>
-                            <option value="RESERVED">🟡 RESERVED (Booked)</option>
-                            <option value="OCCUPIED">🔴 OCCUPIED (Dining)</option>
-                            <option value="CLEANING">🔵 CLEANING</option>
-                            <option value="MAINTENANCE">⚪ MAINTENANCE</option>
+                            <option value="AVAILABLE">AVAILABLE</option>
+                            <option value="RESERVED">RESERVED (Booked)</option>
+                            <option value="OCCUPIED">OCCUPIED (Dining)</option>
+                            <option value="CLEANING">CLEANING</option>
+                            <option value="MAINTENANCE">MAINTENANCE</option>
                         </select>
                     </div>
 
                     <div class="status-legend">
-                        <span class="legend-item"><span class="legend-dot dot-available"></span> AVAILABLE (Empty)</span>
-                        <span class="legend-item"><span class="legend-dot dot-reserved"></span> RESERVED (Do Not Seat Walk-Ins)</span>
-                        <span class="legend-item"><span class="legend-dot dot-occupied"></span> OCCUPIED (Active Order)</span>
+                        <span class="legend-item"><span class="legend-dot dot-available"></span> AVAILABLE</span>
+                        <span class="legend-item"><span class="legend-dot dot-reserved"></span> RESERVED (Hold for Booking)</span>
+                        <span class="legend-item"><span class="legend-dot dot-occupied"></span> OCCUPIED</span>
                         <span class="legend-item"><span class="legend-dot dot-cleaning"></span> CLEANING</span>
                         <span class="legend-item"><span class="legend-dot dot-maintenance"></span> MAINTENANCE</span>
                     </div>
@@ -90,64 +123,106 @@
                     <div class="waiter-table-grid" id="waiter-table-grid"></div>
                 </section>
 
-                <!-- RIGHT COLUMN: Selected Table Order & Dish Manager -->
+                <!-- RIGHT COLUMN: Smart Table Inspector (Tabs + Sticky Checkout Footer) -->
                 <aside class="waiter-inspector">
+                    <!-- Inspector Dark Header + Status Quick Actions -->
                     <div class="waiter-inspector__header">
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
-                            <h3 style="font-family: var(--font-heading); font-size: 1.35rem; color: #f3c68f;" id="insp-table-title">
-                                Select a Table
-                            </h3>
+                        <div class="waiter-insp-head-top">
+                            <div>
+                                <h3 class="waiter-insp-title" id="insp-table-title">Select a Table</h3>
+                                <p class="waiter-insp-meta" id="insp-table-meta">
+                                    Select a table on the left to manage seating, serve ready dishes, or checkout
+                                </p>
+                            </div>
                             <span class="table-status-badge badge-status-AVAILABLE" id="insp-table-status">AVAILABLE</span>
                         </div>
-                        <p style="font-size: 0.8rem; color: rgba(255,255,255,0.85); margin-top: 4px;" id="insp-table-meta">
-                            Click any table card on the left to inspect orders, add dishes, or remove pending items
-                        </p>
-                    </div>
 
-                    <div class="waiter-inspector__body">
-                        <div id="waiter-alert" style="display:none; padding: 9px 12px; border-radius: 8px; background: #fff1f0; border: 1px solid #ffa39e; color: #cf1322; font-size: 0.8rem; margin-bottom: 12px; font-weight: 600;"></div>
+                        <!-- Explicit Currently Serving Status Strip -->
+                        <div class="waiter-serving-banner is-idle" id="insp-serving-banner">
+                            Not seated yet — select Walk-in Guest or a Booking below
+                        </div>
 
                         <!-- Operational Table Status Quick Buttons -->
                         <div class="waiter-status-actions" id="insp-status-actions"></div>
+                    </div>
 
-                        <!-- Linked Online Reservation Info (if any) -->
-                        <div id="insp-reservation-box" class="w-res-box" style="display: none; margin-bottom: 14px;"></div>
+                    <!-- Segmented Inspector Tabs -->
+                    <div class="waiter-insp-tabs" role="tablist" aria-label="Table inspector sections">
+                        <button type="button" class="waiter-insp-tab" data-insp-tab="bookings" role="tab" aria-selected="false">
+                            <svg class="w-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                            </svg>
+                            <span>Guests (<span id="insp-booking-count">0</span>)</span>
+                        </button>
+                        <button type="button" class="waiter-insp-tab active" data-insp-tab="orders" role="tab" aria-selected="true">
+                            <svg class="w-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/>
+                            </svg>
+                            <span>Order (<span id="insp-item-count">0</span>)</span>
+                        </button>
+                        <button type="button" class="waiter-insp-tab" data-insp-tab="add" role="tab" aria-selected="false">
+                            <svg class="w-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                            </svg>
+                            <span>Add Dish</span>
+                        </button>
+                    </div>
 
-                        <!-- Section A: Add Dish for Guest (Waiter Quick Order Form) -->
-                        <div class="waiter-add-dish-box">
-                            <h4 style="font-size: 0.88rem; font-weight: 800; margin-bottom: 8px; color: var(--text-main);">
-                                ➕ Add Dish for Guest
-                            </h4>
-                            <div class="pasgo-field" style="margin-bottom: 8px;">
-                                <select id="waiter-dish-select" class="pasgo-control"></select>
-                            </div>
-                            <div class="pasgo-row-2" style="margin-bottom: 8px;">
-                                <div>
-                                    <input type="number" id="waiter-dish-qty" class="pasgo-control" value="1" min="1" max="20" placeholder="Qty">
+                    <!-- Scrollable Inspector Body -->
+                    <div class="waiter-inspector__body">
+                        <div id="waiter-alert" class="waiter-alert-box" style="display:none;"></div>
+
+                        <!-- TAB 1: Ordered Dishes & Ready-to-Serve Actions -->
+                        <div id="insp-pane-orders" class="waiter-tab-pane active">
+                            <div id="insp-ready-banner" class="waiter-ready-banner" hidden>
+                                <div class="waiter-ready-banner__info">
+                                    <svg class="w-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+                                    </svg>
+                                    <span><strong id="insp-ready-count">0</strong> dish(es) ready from Kitchen!</span>
                                 </div>
-                                <div>
-                                    <input type="text" id="waiter-dish-note" class="pasgo-control" placeholder="Note (e.g. less spicy)...">
-                                </div>
+                                <button type="button" class="btn-serve-all" id="btn-waiter-serve-all">
+                                    Serve All Ready
+                                </button>
                             </div>
-                            <button type="button" class="btn btn-primary" id="btn-waiter-add-dish" style="width: 100%; padding: 8px 14px; font-size: 0.84rem;">
-                                + Add Dish to Table Order
-                            </button>
-                        </div>
 
-                        <!-- Section B: Ordered Dishes List & Pending Removal / Serve Actions -->
-                        <div style="margin-top: 16px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                                <h4 style="font-size: 0.9rem; font-weight: 800; color: var(--text-main);">
-                                    📋 Table Ordered Dishes (<span id="insp-item-count">0</span>)
-                                </h4>
-                                <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted);" id="insp-order-code"></span>
+                            <div class="waiter-order-meta-row">
+                                <span id="insp-order-code">No active order</span>
+                                <span id="insp-order-note-tag" class="waiter-order-note-tag" hidden></span>
                             </div>
 
                             <div id="insp-items-list"></div>
+                        </div>
 
-                            <div class="qr-bill-summary" id="insp-bill-summary" style="margin-top: 12px;"></div>
+                        <!-- TAB 2: Add Dish with Search, Category Filter & Quick Stepper -->
+                        <div id="insp-pane-add" class="waiter-tab-pane" hidden>
+                            <div id="waiter-add-guard" class="waiter-checkout-lock-note" style="margin:0 0 10px;" hidden></div>
+                            <div class="waiter-add-controls">
+                                <div class="waiter-dish-search-wrap">
+                                    <svg class="w-svg waiter-dish-search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                                    </svg>
+                                    <input type="search" id="waiter-dish-search" class="pasgo-control waiter-dish-search-input" placeholder="Search dish name (e.g. Steak, Salmon)...">
+                                </div>
+                                <div id="waiter-dish-cats" class="waiter-dish-cats"></div>
+                                <input type="text" id="waiter-dish-note" class="pasgo-control" placeholder="Optional kitchen note (e.g. less spicy, no onions)...">
+                            </div>
+
+                            <div id="waiter-quick-menu" class="waiter-quick-menu"></div>
+                        </div>
+
+                        <!-- TAB 3: Guest Selection (Walk-in >=60m vs Scheduled Bookings) -->
+                        <div id="insp-pane-bookings" class="waiter-tab-pane" hidden>
+                            <div id="insp-walkin-box" class="waiter-walkin-section"></div>
+                            <div class="waiter-bookings-section">
+                                <div class="waiter-section-heading">Scheduled Bookings Today</div>
+                                <div id="insp-reservation-box" class="w-res-box" style="background:transparent;border:none;padding:0;"></div>
+                            </div>
                         </div>
                     </div>
+
+                    <!-- Sticky Bill & Checkout Footer -->
+                    <div class="qr-bill-summary waiter-sticky-footer" id="insp-bill-summary" hidden></div>
                 </aside>
             </div>
         </div>
@@ -166,7 +241,7 @@
                 </div>
                 <div class="bill-title-tag">OFFICIAL DINING BILL / TAX INVOICE</div>
                 <div class="bill-table-highlight" id="bill-header-table-badge">
-                    🍽️ TABLE: T1-B01 — Table 01 — Window Side
+                    TABLE: T1-B01 — Table 01 — Window Side
                 </div>
             </div>
 
@@ -191,22 +266,45 @@
             <div class="bill-payment-box no-print">
                 <label class="bill-payment-label">Select Payment Method:</label>
                 <div class="bill-method-grid" id="bill-method-options">
-                    <label class="bill-method-option active">
-                        <input type="radio" name="waiterPaymentMethod" value="BANK_TRANSFER" checked>
-                        <span>🏦 VietQR Bank Transfer (MBBank)</span>
+                    <label class="bill-method-option">
+                        <input type="radio" name="waiterPaymentMethod" value="BANK_TRANSFER">
+                        <svg class="w-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/>
+                        </svg>
+                        <span>VietQR Bank Transfer</span>
                     </label>
                     <label class="bill-method-option">
                         <input type="radio" name="waiterPaymentMethod" value="CASH">
-                        <span>💵 Cash Payment</span>
+                        <svg class="w-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>
+                        </svg>
+                        <span>Cash Payment</span>
                     </label>
+                </div>
+                <div id="bill-method-hint" class="bill-method-hint">
+                    Please choose 1 payment method above before completing checkout.
                 </div>
             </div>
 
-            <!-- Dynamic VietQR Payment Card (Shown when BANK_TRANSFER is selected) -->
-            <div id="bill-vietqr-box" class="bill-vietqr-card">
-                <div class="bill-vietqr-badge">📱 SCAN VIETQR TO PAY</div>
+            <!-- VietQR Pre-Generate Prompt (Shown when BANK_TRANSFER selected, before clicking Generate) -->
+            <div id="bill-vietqr-prompt" class="bill-qr-prompt no-print" style="display: none;">
+                <div class="bill-qr-prompt__title">VietQR Bank Transfer Selected</div>
+                <p class="bill-qr-prompt__desc">
+                    Click <strong>Generate QR Code</strong> below to create the payment QR code for <strong id="bill-qr-prompt-amount">0 VND</strong> (MBBank • 0332280605).
+                </p>
+                <button type="button" class="btn btn-primary bill-btn-generate-qr" id="btn-generate-vietqr">
+                    <svg class="w-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/>
+                    </svg>
+                    <span>Generate QR Code</span>
+                </button>
+            </div>
+
+            <!-- Dynamic VietQR Payment Card (Rendered only after Generate QR Code is clicked) -->
+            <div id="bill-vietqr-box" class="bill-vietqr-card" style="display: none;">
+                <div class="bill-vietqr-badge">SCAN VIETQR TO PAY</div>
                 <div class="bill-vietqr-img-wrap">
-                    <img id="bill-vietqr-img" src="" alt="VietQR MBBank 0332280605" class="bill-vietqr-img">
+                    <img id="bill-vietqr-img" alt="VietQR MBBank 0332280605" class="bill-vietqr-img">
                 </div>
                 <div class="bill-vietqr-amount-label">AMOUNT (VND)</div>
                 <div class="bill-vietqr-amount-val" id="bill-vietqr-amount">0 VND</div>
@@ -216,28 +314,62 @@
                 <div class="bill-vietqr-bank-meta">
                     <div class="bill-vietqr-logos">
                         <span class="vietqr-pill">VIET<strong>QR</strong></span>
-                        <span class="mbbank-pill">★ MB Bank</span>
+                        <span class="mbbank-pill">MB Bank</span>
                     </div>
                     <div>Account Holder: <strong>NGUYENMINH</strong></div>
                     <div>Account No: <strong>0332280605</strong></div>
-                    <div style="font-size:0.73rem;color:var(--text-muted);">MBBank — Military Commercial Joint Stock Bank</div>
+                    <div style="font-size:0.73rem;color:#6e655f;">MBBank — Military Commercial Joint Stock Bank</div>
                 </div>
             </div>
 
-            <!-- Cash Payment Box (Shown when CASH is selected) -->
+            <!-- Cash Payment Box -->
             <div id="bill-cash-box" class="bill-cash-card" style="display: none;">
-                💵 <strong>Cash Payment Selected</strong>
+                <div style="display:flex;align-items:center;gap:7px;">
+                    <svg class="w-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2e7d32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>
+                    </svg>
+                    <strong>Cash Payment Selected</strong>
+                </div>
                 <p style="margin:4px 0 0;font-size:0.78rem;color:var(--text-muted);">
-                    Please collect <strong id="bill-cash-amount" style="color:var(--text-main);">0 VND</strong> in cash from the guest, then click <strong>Confirm Payment &amp; Complete Bill</strong> below.
+                    Please collect <strong id="bill-cash-amount" style="color:var(--text-main);">0 VND</strong> in cash from the guest, then click <strong>Confirm Payment</strong> below.
                 </p>
             </div>
 
             <div class="bill-modal-actions no-print">
                 <button type="button" class="btn btn-outline" id="btn-bill-close">Close</button>
-                <button type="button" class="btn btn-outline" id="btn-bill-print">🖨️ Print Bill &amp; QR</button>
-                <button type="button" class="btn btn-primary" id="btn-bill-confirm-pay" style="background: #2e7d32; border-color: #2e7d32;">
-                    ✅ Confirm Payment &amp; Complete Bill
+                <button type="button" class="btn btn-outline" id="btn-bill-print" style="display:inline-flex;align-items:center;gap:7px;">
+                    <svg class="w-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/>
+                    </svg>
+                    <span>Print Bill</span>
                 </button>
+                <button type="button" class="btn btn-primary" id="btn-bill-confirm-pay" disabled style="background: #2e7d32; border-color: #2e7d32; display:inline-flex;align-items:center;gap:7px;">
+                    <svg class="w-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                    <span id="btn-bill-confirm-label">Confirm Payment</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal for Early Check-in / Switch Guest / No-Show -->
+    <div id="waiter-confirm-modal" class="waiter-confirm-backdrop" style="display: none;">
+        <div class="waiter-confirm-card">
+            <div class="waiter-confirm-head">
+                <div class="waiter-confirm-icon">
+                    <svg class="w-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                    </svg>
+                </div>
+                <div>
+                    <h3 id="waiter-confirm-title" class="waiter-confirm-title">Confirm Action</h3>
+                    <p id="waiter-confirm-desc" class="waiter-confirm-desc"></p>
+                </div>
+            </div>
+            <div class="waiter-confirm-actions">
+                <button type="button" class="btn btn-outline" id="btn-waiter-confirm-cancel">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btn-waiter-confirm-ok">Confirm</button>
             </div>
         </div>
     </div>
@@ -249,6 +381,6 @@
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
     <script src="/assets/js/common/api.js?v=3"></script>
-    <script src="/assets/js/staff/waiter.js?v=9"></script>
+    <script src="/assets/js/staff/waiter.js?v=14"></script>
 </body>
 </html>
