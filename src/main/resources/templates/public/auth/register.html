@@ -222,7 +222,9 @@
         </div>
     </main>
 
-    <div th:replace="~{fragments/footer :: siteFooter}"></div>
+    <th:block th:with="hideChatbot=true">
+        <div th:replace="~{fragments/footer :: siteFooter}"></div>
+    </th:block>
 
     
     

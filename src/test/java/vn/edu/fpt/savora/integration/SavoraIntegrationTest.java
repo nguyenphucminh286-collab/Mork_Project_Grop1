@@ -134,6 +134,6 @@ class SavoraIntegrationTest {
         mockMvc.perform(get("/admin/dashboard").session(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"tab-ai\"")))
-                .andExpect(content().string(containsString("/assets/js/admin/admin.js?v=17")));
+                .andExpect(content().string(containsString("/assets/js/admin/admin.js?v=18")));
     }
 }

@@ -21,7 +21,16 @@ public class StaffTableCardResponse {
     private String status;
     private String note;
 
-    // Today's reservation summary (if any)
+    // Active serving mode & Walk-in (>=60m rule) availability
+    private String servingMode; // "WALK_IN" | "BOOKING" | "IDLE"
+    private boolean walkInAllowed;
+    private String walkInStatusReason;
+    private Long minutesUntilNextBooking;
+    private String nextBookingCode;
+    private String nextBookingTimeSlot;
+    private String nextBookingCustomerName;
+
+    // Currently linked booking summary (only populated when servingMode == "BOOKING")
     private Integer reservationId;
     private String reservationCode;
     private String reservedCustomerName;

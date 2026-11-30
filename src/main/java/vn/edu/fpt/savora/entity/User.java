@@ -63,6 +63,23 @@ public class User {
     @Column(name = "address", length = 500)
     private String address;
 
+    @Column(name = "otp_failed_date")
+    private LocalDate otpFailedDate;
+
+    @Builder.Default
+    @Column(name = "otp_failed_count_today")
+    private Integer otpFailedCountToday = 0;
+
+    @Column(name = "otp_locked_until")
+    private LocalDateTime otpLockedUntil;
+
+    @Column(name = "otp_cycle_started_at")
+    private LocalDateTime otpCycleStartedAt;
+
+    @Builder.Default
+    @Column(name = "otp_cycle_send_count")
+    private Integer otpCycleSendCount = 0;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "user_roles",

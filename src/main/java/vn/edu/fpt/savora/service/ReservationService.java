@@ -72,8 +72,15 @@ public class ReservationService {
     private final UserRepository userRepository;
     private final DishRepository dishRepository;
 
+    @Transactional(readOnly = true)
     public List<Voucher> getActiveVouchers() {
-        return voucherRepository.findByStatusOrderByDiscountPercentDesc(VoucherStatus.ACTIVE);
+        LocalDateTime now = LocalDateTime.now();
+        return voucherRepository.findByStatusOrderByDiscountPercentDesc(VoucherStatus.ACTIVE)
+                .stream()
+                .filter(v -> v.getQuantity() == null || v.getQuantity() > 0)
+                .filter(v -> v.getStartDate() == null || !now.isBefore(v.getStartDate()))
+                .filter(v -> v.getEndDate() == null || !now.isAfter(v.getEndDate()))
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
@@ -359,6 +366,14 @@ public class ReservationService {
         Voucher voucher = null;
         if (req.getVoucherId() != null) {
             voucher = voucherRepository.findById(req.getVoucherId()).orElse(null);
+            if (voucher != null) {
+                if (voucher.getStatus() != VoucherStatus.ACTIVE
+                        || (voucher.getQuantity() != null && voucher.getQuantity() <= 0)
+                        || (voucher.getStartDate() != null && now.isBefore(voucher.getStartDate()))
+                        || (voucher.getEndDate() != null && now.isAfter(voucher.getEndDate()))) {
+                    throw new IllegalArgumentException("Selected voucher '" + voucher.getVoucherCode() + "' is not active or has expired.");
+                }
+            }
         }
 
         String reservationCode = "SAV-" + ThreadLocalRandom.current().nextInt(100000, 999999);
@@ -388,8 +403,12 @@ public class ReservationService {
         Reservation saved = reservationRepository.save(reservation);
 
         if (req.getReservationDate().equals(today) && table.getStatus() == TableStatus.AVAILABLE) {
-            table.setStatus(TableStatus.RESERVED);
-            diningTableRepository.save(table);
+            // Only flip physical idle status to RESERVED when booking starts within < 60 minutes;
+            // earlier bookings leave the table AVAILABLE for Walk-in guests until the 60m buffer window begins.
+            if (!requestedTime.isAfter(now.toLocalTime().plusMinutes(60))) {
+                table.setStatus(TableStatus.RESERVED);
+                diningTableRepository.save(table);
+            }
         }
 
         return toDetailResponse(saved);
@@ -427,10 +446,21 @@ public class ReservationService {
 
         DiningTable table = reservation.getDiningTable();
         if (table != null && table.getStatus() == TableStatus.RESERVED) {
+            LocalDateTime now = LocalDateTime.now();
             List<Reservation> remainingToday = reservationRepository.findActiveByTableAndDate(
-                    table.getTableId(), LocalDate.now(), ACTIVE_CONFLICT_STATUSES
+                    table.getTableId(), now.toLocalDate(), ACTIVE_CONFLICT_STATUSES
             );
-            if (remainingToday.isEmpty()) {
+            LocalTime cutoff = now.toLocalTime().plusMinutes(60);
+            boolean hasImmediateHold = remainingToday.stream().anyMatch(r -> {
+                if (r.getStatus() == ReservationStatus.PENDING
+                        && r.getPendingExpiresAt() != null
+                        && r.getPendingExpiresAt().isBefore(now)) {
+                    return false;
+                }
+                LocalTime end = r.getEndTime() != null ? r.getEndTime() : r.calculateEndTime();
+                return end.isAfter(now.toLocalTime()) && !r.getReservationTime().isAfter(cutoff);
+            });
+            if (!hasImmediateHold) {
                 table.setStatus(TableStatus.AVAILABLE);
                 diningTableRepository.save(table);
             }

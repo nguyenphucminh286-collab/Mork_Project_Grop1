@@ -1,5 +1,7 @@
 package vn.edu.fpt.savora.service;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,9 @@ public class AdminPortalService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final UserActivityTrackingService userActivityTrackingService;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Transactional
     public Map<String, Object> getAdminDashboardOverview() {
@@ -478,6 +483,49 @@ public class AdminPortalService {
             u.setStatus(UserStatus.LOCKED);
         }
         userRepository.saveAndFlush(u);
+    }
+
+    @Transactional
+    public String deleteUser(Integer userId, Integer actingUserId) {
+        User u = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User #" + userId + " not found."));
+        if (actingUserId != null && actingUserId.equals(userId)) {
+            throw new IllegalArgumentException("You cannot delete your currently signed-in account.");
+        }
+        boolean isAdmin = u.getRoles().stream()
+                .anyMatch(r -> "ADMIN".equalsIgnoreCase(r.getRoleName()) || Integer.valueOf(1).equals(r.getRoleId()));
+        if (isAdmin) {
+            throw new IllegalArgumentException("Admin accounts are protected and cannot be deleted.");
+        }
+
+        String displayName = (u.getFirstName() + " " + u.getLastName()).trim();
+        if (displayName.isEmpty()) {
+            displayName = u.getEmail();
+        }
+
+        // Unlink historical records so billing/revenue & reservation logs remain intact
+        entityManager.createQuery("UPDATE Reservation r SET r.customer = null WHERE r.customer.userId = :uid")
+                .setParameter("uid", userId)
+                .executeUpdate();
+        entityManager.createQuery("UPDATE RestaurantOrder o SET o.customer = null WHERE o.customer.userId = :uid")
+                .setParameter("uid", userId)
+                .executeUpdate();
+        entityManager.createQuery("UPDATE RestaurantOrder o SET o.staff = null WHERE o.staff.userId = :uid")
+                .setParameter("uid", userId)
+                .executeUpdate();
+        entityManager.createQuery("UPDATE Payment p SET p.cashier = null WHERE p.cashier.userId = :uid")
+                .setParameter("uid", userId)
+                .executeUpdate();
+        entityManager.createQuery("DELETE FROM Review rev WHERE rev.customer.userId = :uid")
+                .setParameter("uid", userId)
+                .executeUpdate();
+
+        u.getRoles().clear();
+        userRepository.saveAndFlush(u);
+        userRepository.delete(u);
+        userRepository.flush();
+
+        return "Deleted account '" + displayName + "'!";
     }
 
     private String str(Object o) {

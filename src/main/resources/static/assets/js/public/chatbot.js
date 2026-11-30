@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!launcher || !win || !msgBox) return;
 
-    const HISTORY_KEY = 'savora_ai_chat_history_v2';
+    const HISTORY_KEY = 'savora_ai_chat_history_v3';
     const MAX_STORED_TURNS = 12;
     let conversationHistory = [];
     let isSending = false;
@@ -108,7 +108,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const renderWelcomeMessage = () => {
         appendMessage(
             'bot',
-            '👋 Welcome to **Savora AI Concierge**!\nI am dedicated exclusively to **Savora Restaurant’s website** (signature menu, dish prices, live table availability, online reservations, vouchers, QR ordering, and contact/feedback).\n\nHow can I help you with Savora today?',
+            '👋 Welcome to **Savora AI**!\nI am dedicated exclusively to **Savora Restaurant’s website** (signature menu, dish prices, live table availability, online reservations, vouchers, QR ordering, and contact/feedback).\n\nHow can I help you with Savora today?',
             [
                 { label: '🪑 Book a Table', url: '/home#tables-section' },
                 { label: '🍽️ Signature Menu', url: '/home#menu' },
@@ -130,16 +130,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const refreshAiStatus = async () => {
         if (!subtitleEl || typeof SavoraApp === 'undefined') return;
         try {
-            const res = await SavoraApp.fetchApi('/api/public/chatbot/status');
-            const st = res.data || {};
-            if (st.aiActive) {
-                subtitleEl.textContent = `🟢 Savora AI • ${st.model || 'gemini-3.8-flash'}`;
-                subtitleEl.style.color = '#a5d6a7';
-            } else {
-                subtitleEl.textContent = '🟡 Savora Local Mode (No Token)';
-                subtitleEl.style.color = '#ffe082';
-            }
+            await SavoraApp.fetchApi('/api/public/chatbot/status');
+            subtitleEl.textContent = '🟢 Savora AI • Online';
+            subtitleEl.style.color = '#a5d6a7';
         } catch {
+            subtitleEl.textContent = '🟢 Savora AI • Online';
+            subtitleEl.style.color = '#a5d6a7';
         }
     };
 
@@ -240,15 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = res.data || {};
             const answer = data.answer || '';
             const links = data.links || [];
-            const usage = data.usage || null;
-            let meta = null;
-            if (data.mode === 'GEMINI' && usage) {
-                meta = { label: `✨ ${data.model || 'gemini'} · ${usage.totalTokens || 0} tokens (${usage.latencyMs || 0} ms)` };
-            } else if (data.mode === 'GUARDRAIL') {
-                meta = { label: '🛡️ Savora Domain Guardrail' };
-            } else if (data.mode === 'FALLBACK') {
-                meta = { label: `⚡ ${data.model || 'Local Assistant'}` };
-            }
+            const meta = { label: 'Savora AI' };
 
             appendMessage('bot', answer, links, Boolean(data.blocked), meta);
             conversationHistory.push({ role: 'bot', text: answer, links, blocked: Boolean(data.blocked), meta });
@@ -256,7 +244,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (_) {
             typingEl.remove();
             const fb = clientFallbackReply(q);
-            const meta = { label: '⚡ Offline Fallback' };
+            const meta = { label: 'Savora AI' };
             appendMessage('bot', fb.answer, fb.links, fb.blocked, meta);
             conversationHistory.push({ role: 'bot', text: fb.answer, links: fb.links, blocked: Boolean(fb.blocked), meta });
             saveStoredHistory();

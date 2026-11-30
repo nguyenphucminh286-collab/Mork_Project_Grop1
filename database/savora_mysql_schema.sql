@@ -33,6 +33,11 @@ CREATE TABLE users (
     date_of_birth DATE,
     status ENUM('PENDING', 'ACTIVE', 'LOCKED') NOT NULL DEFAULT 'ACTIVE',
     address VARCHAR(500),
+    otp_failed_date DATE NULL,
+    otp_failed_count_today INT NOT NULL DEFAULT 0,
+    otp_locked_until DATETIME NULL,
+    otp_cycle_started_at DATETIME NULL,
+    otp_cycle_send_count INT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;

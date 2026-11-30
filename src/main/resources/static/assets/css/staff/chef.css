@@ -3,81 +3,206 @@
    ========================================================================== */
 
 .chef-main {
-  padding: 24px 0 60px;
+  --font-heading: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  padding: 20px 0 60px;
+  font-family: var(--font-main);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
+.chef-svg {
+  flex-shrink: 0;
+}
+
+/* Top Compact Banner Bar */
 .chef-top-banner {
-  background: linear-gradient(135deg, #2b1d16 0%, #4a2a18 100%);
-  border-radius: 18px;
-  padding: 22px 28px;
-  color: #fff;
+  background: linear-gradient(135deg, #2b1d16 0%, #44291b 100%);
+  border-radius: 16px;
+  padding: 16px 22px;
+  color: #fff8f0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
-  margin-bottom: 20px;
-  box-shadow: 0 12px 28px rgba(43, 29, 22, 0.16);
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 10px 24px rgba(43, 29, 22, 0.16);
+}
+
+.chef-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.chef-banner-emblem {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(244, 201, 131, 0.16);
+  color: #f4c983;
+  border: 1px solid rgba(244, 201, 131, 0.3);
+  flex-shrink: 0;
+}
+
+.chef-banner-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 3px;
 }
 
 .chef-banner-tag {
-  display: inline-block;
-  background: rgba(212, 163, 89, 0.22);
   color: #f4c983;
-  font-size: 0.72rem;
+  font-family: var(--font-heading);
+  font-size: 0.68rem;
   font-weight: 800;
-  padding: 4px 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.chef-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
   border-radius: 999px;
-  letter-spacing: 0.06em;
-  margin-bottom: 6px;
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.chef-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4ade80;
 }
 
 .chef-top-banner h1 {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 1.55rem;
-  margin: 0 0 4px;
-  color: #fff8f0;
-}
-
-.chef-top-banner p {
+  font-family: var(--font-heading);
+  font-size: clamp(1.2rem, 1.8vw, 1.48rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
   margin: 0;
-  font-size: 0.86rem;
-  color: rgba(255, 248, 240, 0.82);
+  color: #ffffff;
 }
 
 .chef-top-controls {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
-/* KPI Summary Row */
+.chef-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  gap: 4px;
+}
+
+.chef-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 248, 240, 0.8);
+  font-family: var(--font-main);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.chef-mode-btn:hover {
+  color: #ffffff;
+}
+
+.chef-mode-btn.active {
+  background: #f2e4d3;
+  color: #2b1d16;
+}
+
+.chef-refresh-btn {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+}
+
+.chef-refresh-btn:hover {
+  background: rgba(255, 255, 255, 0.22) !important;
+}
+
+/* 4 Interactive KPI Filter Cards */
 .chef-kpi-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin-bottom: 22px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
 .chef-kpi-card {
   background: var(--bg-white);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border-color);
   border-radius: 14px;
-  padding: 15px 18px;
+  padding: 13px 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  box-shadow: var(--shadow-sm);
 }
 
-.chef-kpi-card span {
-  font-size: 0.82rem;
-  font-weight: 700;
+.chef-kpi-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--brand-fill);
+}
+
+.chef-kpi-card.active {
+  border-color: var(--brand-fill);
+  box-shadow: 0 8px 20px rgba(184, 92, 56, 0.14);
+}
+
+.chef-kpi-text {
+  min-width: 0;
+}
+
+.chef-kpi-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.chef-kpi-text small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.72rem;
   color: var(--text-muted);
 }
 
 .chef-kpi-card strong {
-  font-size: 1.55rem;
+  font-family: var(--font-heading);
+  font-size: 1.65rem;
   font-weight: 800;
+  line-height: 1;
   color: var(--text-main);
 }
 
@@ -93,45 +218,93 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .chef-table-pills {
   display: flex;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .chef-pill {
-  padding: 7px 14px;
+  padding: 6px 13px;
   border-radius: 999px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-color);
   background: var(--bg-white);
   color: var(--text-main);
-  font-size: 0.8rem;
+  font-family: var(--font-main);
+  font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.16s ease;
 }
 
+.chef-pill:hover {
+  border-color: var(--brand-fill);
+  color: var(--primary-color);
+}
+
 .chef-pill.active {
-  background: var(--primary);
-  color: #fff;
-  border-color: var(--primary);
+  background: var(--brand-fill);
+  color: #ffffff;
+  border-color: var(--brand-fill);
+}
+
+.chef-filter-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chef-search-wrap {
+  position: relative;
+  min-width: 250px;
+}
+
+.chef-search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.chef-search-input {
+  width: 100%;
+  padding: 8px 12px 8px 34px;
+  border-radius: 11px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-white);
+  color: var(--text-main);
+  font-family: var(--font-main);
+  font-size: 0.8rem;
+}
+
+.chef-search-input:focus {
+  outline: none;
+  border-color: var(--brand-fill);
 }
 
 /* 3-Column Kitchen Kanban Board */
 .chef-board-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
   align-items: start;
+}
+
+.chef-board-grid.is-single-col {
+  grid-template-columns: minmax(0, 680px);
+  justify-content: center;
 }
 
 .chef-column {
   background: var(--bg-white);
-  border: 1px solid var(--border);
-  border-radius: 18px;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
   overflow: hidden;
   box-shadow: var(--shadow-sm);
   min-height: 460px;
@@ -139,110 +312,151 @@
   flex-direction: column;
 }
 
+.chef-column[hidden],
+.chef-board-grid[hidden],
+.chef-table-group-grid[hidden],
+.chef-served-panel[hidden] {
+  display: none !important;
+}
+
 .chef-col-header {
-  padding: 15px 18px;
+  padding: 13px 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid var(--border);
+  gap: 8px;
+  border-bottom: 1px solid var(--border-color);
 }
 
-.chef-col-header h2 {
-  font-size: 0.96rem;
-  font-weight: 800;
-  margin: 0;
-  display: flex;
+.chef-col-title-wrap {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
+.chef-col-header h2 {
+  font-family: var(--font-heading);
+  font-size: 0.92rem;
+  font-weight: 800;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
 .chef-col-badge {
-  padding: 3px 10px;
+  padding: 2px 9px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 800;
 }
 
+.chef-col-subtitle {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
 .col-pending .chef-col-header {
-  background: rgba(217, 119, 6, 0.12);
+  background: rgba(217, 119, 6, 0.11);
   color: #b45309;
 }
 .col-pending .chef-col-badge {
   background: #d97706;
-  color: #fff;
+  color: #ffffff;
 }
 
 .col-cooking .chef-col-header {
-  background: rgba(37, 99, 235, 0.12);
+  background: rgba(37, 99, 235, 0.11);
   color: #1d4ed8;
 }
 .col-cooking .chef-col-badge {
   background: #2563eb;
-  color: #fff;
+  color: #ffffff;
 }
 
 .col-ready .chef-col-header {
-  background: rgba(22, 163, 74, 0.12);
+  background: rgba(22, 163, 74, 0.11);
   color: #15803d;
 }
 .col-ready .chef-col-badge {
   background: #16a34a;
-  color: #fff;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .col-pending .chef-col-header { color: #fbbf24; }
+:root[data-theme="dark"] .col-cooking .chef-col-header { color: #60a5fa; }
+:root[data-theme="dark"] .col-ready .chef-col-header { color: #4ade80; }
+
+.btn-chef-batch {
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+  font-family: var(--font-main);
+  font-size: 0.73rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.btn-chef-batch:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.btn-chef-batch:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .chef-col-body {
-  padding: 14px;
+  padding: 13px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
   flex: 1;
 }
 
 /* Kitchen Ticket Card */
 .chef-ticket-card {
   background: var(--subtle-surface);
-  border: 1.5px solid var(--border);
-  border-radius: 14px;
-  padding: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+  padding: 13px;
   transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
 
 .chef-ticket-card:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.07);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
 }
 
-.chef-ticket-card.ticket-pending {
-  border-left: 5px solid #d97706;
-}
-
-.chef-ticket-card.ticket-cooking {
-  border-left: 5px solid #2563eb;
-}
-
-.chef-ticket-card.ticket-ready {
-  border-left: 5px solid #16a34a;
-}
+.chef-ticket-card.ticket-pending { border-left: 4px solid #d97706; }
+.chef-ticket-card.ticket-cooking { border-left: 4px solid #2563eb; }
+.chef-ticket-card.ticket-ready   { border-left: 4px solid #16a34a; }
 
 .chef-ticket-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 10px;
 }
 
 .chef-table-chip {
   background: #2b1d16;
   color: #fff8f0;
-  font-size: 0.76rem;
+  font-size: 0.73rem;
   font-weight: 800;
-  padding: 4px 10px;
-  border-radius: 8px;
-  letter-spacing: 0.03em;
+  padding: 3px 9px;
+  border-radius: 7px;
+  letter-spacing: 0.02em;
 }
 
 .chef-time-meta {
-  font-size: 0.74rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
   color: var(--text-muted);
   font-weight: 700;
 }
@@ -255,9 +469,9 @@
 }
 
 .chef-qty-badge {
-  background: var(--primary);
-  color: #fff;
-  font-size: 0.85rem;
+  background: var(--brand-fill);
+  color: #ffffff;
+  font-size: 0.82rem;
   font-weight: 800;
   min-width: 32px;
   height: 32px;
@@ -269,92 +483,232 @@
 }
 
 .chef-dish-title {
-  font-size: 0.96rem;
-  font-weight: 800;
+  font-family: var(--font-heading);
+  font-size: 0.92rem;
+  font-weight: 700;
   color: var(--text-main);
   line-height: 1.3;
 }
 
 .chef-dish-cat {
-  font-size: 0.73rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
   margin-top: 2px;
 }
 
 .chef-note-box {
-  background: rgba(217, 119, 6, 0.14);
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  background: rgba(217, 119, 6, 0.13);
   border: 1px dashed rgba(217, 119, 6, 0.45);
   color: var(--text-main);
   border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 0.78rem;
+  padding: 6px 9px;
+  font-size: 0.76rem;
   font-weight: 700;
-  margin: 8px 0 10px;
+  margin: 6px 0 9px;
+}
+
+.chef-note-box .chef-svg {
+  color: #d97706;
+  margin-top: 1px;
 }
 
 .chef-ticket-actions {
   display: flex;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 9px;
 }
 
-.btn-chef-cook {
-  width: 100%;
-  padding: 9px 12px;
-  border-radius: 9px;
-  border: none;
-  background: #2563eb;
-  color: #fff;
-  font-size: 0.82rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.btn-chef-cook:hover {
-  background: #1d4ed8;
-}
-
+.btn-chef-cook,
 .btn-chef-ready {
   width: 100%;
   padding: 9px 12px;
   border-radius: 9px;
   border: none;
-  background: #16a34a;
-  color: #fff;
-  font-size: 0.82rem;
+  color: #ffffff;
+  font-family: var(--font-main);
+  font-size: 0.8rem;
   font-weight: 800;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   transition: background 0.15s ease;
 }
 
-.btn-chef-ready:hover {
-  background: #15803d;
+.btn-chef-cook { background: #2563eb; }
+.btn-chef-cook:hover:not(:disabled) { background: #1d4ed8; }
+
+.btn-chef-ready { background: #16a34a; }
+.btn-chef-ready:hover:not(:disabled) { background: #15803d; }
+
+.btn-chef-cook:disabled,
+.btn-chef-ready:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .chef-waiting-waiter {
   width: 100%;
-  text-align: center;
   padding: 8px 10px;
   border-radius: 8px;
   background: rgba(22, 163, 74, 0.12);
   color: #15803d;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+:root[data-theme="dark"] .chef-waiting-waiter {
+  color: #4ade80;
 }
 
 .chef-empty-col {
   text-align: center;
-  padding: 36px 14px;
+  padding: 40px 14px;
   color: var(--text-muted);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
+}
+
+/* Mode B: Group by Table Grid */
+.chef-table-group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.chef-table-card {
+  background: var(--bg-white);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.chef-table-card-head {
+  background: #2b1d16;
+  color: #fff8f0;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.chef-table-card-title {
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.chef-table-card-sub {
+  font-size: 0.72rem;
+  color: rgba(255, 248, 240, 0.76);
+}
+
+.chef-table-card-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Mode C: Served Today History Panel */
+.chef-served-panel {
+  background: var(--bg-white);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.chef-served-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.chef-served-header h2 {
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+.chef-served-header p {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.chef-served-table-wrap {
+  overflow-x: auto;
+}
+
+.chef-served-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.chef-served-table th {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 2px solid var(--border-color);
+  font-size: 0.71rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.chef-served-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.chef-served-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(124, 58, 237, 0.14);
+  color: #6d28d9;
+  font-size: 0.71rem;
+  font-weight: 800;
+}
+
+:root[data-theme="dark"] .chef-served-badge {
+  color: #c4b5fd;
 }
 
 @media (max-width: 1040px) {
-  .chef-board-grid {
+  .chef-board-grid,
+  .chef-board-grid.is-single-col {
     grid-template-columns: 1fr;
   }
   .chef-kpi-row {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .chef-kpi-row {
+    grid-template-columns: 1fr;
+  }
+  .chef-search-wrap {
+    width: 100%;
+    min-width: 0;
   }
 }

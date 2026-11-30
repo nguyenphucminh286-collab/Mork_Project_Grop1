@@ -82,10 +82,10 @@
                     </section>
 
                     <section class="contact__email-preview">
-                        <span class="contact__email-badge">GMAIL + ONLINE TRACKING</span>
+                        <span class="contact__email-badge">EMAIL + ONLINE TRACKING</span>
                         <h3>Receive &amp; View Official Replies</h3>
                         <p>
-                            Once our manager responds, you will receive an official email directly in the Gmail address you entered—and you can also inspect the full reply below using your reference code.
+                            Once our manager responds, you will receive an official email directly at the email address you entered—and you can also inspect the full reply below using your reference code.
                         </p>
                     </section>
                 </div>
@@ -117,7 +117,7 @@
                         <label for="lookup-email">Email Used in Feedback *</label>
                         <input type="email" id="lookup-email" class="contact__input"
                                th:value="${session.authUser != null ? session.authUser.email : ''}"
-                               placeholder="you@gmail.com" maxlength="254" required>
+                               placeholder="you@example.com" maxlength="254" required>
                     </div>
                     <div class="contact__lookup-action">
                         <button type="submit" class="btn btn-primary" id="btn-lookup-feedback" style="width: 100%; padding: 12px 20px;">

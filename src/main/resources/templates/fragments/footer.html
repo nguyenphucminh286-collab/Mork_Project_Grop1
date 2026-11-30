@@ -14,15 +14,16 @@
                 <li><a href="/home#menu">Seasonal Menu</a></li>
                 <li><a href="/home#reservation">Book a Table</a></li>
                 <li><a href="/contact">Contact</a></li>
-                <li><a href="/login">Member Portal</a></li>
+                <li th:if="${session.userId == null}"><a href="/login">Member Portal</a></li>
+                <li th:if="${session.userId != null and session.roleId == 2}"><a href="/customer/reservations">My Bookings</a></li>
             </ul>
         </div>
         <div>
             <h4 class="footer__heading">Opening Hours</h4>
             <ul class="footer__links">
-                <li>Mon – Fri: 10:00 AM – 10:00 PM</li>
-                <li>Sat – Sun: 09:30 AM – 11:00 PM</li>
-                <li>Happy Hour: 05:00 PM – 07:00 PM</li>
+                <li>Open Daily: 10:00 AM – 10:30 PM</li>
+                <li>Online Booking: 10:30 AM – 09:00 PM</li>
+                <li>Last Kitchen Order: 10:00 PM</li>
             </ul>
         </div>
         <div>
@@ -35,26 +36,37 @@
         </div>
     </div>
     <div class="container footer__bottom">
-        <span>&copy; 2026 Savora Fine Dining &amp; Restaurant Management System — Group 1.</span>
-        <span>Built with Java 21, Spring Boot 4 &amp; MySQL 8.0</span>
+        <span>&copy; 2026 Savora Fine Dining &amp; Lounge. All rights reserved.</span>
+        <span>Hoa Lac Hi-Tech Park, Hanoi &bull; Concierge Hotline: 1900 6868</span>
     </div>
 
-    <!-- Savora AI Concierge Chatbot (Shown only on Customer / Public Pages) -->
-    <div th:if="${session.roleId == null or session.roleId == 2}" id="savora-chatbot-root" class="savora-chat-root no-print">
-        <!-- Floating Chat Launcher Button -->
-        <button type="button" id="savora-chat-launcher" class="savora-chat-launcher" aria-label="Open Savora AI Assistant">
-            <span class="savora-chat-launcher__icon">🤖</span>
-            <span class="savora-chat-launcher__label">Savora AI</span>
+    <!-- Savora AI Concierge Chatbot (Shown only on Customer / Public Pages, hidden on Login & Register) -->
+    <div th:if="${(hideChatbot == null or !hideChatbot) and (session.roleId == null or session.roleId == 2)}" id="savora-chatbot-root" class="savora-chat-root no-print">
+        <!-- Floating Chat Launcher Button (Icon-only Message Bubble) -->
+        <button type="button" id="savora-chat-launcher" class="savora-chat-launcher" title="Savora AI" aria-label="Open Savora AI Assistant">
+            <span class="savora-chat-launcher__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                    <path d="M8 9h8"/>
+                    <path d="M8 13h5"/>
+                </svg>
+            </span>
         </button>
 
         <!-- Chat Window Panel -->
         <div id="savora-chat-window" class="savora-chat-window" style="display: none;">
             <div class="savora-chat-header">
                 <div class="savora-chat-header__left">
-                    <div class="savora-chat-avatar">🤖</div>
+                    <div class="savora-chat-avatar" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                            <path d="M8 9h8"/>
+                            <path d="M8 13h5"/>
+                        </svg>
+                    </div>
                     <div>
-                        <div class="savora-chat-title">Savora AI Concierge</div>
-                        <div class="savora-chat-subtitle" id="savora-chat-subtitle">✨ Savora Website Assistant</div>
+                        <div class="savora-chat-title">Savora AI</div>
+                        <div class="savora-chat-subtitle" id="savora-chat-subtitle">🟢 Savora AI • Online</div>
                     </div>
                 </div>
                 <div class="savora-chat-header__actions">

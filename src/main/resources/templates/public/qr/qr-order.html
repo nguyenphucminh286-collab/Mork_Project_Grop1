@@ -7,7 +7,7 @@
     <script src="/assets/js/common/theme.js"></script>
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
     <link rel="stylesheet" href="/assets/css/public/home.css?v=6">
-    <link rel="stylesheet" href="/assets/css/public/qr-order.css?v=3">
+    <link rel="stylesheet" href="/assets/css/public/qr-order.css?v=4">
 </head>
 <body th:data-initial-table="${initialTableCode != null ? initialTableCode : 'T1-B01'}">
     <main class="qr-page">
@@ -44,8 +44,16 @@
 
                 <div class="qr-banner__right">
                     <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Dark mode" aria-pressed="false">
-                        <span class="theme-toggle__moon" aria-hidden="true">☾</span>
-                        <span class="theme-toggle__sun" aria-hidden="true">☀</span>
+                        <svg class="theme-toggle__moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                        </svg>
+                        <svg class="theme-toggle__sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="4"/>
+                            <path d="M12 2v2"/><path d="M12 20v2"/>
+                            <path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+                            <path d="M2 12h2"/><path d="M20 12h2"/>
+                            <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+                        </svg>
                     </button>
                     <button type="button" class="btn btn-outline" id="btn-show-qr-modal" style="padding: 8px 14px; font-size: 0.82rem;">
                         📱 Show Table QR Code
@@ -95,14 +103,10 @@
 
                             <div id="qr-cart-items" class="qr-cart-list"></div>
 
-                            <div class="pasgo-field" style="margin-top: 10px;">
-                                <label for="qr-voucher-select">🎁 Apply Promotional Voucher</label>
-                                <select id="qr-voucher-select" class="pasgo-control">
-                                    <option value="">No promotional voucher</option>
-                                </select>
-                            </div>
+                            <!-- Read-only pre-booked voucher card & min-order progress reminder (hidden for Walk-in guests) -->
+                            <div id="qr-booking-deal-box" class="qr-booking-deal-box" style="display: none;"></div>
 
-                            <div class="pasgo-field">
+                            <div class="pasgo-field" style="margin-top: 10px;">
                                 <label for="qr-general-note">📝 General Table Note for Waiter / Chef</label>
                                 <input type="text" id="qr-general-note" class="pasgo-control" placeholder="e.g. Serve starters first, extra napkins...">
                             </div>
@@ -113,11 +117,11 @@
                                     <strong id="qr-cart-subtotal">0 VND</strong>
                                 </div>
                                 <div class="qr-bill-row" id="qr-cart-discount-row" style="display: none; color: #2e7d32;">
-                                    <span id="qr-cart-discount-label">Voucher Discount:</span>
+                                    <span id="qr-cart-discount-label">Booking Deal Discount:</span>
                                     <strong id="qr-cart-discount-amount">-0 VND</strong>
                                 </div>
                                 <div class="qr-bill-row qr-bill-row--total">
-                                    <span>Total After Discount:</span>
+                                    <span id="qr-cart-final-total-label">Total:</span>
                                     <span id="qr-cart-final-total">0 VND</span>
                                 </div>
                             </div>
@@ -165,6 +169,6 @@
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
     <script src="/assets/js/common/api.js?v=3"></script>
-    <script src="/assets/js/public/qr-order.js?v=4"></script>
+    <script src="/assets/js/public/qr-order.js?v=7"></script>
 </body>
 </html>

@@ -9,6 +9,8 @@ import vn.edu.fpt.savora.dto.request.QrOrderSubmitRequest;
 import vn.edu.fpt.savora.dto.response.QrTableSessionResponse;
 import vn.edu.fpt.savora.service.QrOrderService;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/public/qr")
 @RequiredArgsConstructor
@@ -29,7 +31,16 @@ public class QrOrderApiController {
             HttpSession session
     ) {
         Integer userId = session != null ? (Integer) session.getAttribute("userId") : null;
-        QrTableSessionResponse updated = qrOrderService.submitQrOrder(request, userId);
+        QrTableSessionResponse updated = qrOrderService.submitQrOrder(request, userId, false);
         return ApiResponse.ok("Order sent to kitchen successfully!", updated);
+    }
+
+    @PostMapping("/voucher")
+    public ApiResponse<QrTableSessionResponse> applyVoucher(
+            @RequestBody(required = false) Map<String, String> payload
+    ) {
+        throw new IllegalArgumentException(
+                "Promotional vouchers are linked to pre-booked reservations and cannot be selected or changed manually from Table QR."
+        );
     }
 }

@@ -20,6 +20,17 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(c.getStatus()).body(ApiResponse.error(c.getCode(), c.getMessage()));
     }
 
+    @ExceptionHandler(ForgotPasswordException.class)
+    public ResponseEntity<ApiResponse<Map<String, Object>>> handleForgotPassword(ForgotPasswordException ex) {
+        ApiResponse<Map<String, Object>> body = ApiResponse.<Map<String, Object>>builder()
+                .success(false)
+                .errorCode(ex.getErrorCode())
+                .message(ex.getMessage())
+                .data(ex.getDetails())
+                .build();
+        return ResponseEntity.badRequest().body(body);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiResponse<Void>> handleBad(IllegalArgumentException ex) {
         return ResponseEntity.badRequest().body(ApiResponse.error("COMMON_400", ex.getMessage()));
@@ -38,8 +49,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Throwable.class)
     public ResponseEntity<ApiResponse<Void>> handleUnexpected(Throwable ex) {
         ex.printStackTrace();
-        String msg = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.error("COMMON_500", "Server error: " + msg));
+                .body(ApiResponse.error("COMMON_500", "An unexpected error occurred. Please try again later."));
     }
 }
