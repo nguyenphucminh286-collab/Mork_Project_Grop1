@@ -208,6 +208,26 @@ class AuthInterceptorSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
 
+        // GET /forgot-password cũng phải cấp cookie XSRF-TOKEN và cho phép POST /api/auth/forgot-password/send-otp khi kèm header
+        MvcResult forgotPage = securedMockMvc.perform(get("/forgot-password"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Cookie forgotXsrf = forgotPage.getResponse().getCookie("XSRF-TOKEN");
+        assertNotNull(forgotXsrf, "GET /forgot-password must issue XSRF-TOKEN cookie");
+        securedMockMvc.perform(post("/api/auth/forgot-password/send-otp")
+                        .cookie(forgotXsrf)
+                        .header("X-XSRF-TOKEN", forgotXsrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"missing-test@savora.vn\"}"))
+                .andExpect(status().isBadRequest());
+
+        MvcResult csrfEndpoint = securedMockMvc.perform(get("/api/auth/csrf"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andReturn();
+        Cookie apiXsrf = csrfEndpoint.getResponse().getCookie("XSRF-TOKEN");
+        assertNotNull(apiXsrf, "GET /api/auth/csrf must issue XSRF-TOKEN cookie");
+
         // Login xoay session ID chống session fixation
         MockHttpSession preLoginSession = new MockHttpSession();
         String oldSessionId = preLoginSession.getId();

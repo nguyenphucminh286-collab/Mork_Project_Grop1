@@ -9,8 +9,10 @@ const SavoraRealtimeChannel = (() => {
 const SavoraApp = {
     getBaseUrl: () => ['5500', '5501'].includes(window.location.port) ? 'http://localhost:8083' : '',
 
+    _csrfFallbackToken: '',
+
     /**
-     * Đọc CSRF token từ cookie XSRF-TOKEN (hoặc thẻ meta nếu có) để gắn vào request ghi dữ liệu.
+     * Đọc CSRF token từ cookie XSRF-TOKEN (hoặc token dự phòng / thẻ meta) để gắn vào request ghi dữ liệu.
      */
     getCsrfToken() {
         const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
@@ -21,8 +23,30 @@ const SavoraApp = {
                 return match[1];
             }
         }
+        if (this._csrfFallbackToken) {
+            return this._csrfFallbackToken;
+        }
         const meta = document.querySelector('meta[name="_csrf"]');
         return meta ? (meta.getAttribute('content') || '') : '';
+    },
+
+    async ensureCsrfToken(forceRefresh = false) {
+        if (!forceRefresh) {
+            const existing = this.getCsrfToken();
+            if (existing) return existing;
+        }
+        try {
+            const res = await fetch(this.getBaseUrl() + '/api/auth/csrf', {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const json = await res.json().catch(() => ({}));
+            const token = json?.data?.token || '';
+            if (token) {
+                this._csrfFallbackToken = token;
+            }
+        } catch (_) {}
+        return this.getCsrfToken();
     },
 
     getCsrfHeaders(method = 'GET') {
@@ -34,8 +58,12 @@ const SavoraApp = {
         return token ? { 'X-XSRF-TOKEN': token } : {};
     },
 
-    async fetchApi(endpoint, options = {}) {
+    async fetchApi(endpoint, options = {}, retriedCsrf = false) {
         const method = (options.method || 'GET').toUpperCase();
+        const isSafeMethod = ['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method);
+        if (!isSafeMethod && !this.getCsrfToken()) {
+            await this.ensureCsrfToken(false);
+        }
         const res = await fetch(this.getBaseUrl() + endpoint, {
             credentials: 'include',
             ...options,
@@ -51,6 +79,10 @@ const SavoraApp = {
             result = rawText ? JSON.parse(rawText) : {};
         } catch {
             result = {};
+        }
+        if (!isSafeMethod && !retriedCsrf && res.status === 403 && String(result.message || rawText || '').toLowerCase().includes('csrf')) {
+            await this.ensureCsrfToken(true);
+            return this.fetchApi(endpoint, options, true);
         }
         if (!res.ok || result.success === false) {
             throw new Error(result.message || result.error || `Server error (HTTP ${res.status}).`);

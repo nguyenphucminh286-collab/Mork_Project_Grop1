@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.fpt.savora.common.ApiResponse;
 import vn.edu.fpt.savora.dto.request.ForgotPasswordRequest;
@@ -88,6 +89,16 @@ public class AuthController {
     public ApiResponse<Void> logout(HttpSession session, HttpServletRequest req) {
         SecurityAuthorizationSupport.clearAuthentication(req, session);
         return ApiResponse.ok("Signed out successfully", null);
+    }
+
+    @GetMapping("/csrf")
+    public ApiResponse<Map<String, Object>> getCsrfToken(HttpServletRequest req) {
+        CsrfToken token = (CsrfToken) req.getAttribute(CsrfToken.class.getName());
+        if (token == null) {
+            token = (CsrfToken) req.getAttribute("_csrf");
+        }
+        String value = token != null && token.getToken() != null ? token.getToken() : "";
+        return ApiResponse.ok(Map.of("token", value));
     }
 
     @GetMapping("/forgot-password/status")

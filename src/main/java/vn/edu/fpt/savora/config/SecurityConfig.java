@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,6 +35,7 @@ import vn.edu.fpt.savora.service.UserActivityTrackingService;
 
 import java.io.IOException;
 
+@Slf4j
 @Configuration
 @RequiredArgsConstructor
 public class SecurityConfig {
@@ -54,6 +56,7 @@ public class SecurityConfig {
             .csrf(csrf -> csrf
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(csrfRequestHandler)
+                .ignoringRequestMatchers("/api/auth/forgot-password/**")
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -89,6 +92,19 @@ public class SecurityConfig {
                 .accessDeniedHandler((request, response, accessDeniedException) -> {
                     String path = SecurityAuthorizationSupport.normalizeRequestPath(request);
                     if (accessDeniedException instanceof CsrfException) {
+                        boolean hasXsrfCookie = false;
+                        if (request.getCookies() != null) {
+                            for (jakarta.servlet.http.Cookie c : request.getCookies()) {
+                                if ("XSRF-TOKEN".equals(c.getName()) && c.getValue() != null && !c.getValue().isBlank()) {
+                                    hasXsrfCookie = true;
+                                    break;
+                                }
+                            }
+                        }
+                        String xsrfHdr = request.getHeader("X-XSRF-TOKEN");
+                        log.warn("[SecurityConfig][CSRF] {} {} rejected: {} | hasXsrfCookie={} | hasXsrfHeader={}",
+                                request.getMethod(), path, accessDeniedException.getMessage(),
+                                hasXsrfCookie, xsrfHdr != null && !xsrfHdr.isBlank());
                         if (SecurityAuthorizationSupport.isApiRequest(path)) {
                             SecurityAuthorizationSupport.writeJsonResponse(
                                     response, HttpServletResponse.SC_FORBIDDEN,

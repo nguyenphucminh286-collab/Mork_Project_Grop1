@@ -21,9 +21,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const otpBoxes = [...document.querySelectorAll('#fp-otp-boxes .fp-otp-box')];
 
-    const callForgotApi = async (endpoint, options = {}) => {
+    const callForgotApi = async (endpoint, options = {}, retriedCsrf = false) => {
         const base = window.SavoraApp?.getBaseUrl?.() || '';
         const method = (options.method || 'GET').toUpperCase();
+        const isSafeMethod = ['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method);
+        if (!isSafeMethod && window.SavoraApp?.ensureCsrfToken) {
+            await window.SavoraApp.ensureCsrfToken(false);
+        }
         const csrfHeaders = window.SavoraApp?.getCsrfHeaders?.(method) || {};
         const res = await fetch(base + endpoint, {
             credentials: 'include',
@@ -36,6 +40,12 @@ document.addEventListener('DOMContentLoaded', () => {
             result = rawText ? JSON.parse(rawText) : {};
         } catch {
             result = {};
+        }
+        if (!isSafeMethod && !retriedCsrf && res.status === 403 && String(result.message || rawText || '').toLowerCase().includes('csrf')) {
+            if (window.SavoraApp?.ensureCsrfToken) {
+                await window.SavoraApp.ensureCsrfToken(true);
+            }
+            return callForgotApi(endpoint, options, true);
         }
         if (!res.ok || result.success === false) {
             const err = new Error(result.message || result.error || `Server error (HTTP ${res.status}).`);
