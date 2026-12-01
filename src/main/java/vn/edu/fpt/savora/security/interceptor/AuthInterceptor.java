@@ -9,17 +9,14 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import vn.edu.fpt.savora.entity.User;
 import vn.edu.fpt.savora.enums.UserStatus;
 import vn.edu.fpt.savora.repository.UserRepository;
+import vn.edu.fpt.savora.security.util.SecurityAuthorizationSupport;
 import vn.edu.fpt.savora.service.UserActivityTrackingService;
 
 import java.io.IOException;
 
 /**
- * Authentication and role-based access control interceptor.
- * Role ID conventions:
- * - roleId = 1: ADMIN (Administrator / Restaurant Owner)
- * - roleId = 2: CUSTOMER (Customer)
- * - roleId = 3: STAFF (Waiter / Cashier)
- * - roleId = 4: CHEF (Kitchen Chef)
+ * Interceptor kiểm tra đăng nhập và phân quyền RBAC ở tầng Spring MVC
+ * (bảo vệ song song với SecurityConfig, không bỏ qua theo đuôi mở rộng .css/.js/.png).
  */
 @Component
 @RequiredArgsConstructor
@@ -30,92 +27,108 @@ public class AuthInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest req, HttpServletResponse resp, Object handler) throws IOException {
-        String path = req.getRequestURI();
+        String path = SecurityAuthorizationSupport.normalizeRequestPath(req);
 
-        // Allow CORS preflight OPTIONS requests and static resources
+        // Chỉ cho qua CORS preflight và tài nguyên tĩnh thực sự trong thư mục /assets, /components, /public, /favicon.ico
         if ("OPTIONS".equalsIgnoreCase(req.getMethod())
-                || path.startsWith("/assets/")
-                || path.startsWith("/components/")
-                || path.startsWith("/public/")
-                || path.endsWith(".css")
-                || path.endsWith(".js")
-                || path.endsWith(".png")
-                || path.endsWith(".jpg")
-                || path.endsWith(".webp")
-                || path.endsWith(".svg")
-                || path.endsWith(".ico")) {
+                || SecurityAuthorizationSupport.isStaticResourcePath(path)) {
             return true;
         }
 
         HttpSession session = req.getSession(false);
-        Integer userId = session != null ? (Integer) session.getAttribute("userId") : null;
-        Integer roleId = session != null ? (Integer) session.getAttribute("roleId") : null;
+        Integer userId = session != null && session.getAttribute("userId") instanceof Integer uid ? uid : null;
 
-        // 0. Check real-time account lock status (including Google OAuth2 accounts)
+        User currentUser = null;
         if (userId != null) {
-            User currentUser = userRepository.findById(userId).orElse(null);
-            if (currentUser == null || currentUser.getStatus() == UserStatus.LOCKED) {
-                session.invalidate();
-                if (path.startsWith("/api/")) {
-                    resp.setContentType("application/json;charset=UTF-8");
-                    resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                    resp.getWriter().write("{\"success\":false,\"message\":\"Your account has been locked by the Administrator.\",\"data\":null}");
+            currentUser = userRepository.findById(userId).orElse(null);
+            if (currentUser == null || currentUser.getStatus() != UserStatus.ACTIVE) {
+                boolean isLocked = currentUser == null || currentUser.getStatus() == UserStatus.LOCKED;
+                SecurityAuthorizationSupport.clearAuthentication(req, session);
+                if (SecurityAuthorizationSupport.isApiRequest(path)) {
+                    String msg = isLocked
+                            ? "Your account has been locked by the Administrator."
+                            : "Your account is pending activation.";
+                    SecurityAuthorizationSupport.writeJsonResponse(resp, HttpServletResponse.SC_FORBIDDEN, msg);
                 } else {
-                    resp.sendRedirect("/login?locked=true");
+                    resp.sendRedirect(isLocked ? "/login?locked=true" : "/login?error=pending");
                 }
                 return false;
             }
         }
 
-        // 1. ADMIN authorization (roleId = 1)
-        if (path.startsWith("/admin/") || path.startsWith("/api/admin/")) {
+        String roleName = userId != null
+                ? SecurityAuthorizationSupport.resolvePrimaryRoleName(currentUser, session)
+                : null;
+
+        // 1. Khu vực quản trị (/admin, /admin/**, /api/admin, /api/admin/**): chỉ ADMIN
+        if (SecurityAuthorizationSupport.matchesPrefix(path, "/admin")
+                || SecurityAuthorizationSupport.matchesPrefix(path, "/api/admin")) {
             if (userId == null) {
-                return handleUnauthorized(req, resp);
+                return handleUnauthorized(req, resp, path);
             }
-            if (roleId == null || roleId != 1) {
-                return handleForbidden(req, resp);
+            if (!"ADMIN".equals(roleName)) {
+                return handleForbidden(req, resp, path);
             }
         }
 
-        // 2. STAFF / CHEF authorization (roleId = 3 or 4, or ADMIN = 1)
-        if (path.startsWith("/staff/") || path.startsWith("/api/staff/")) {
+        // 2. Phân hệ Bếp KDS (/chef, /staff/kitchen, /api/staff/kitchen): chỉ CHEF hoặc ADMIN (chặn STAFF)
+        if (SecurityAuthorizationSupport.matchesPrefix(path, "/chef")
+                || SecurityAuthorizationSupport.matchesPrefix(path, "/staff/kitchen")
+                || SecurityAuthorizationSupport.matchesPrefix(path, "/api/staff/kitchen")) {
             if (userId == null) {
-                return handleUnauthorized(req, resp);
+                return handleUnauthorized(req, resp, path);
             }
-            if (roleId == null || (roleId != 1 && roleId != 3 && roleId != 4)) {
-                return handleForbidden(req, resp);
+            if (!"CHEF".equals(roleName) && !"ADMIN".equals(roleName)) {
+                return handleForbidden(req, resp, path);
+            }
+        } else if (SecurityAuthorizationSupport.matchesPrefix(path, "/staff/profile")
+                || SecurityAuthorizationSupport.matchesPrefix(path, "/api/staff/profile")) {
+            // 3. Hồ sơ nhân viên dùng chung cho STAFF, CHEF, ADMIN (chặn CUSTOMER)
+            if (userId == null) {
+                return handleUnauthorized(req, resp, path);
+            }
+            if (!"STAFF".equals(roleName) && !"CHEF".equals(roleName) && !"ADMIN".equals(roleName)) {
+                return handleForbidden(req, resp, path);
+            }
+        } else if (SecurityAuthorizationSupport.matchesPrefix(path, "/staff")
+                || SecurityAuthorizationSupport.matchesPrefix(path, "/api/staff")) {
+            // 4. Phân hệ Phục vụ & Thu ngân (/staff, /staff/tables, /api/staff/tables/**, /api/staff/order-items/**): chỉ STAFF hoặc ADMIN
+            if (userId == null) {
+                return handleUnauthorized(req, resp, path);
+            }
+            if (!"STAFF".equals(roleName) && !"ADMIN".equals(roleName)) {
+                return handleForbidden(req, resp, path);
             }
         }
 
-        // 3. CUSTOMER authorization (requires authenticated session)
-        if (path.startsWith("/customer/") || path.startsWith("/api/customer/")) {
+        // 5. Khu vực khách hàng (/customer, /api/customer): yêu cầu đã đăng nhập
+        if (SecurityAuthorizationSupport.matchesPrefix(path, "/customer")
+                || SecurityAuthorizationSupport.matchesPrefix(path, "/api/customer")) {
             if (userId == null) {
-                return handleUnauthorized(req, resp);
+                return handleUnauthorized(req, resp, path);
             }
         }
 
-        // 4. Record page navigation history for the Admin Tracking Dashboard
+        // 6. Ghi nhận nhật ký điều hướng trang cho Admin Tracking Dashboard
         userActivityTrackingService.recordPageNavigation(req);
 
         return true;
     }
 
-    private boolean handleUnauthorized(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        if (req.getRequestURI().startsWith("/api/")) {
-            resp.setContentType("application/json;charset=UTF-8");
-            resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            resp.getWriter().write("{\"success\":false,\"message\":\"Please sign in to continue.\",\"data\":null}");
+    private boolean handleUnauthorized(HttpServletRequest req, HttpServletResponse resp, String path) throws IOException {
+        if (SecurityAuthorizationSupport.isApiRequest(path)) {
+            SecurityAuthorizationSupport.writeJsonResponse(
+                    resp, HttpServletResponse.SC_UNAUTHORIZED, "Please sign in to continue.");
         } else {
             resp.sendRedirect("/login");
         }
         return false;
     }
 
-    private boolean handleForbidden(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        if (req.getRequestURI().startsWith("/api/")) {
-            resp.setContentType("application/json;charset=UTF-8");
-            resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
-            resp.getWriter().write("{\"success\":false,\"message\":\"You do not have permission to access this resource.\",\"data\":null}");
+    private boolean handleForbidden(HttpServletRequest req, HttpServletResponse resp, String path) throws IOException {
+        if (SecurityAuthorizationSupport.isApiRequest(path)) {
+            SecurityAuthorizationSupport.writeJsonResponse(
+                    resp, HttpServletResponse.SC_FORBIDDEN, "You do not have permission to access this resource.");
         } else {
             resp.sendRedirect("/home");
         }

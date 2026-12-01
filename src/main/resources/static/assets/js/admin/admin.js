@@ -3,6 +3,10 @@
  */
 document.addEventListener('DOMContentLoaded', () => {
     const $ = (id) => document.getElementById(id);
+    const escapeHtml = (str) => (window.SavoraApp?.escapeHtml ? window.SavoraApp.escapeHtml(str) : String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+    const safeImgUrl = (url) => escapeHtml(window.SavoraApp?.safeMediaUrl ? window.SavoraApp.safeMediaUrl(url) : url);
     let overviewData = {
         kpis: {},
         orders: [],
@@ -209,7 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         ? `${(d.revenue / 1000000).toFixed(2)}M`
                         : (d.revenue > 0 ? `${Math.round(d.revenue / 1000)}k` : '0');
                     return `
-                        <div class="adm-bar-col" title="${d.label}: ${SavoraApp.formatCurrency(d.revenue)} (${d.bills} paid bill(s))">
+                        <div class="adm-bar-col" title="${escapeHtml(d.label)}: ${SavoraApp.formatCurrency(d.revenue)} (${d.bills} paid bill(s))">
                             <span class="adm-bar-amount">${shortAmt}</span>
                             <div class="adm-bar-track">
                                 <div class="adm-bar-fill ${d.isToday ? 'is-today' : ''}" style="height: ${heightPct}%;"></div>
@@ -221,7 +225,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="adm-bar-labels">
                 ${days.map((d) => `
                     <div>
-                        <div class="adm-bar-day">${d.isToday ? 'Today' : d.label}</div>
+                        <div class="adm-bar-day">${d.isToday ? 'Today' : escapeHtml(d.label)}</div>
                         <div class="adm-bar-bills">${d.bills} bill${d.bills === 1 ? '' : 's'}</div>
                     </div>
                 `).join('')}
@@ -264,7 +268,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
                 ${topDishes.length ? topDishes.map(([name, info], idx) => `
                     <div class="adm-top-dish-row">
-                        <span style="font-weight:700;">${idx + 1}. ${name} <small style="color:var(--text-muted);">(${info.qty}x)</small></span>
+                        <span style="font-weight:700;">${idx + 1}. ${escapeHtml(name)} <small style="color:var(--text-muted);">(${Number(info.qty)}x)</small></span>
                         <strong style="color:var(--primary-color);">${SavoraApp.formatCurrency(info.rev)}</strong>
                     </div>
                 `).join('') : `<div style="font-size:0.78rem;color:var(--text-muted);">No paid dishes recorded yet.</div>`}
@@ -299,7 +303,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const options = [`<option value="ALL">All Tables (${(overviewData.orders || []).length} bills)</option>`];
         Array.from(tableMap.entries()).forEach(([code, label]) => {
             const cnt = countByTable[code] || 0;
-            options.push(`<option value="${code}">${label} (${cnt} bill${cnt === 1 ? '' : 's'})</option>`);
+            options.push(`<option value="${escapeHtml(code)}">${escapeHtml(label)} (${cnt} bill${cnt === 1 ? '' : 's'})</option>`);
         });
 
         sel.innerHTML = options.join('');
@@ -324,41 +328,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const sumFiltered = filtered.reduce((acc, o) => acc + Number(o.totalAmount || 0), 0);
         if ($('adm-order-filter-summary')) {
-            $('adm-order-filter-summary').innerHTML = `${tb === 'ALL' ? 'All Tables' : `Table <strong>${tb}</strong>`}: <strong>${filtered.length}</strong> bill(s) • Total: <strong>${SavoraApp.formatCurrency(sumFiltered)}</strong>`;
+            $('adm-order-filter-summary').innerHTML = `${tb === 'ALL' ? 'All Tables' : `Table <strong>${escapeHtml(tb)}</strong>`}: <strong>${filtered.length}</strong> bill(s) • Total: <strong>${SavoraApp.formatCurrency(sumFiltered)}</strong>`;
         }
 
         if (!filtered.length) {
-            tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--text-muted);">No invoices found for ${tb === 'ALL' ? 'the current filter' : `Table ${tb}`}.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--text-muted);">No invoices found for ${tb === 'ALL' ? 'the current filter' : `Table ${escapeHtml(tb)}`}.</td></tr>`;
             return;
         }
 
         tbody.innerHTML = filtered.map((o) => {
             const stBadge = o.status === 'PAID' ? 'adm-badge-green'
                 : (o.status === 'OPEN' || o.status === 'PREPARING' ? 'adm-badge-amber' : 'adm-badge-gray');
-            const itemsSummary = (o.items || []).map((i) => `${i.quantity}x ${i.dishName}`).join(', ') || 'No items';
+            const itemsSummary = (o.items || []).map((i) => `${Number(i.quantity)}x ${i.dishName || ''}`).join(', ') || 'No items';
             return `
                 <tr>
-                    <td><strong>${o.orderCode}</strong></td>
-                    <td><span class="adm-badge adm-badge-blue">${o.tableCode}</span></td>
+                    <td><strong>${escapeHtml(o.orderCode)}</strong></td>
+                    <td><span class="adm-badge adm-badge-blue">${escapeHtml(o.tableCode)}</span></td>
                     <td>
-                        <strong>${o.guestName}</strong>
-                        ${o.reservationCode ? `<div style="font-size:0.72rem;color:var(--text-muted);">Booking: ${o.reservationCode}</div>` : ''}
+                        <strong>${escapeHtml(o.guestName)}</strong>
+                        ${o.reservationCode ? `<div style="font-size:0.72rem;color:var(--text-muted);">Booking: ${escapeHtml(o.reservationCode)}</div>` : ''}
                     </td>
                     <td style="max-width:240px;">
-                        <div style="font-weight:700;">${o.totalQty} dish(es)</div>
-                        <div style="font-size:0.73rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${itemsSummary}">${itemsSummary}</div>
+                        <div style="font-weight:700;">${Number(o.totalQty || 0)} dish(es)</div>
+                        <div style="font-size:0.73rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(itemsSummary)}">${escapeHtml(itemsSummary)}</div>
                     </td>
                     <td>${SavoraApp.formatCurrency(o.subtotalAmount)}</td>
                     <td style="color:#2e7d32;">-${SavoraApp.formatCurrency(o.discountAmount)}</td>
                     <td><strong style="color:var(--primary-color);">${SavoraApp.formatCurrency(o.totalAmount)}</strong></td>
                     <td>
-                        <span class="adm-badge adm-badge-purple">${o.paymentMethod}</span>
-                        ${o.transactionRef ? `<div style="font-size:0.68rem;color:var(--text-muted);">${o.transactionRef}</div>` : ''}
+                        <span class="adm-badge adm-badge-purple">${escapeHtml(o.paymentMethod)}</span>
+                        ${o.transactionRef ? `<div style="font-size:0.68rem;color:var(--text-muted);">${escapeHtml(o.transactionRef)}</div>` : ''}
                     </td>
-                    <td><span class="adm-badge ${stBadge}">${o.status}</span></td>
-                    <td style="font-size:0.74rem;color:var(--text-muted);">${o.closedAt || o.createdAt}</td>
+                    <td><span class="adm-badge ${stBadge}">${escapeHtml(o.status)}</span></td>
+                    <td style="font-size:0.74rem;color:var(--text-muted);">${escapeHtml(o.closedAt || o.createdAt)}</td>
                     <td>
-                        <button type="button" class="adm-btn-xs btn-view-invoice" data-id="${o.orderId}">${SVG_ICONS.receipt} <span>View Bill</span></button>
+                        <button type="button" class="adm-btn-xs btn-view-invoice" data-id="${Number(o.orderId)}">${SVG_ICONS.receipt} <span>View Bill</span></button>
                     </td>
                 </tr>
             `;
@@ -380,18 +384,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if ($('adm-bill-meta')) {
             $('adm-bill-meta').innerHTML = `
-                <div><strong>Bill / Order No:</strong> ${o.orderCode}</div>
-                <div><strong>Status:</strong> ${o.status} (${o.paymentMethod})</div>
-                <div><strong>Guest:</strong> ${o.guestName}</div>
-                <div><strong>Timestamp:</strong> ${o.closedAt || o.createdAt}</div>
-                ${o.transactionRef ? `<div style="grid-column:1 / -1;"><strong>Transaction Ref:</strong> ${o.transactionRef}</div>` : ''}
+                <div><strong>Bill / Order No:</strong> ${escapeHtml(o.orderCode)}</div>
+                <div><strong>Status:</strong> ${escapeHtml(o.status)} (${escapeHtml(o.paymentMethod)})</div>
+                <div><strong>Guest:</strong> ${escapeHtml(o.guestName)}</div>
+                <div><strong>Timestamp:</strong> ${escapeHtml(o.closedAt || o.createdAt)}</div>
+                ${o.transactionRef ? `<div style="grid-column:1 / -1;"><strong>Transaction Ref:</strong> ${escapeHtml(o.transactionRef)}</div>` : ''}
             `;
         }
         if ($('adm-bill-items')) {
             $('adm-bill-items').innerHTML = (o.items || []).map((i) => `
                 <tr>
-                    <td><strong>${i.dishName}</strong></td>
-                    <td style="text-align:center;font-weight:700;">${i.quantity}</td>
+                    <td><strong>${escapeHtml(i.dishName)}</strong></td>
+                    <td style="text-align:center;font-weight:700;">${Number(i.quantity)}</td>
                     <td style="text-align:right;">${SavoraApp.formatCurrency(i.unitPrice)}</td>
                     <td style="text-align:right;font-weight:700;">${SavoraApp.formatCurrency(i.lineTotal)}</td>
                 </tr>
@@ -400,7 +404,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if ($('adm-bill-totals')) {
             $('adm-bill-totals').innerHTML = `
                 <div class="qr-bill-row"><span>Subtotal:</span><strong>${SavoraApp.formatCurrency(o.subtotalAmount)}</strong></div>
-                <div class="qr-bill-row"><span>Voucher Discount ${o.voucherCode ? `(${o.voucherCode} -${o.discountPercent}%)` : ''}:</span><strong style="color:#2e7d32;">-${SavoraApp.formatCurrency(o.discountAmount)}</strong></div>
+                <div class="qr-bill-row"><span>Voucher Discount ${o.voucherCode ? `(${escapeHtml(o.voucherCode)} -${Number(o.discountPercent || 0)}%)` : ''}:</span><strong style="color:#2e7d32;">-${SavoraApp.formatCurrency(o.discountAmount)}</strong></div>
                 <div class="qr-bill-row qr-bill-row--total" style="font-size:1.05rem;margin-top:6px;padding-top:8px;border-top:1.5px solid var(--border-color);">
                     <span>TOTAL BILL AMOUNT:</span>
                     <span style="color:#d32f2f;font-weight:800;">${SavoraApp.formatCurrency(o.totalAmount)}</span>
@@ -448,7 +452,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const options = [`<option value="ALL">All Dining Tables (${(overviewData.reservations || []).length} bookings)</option>`];
         Array.from(tableMap.entries()).forEach(([code, label]) => {
             const cnt = countByTable[code] || 0;
-            options.push(`<option value="${code}">${label} (${cnt} booking${cnt === 1 ? '' : 's'})</option>`);
+            options.push(`<option value="${escapeHtml(code)}">${escapeHtml(label)} (${cnt} booking${cnt === 1 ? '' : 's'})</option>`);
         });
 
         sel.innerHTML = options.join('');
@@ -476,7 +480,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if ($('adm-res-filter-summary')) {
             const activeCnt = filtered.filter((r) => r.status === 'CONFIRMED' || r.status === 'SEATED' || r.status === 'PENDING').length;
             const cancelCnt = filtered.filter((r) => r.status === 'CANCELLED').length;
-            $('adm-res-filter-summary').innerHTML = `${tb === 'ALL' ? 'All Tables' : `Table <strong>${tb}</strong>`}: <strong>${filtered.length}</strong> booking(s) • <strong>${activeCnt}</strong> Active • <strong>${cancelCnt}</strong> Cancelled`;
+            $('adm-res-filter-summary').innerHTML = `${tb === 'ALL' ? 'All Tables' : `Table <strong>${escapeHtml(tb)}</strong>`}: <strong>${filtered.length}</strong> booking(s) • <strong>${activeCnt}</strong> Active • <strong>${cancelCnt}</strong> Cancelled`;
         }
 
         const totalPages = Math.max(1, Math.ceil(filtered.length / RES_PAGE_SIZE));
@@ -484,7 +488,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const slice = filtered.slice((resCurrentPage - 1) * RES_PAGE_SIZE, resCurrentPage * RES_PAGE_SIZE);
 
         if (!slice.length) {
-            tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">No table reservations found for ${tb === 'ALL' ? 'the selected filter' : `Table ${tb}`}.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">No table reservations found for ${tb === 'ALL' ? 'the selected filter' : `Table ${escapeHtml(tb)}`}.</td></tr>`;
             if ($('adm-reservations-pagination')) $('adm-reservations-pagination').innerHTML = '';
             return;
         }
@@ -497,31 +501,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
             return `
                 <tr>
-                    <td style="white-space:nowrap;"><strong>${r.reservationCode}</strong></td>
+                    <td style="white-space:nowrap;"><strong>${escapeHtml(r.reservationCode)}</strong></td>
                     <td>
-                        <span class="adm-badge adm-badge-blue">${r.tableCode}</span>
-                        <div style="font-size:0.71rem;color:var(--text-muted);margin-top:2px;white-space:nowrap;">${r.area || ''}</div>
+                        <span class="adm-badge adm-badge-blue">${escapeHtml(r.tableCode)}</span>
+                        <div style="font-size:0.71rem;color:var(--text-muted);margin-top:2px;white-space:nowrap;">${escapeHtml(r.area || '')}</div>
                     </td>
                     <td style="white-space:nowrap;">
-                        <div class="adm-inline-icon"><strong>${SVG_ICONS.calendar}</strong><strong>${r.reservationDate}</strong></div>
-                        <div class="adm-inline-icon adm-inline-icon--accent" style="font-size:0.75rem;color:var(--primary-color);font-weight:700;margin-top:2px;">${SVG_ICONS.clock}<span>${r.timeSlot}</span></div>
+                        <div class="adm-inline-icon"><strong>${SVG_ICONS.calendar}</strong><strong>${escapeHtml(r.reservationDate)}</strong></div>
+                        <div class="adm-inline-icon adm-inline-icon--accent" style="font-size:0.75rem;color:var(--primary-color);font-weight:700;margin-top:2px;">${SVG_ICONS.clock}<span>${escapeHtml(r.timeSlot)}</span></div>
                     </td>
                     <td>
-                        <strong>${r.customerName}</strong>
-                        <div class="adm-inline-icon" style="font-size:0.73rem;color:var(--text-muted);margin-top:2px;">${SVG_ICONS.phone}<span>${r.customerPhone || '—'}</span></div>
+                        <strong>${escapeHtml(r.customerName)}</strong>
+                        <div class="adm-inline-icon" style="font-size:0.73rem;color:var(--text-muted);margin-top:2px;">${SVG_ICONS.phone}<span>${escapeHtml(r.customerPhone || '—')}</span></div>
                     </td>
                     <td>
-                        <div class="adm-inline-icon"><strong>${SVG_ICONS.users}</strong><strong>${r.guestCount} Guests</strong> <small style="color:var(--text-muted);">(${r.adultCount || r.guestCount}A, ${r.childCount || 0}C)</small></div>
-                        ${r.occasion ? `<div class="adm-inline-icon" style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${SVG_ICONS.sparkles}<span>${r.occasion}</span></div>` : ''}
+                        <div class="adm-inline-icon"><strong>${SVG_ICONS.users}</strong><strong>${Number(r.guestCount)} Guests</strong> <small style="color:var(--text-muted);">(${Number(r.adultCount || r.guestCount)}A, ${Number(r.childCount || 0)}C)</small></div>
+                        ${r.occasion ? `<div class="adm-inline-icon" style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${SVG_ICONS.sparkles}<span>${escapeHtml(r.occasion)}</span></div>` : ''}
                     </td>
                     <td>
-                        ${r.voucherCode ? `<span class="adm-badge adm-badge-amber adm-inline-icon">${SVG_ICONS.ticket}<span>${r.voucherCode} (-${r.discountPercent}%)</span></span>` : `<span style="color:var(--text-muted);font-size:0.75rem;">None</span>`}
+                        ${r.voucherCode ? `<span class="adm-badge adm-badge-amber adm-inline-icon">${SVG_ICONS.ticket}<span>${escapeHtml(r.voucherCode)} (-${Number(r.discountPercent || 0)}%)</span></span>` : `<span style="color:var(--text-muted);font-size:0.75rem;">None</span>`}
                     </td>
                     <td style="max-width:210px;">
-                        <div class="adm-inline-icon" style="font-size:0.76rem;align-items:flex-start;max-width:210px;">${SVG_ICONS.note}<span>${r.specialRequest && r.specialRequest.trim() ? r.specialRequest : '<span style="color:var(--text-muted);">No special note</span>'}</span></div>
-                        ${r.status === 'CANCELLED' ? `<div class="adm-cancel-reason">${SVG_ICONS.xCircle}<span>Cancel Reason: "${r.cancelReason || 'Cancelled by customer'}"</span></div>` : ''}
+                        <div class="adm-inline-icon" style="font-size:0.76rem;align-items:flex-start;max-width:210px;">${SVG_ICONS.note}<span>${r.specialRequest && r.specialRequest.trim() ? escapeHtml(r.specialRequest) : '<span style="color:var(--text-muted);">No special note</span>'}</span></div>
+                        ${r.status === 'CANCELLED' ? `<div class="adm-cancel-reason">${SVG_ICONS.xCircle}<span>Cancel Reason: "${escapeHtml(r.cancelReason || 'Cancelled by customer')}"</span></div>` : ''}
                     </td>
-                    <td><span class="adm-badge ${stBadge}">${r.status}</span></td>
+                    <td><span class="adm-badge ${stBadge}">${escapeHtml(r.status)}</span></td>
                 </tr>
             `;
         }).join('');
@@ -550,7 +554,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const sel = $('adm-dish-category');
         if (!sel) return;
         sel.innerHTML = (overviewData.categories || []).map((c) =>
-            `<option value="${c.categoryId}">${c.categoryName}</option>`
+            `<option value="${Number(c.categoryId)}">${escapeHtml(c.categoryName)}</option>`
         ).join('');
     };
 
@@ -559,31 +563,32 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!tbody) return;
         tbody.innerHTML = (overviewData.dishes || []).map((d) => {
             const stClass = d.status === 'AVAILABLE' ? 'adm-badge-green' : 'adm-badge-red';
+            const dishIdNum = Number(d.dishId);
             return `
                 <tr>
                     <td>
                         <div style="display:flex;align-items:center;gap:10px;">
-                            <img src="${d.thumbnailUrl}" alt="${d.dishName}" class="admin-dish-thumb">
+                            <img src="${safeImgUrl(d.thumbnailUrl)}" alt="${escapeHtml(d.dishName)}" class="admin-dish-thumb">
                             <div>
-                                <strong>${d.dishName}</strong>
+                                <strong>${escapeHtml(d.dishName)}</strong>
                                 ${d.isSignature ? `<span class="adm-badge adm-badge-amber" style="margin-left:4px;">${SVG_ICONS.sparkles} <span>Signature</span></span>` : ''}
                             </div>
                         </div>
                     </td>
-                    <td>${d.categoryName}</td>
+                    <td>${escapeHtml(d.categoryName)}</td>
                     <td>
                         <strong>${SavoraApp.formatCurrency(d.discountPrice || d.price)}</strong>
                         ${d.discountPrice ? `<div style="font-size:0.72rem;text-decoration:line-through;color:var(--text-muted);">${SavoraApp.formatCurrency(d.price)}</div>` : ''}
                     </td>
-                    <td>${d.prepTime || 15}m</td>
-                    <td><span class="adm-badge ${stClass}">${d.status === 'OUT_OF_STOCK' ? 'SOLD OUT' : d.status}</span></td>
+                    <td>${Number(d.prepTime || 15)}m</td>
+                    <td><span class="adm-badge ${stClass}">${d.status === 'OUT_OF_STOCK' ? 'SOLD OUT' : escapeHtml(d.status)}</span></td>
                     <td>
                         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                            <button type="button" class="adm-btn-xs btn-edit-dish" data-id="${d.dishId}">${SVG_ICONS.edit} <span>Edit</span></button>
-                            <button type="button" class="adm-btn-xs btn-toggle-dish" data-id="${d.dishId}">
+                            <button type="button" class="adm-btn-xs btn-edit-dish" data-id="${dishIdNum}">${SVG_ICONS.edit} <span>Edit</span></button>
+                            <button type="button" class="adm-btn-xs btn-toggle-dish" data-id="${dishIdNum}">
                                 ${d.status === 'AVAILABLE' ? `${SVG_ICONS.soldOut} <span>Sold Out</span>` : `${SVG_ICONS.checkCircle} <span>Set Available</span>`}
                             </button>
-                            <button type="button" class="adm-btn-xs btn-delete-dish" data-id="${d.dishId}" data-name="${d.dishName}" style="color:#c62828;border-color:#ffcdd2;">
+                            <button type="button" class="adm-btn-xs btn-delete-dish" data-id="${dishIdNum}" data-name="${escapeHtml(d.dishName)}" style="color:#c62828;border-color:#ffcdd2;">
                                 ${SVG_ICONS.trash} <span>Delete</span>
                             </button>
                         </div>
@@ -660,6 +665,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const resp = await fetch('/api/admin/upload-image', {
                 method: 'POST',
                 credentials: 'same-origin',
+                headers: window.SavoraApp?.getCsrfHeaders?.('POST') || {},
                 body: formData
             });
             const json = await resp.json();
@@ -727,17 +733,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!tbody) return;
         tbody.innerHTML = (overviewData.tables || []).map((t) => `
             <tr>
-                <td><strong>${t.tableCode}</strong></td>
-                <td>${t.tableName}</td>
-                <td>${t.area}</td>
-                <td><span class="adm-inline-icon" style="white-space:nowrap;">${SVG_ICONS.users} <span>${t.capacity} Seats</span></span></td>
-                <td><span class="table-status-badge badge-status-${t.status}">${t.status}</span></td>
+                <td><strong>${escapeHtml(t.tableCode)}</strong></td>
+                <td>${escapeHtml(t.tableName)}</td>
+                <td>${escapeHtml(t.area)}</td>
+                <td><span class="adm-inline-icon" style="white-space:nowrap;">${SVG_ICONS.users} <span>${Number(t.capacity)} Seats</span></span></td>
+                <td><span class="table-status-badge badge-status-${escapeHtml(t.status)}">${escapeHtml(t.status)}</span></td>
                 <td>
                     <div class="adm-table-actions-grid">
-                        <button type="button" class="adm-btn-xs adm-btn-info btn-view-table-bookings" data-code="${t.tableCode}">${SVG_ICONS.calendar} <span>Bookings</span></button>
-                        <button type="button" class="adm-btn-xs btn-edit-table" data-id="${t.tableId}">${SVG_ICONS.edit} <span>Edit</span></button>
-                        <a href="/qr/table/${encodeURIComponent(t.tableCode)}" target="_blank" class="adm-btn-xs" style="text-decoration:none;">${SVG_ICONS.qr} <span>Table QR</span></a>
-                        <button type="button" class="adm-btn-xs adm-btn-danger btn-delete-table" data-id="${t.tableId}" data-code="${t.tableCode}">${SVG_ICONS.trash} <span>Delete</span></button>
+                        <button type="button" class="adm-btn-xs adm-btn-info btn-view-table-bookings" data-code="${escapeHtml(t.tableCode)}">${SVG_ICONS.calendar} <span>Bookings</span></button>
+                        <button type="button" class="adm-btn-xs btn-edit-table" data-id="${Number(t.tableId)}">${SVG_ICONS.edit} <span>Edit</span></button>
+                        <a href="/qr/table/${encodeURIComponent(t.tableCode || '')}" target="_blank" class="adm-btn-xs" style="text-decoration:none;">${SVG_ICONS.qr} <span>Table QR</span></a>
+                        <button type="button" class="adm-btn-xs adm-btn-danger btn-delete-table" data-id="${Number(t.tableId)}" data-code="${escapeHtml(t.tableCode)}">${SVG_ICONS.trash} <span>Delete</span></button>
                     </div>
                 </td>
             </tr>
@@ -822,15 +828,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!tbody) return;
         tbody.innerHTML = (overviewData.vouchers || []).map((v) => `
             <tr>
-                <td><strong>${v.voucherCode}</strong></td>
-                <td><span class="adm-badge adm-badge-amber">-${v.discountPercent}%</span></td>
-                <td>${v.description || ''}</td>
-                <td style="font-size:0.75rem;color:var(--text-muted);">${v.startDate} → ${v.endDate}</td>
-                <td><span class="adm-badge ${v.status === 'ACTIVE' ? 'adm-badge-green' : 'adm-badge-gray'}">${v.status}</span></td>
+                <td><strong>${escapeHtml(v.voucherCode)}</strong></td>
+                <td><span class="adm-badge adm-badge-amber">-${Number(v.discountPercent)}%</span></td>
+                <td>${escapeHtml(v.description || '')}</td>
+                <td style="font-size:0.75rem;color:var(--text-muted);">${escapeHtml(v.startDate)} → ${escapeHtml(v.endDate)}</td>
+                <td><span class="adm-badge ${v.status === 'ACTIVE' ? 'adm-badge-green' : 'adm-badge-gray'}">${escapeHtml(v.status)}</span></td>
                 <td>
                     <div class="adm-table-actions-row">
-                        <button type="button" class="adm-btn-xs btn-edit-voucher" data-id="${v.voucherId}">${SVG_ICONS.edit} <span>Edit</span></button>
-                        <button type="button" class="adm-btn-xs btn-toggle-voucher" data-id="${v.voucherId}">
+                        <button type="button" class="adm-btn-xs btn-edit-voucher" data-id="${Number(v.voucherId)}">${SVG_ICONS.edit} <span>Edit</span></button>
+                        <button type="button" class="adm-btn-xs btn-toggle-voucher" data-id="${Number(v.voucherId)}">
                             ${v.status === 'ACTIVE' ? SVG_ICONS.xCircle : SVG_ICONS.checkCircle}
                             <span>${v.status === 'ACTIVE' ? 'Disable' : 'Activate'}</span>
                         </button>
@@ -963,7 +969,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if ($('adm-user-filter-summary')) {
             const roleLabel = activeUserRoleFilter === 'ALL' ? 'All Roles' : activeUserRoleFilter;
-            $('adm-user-filter-summary').innerHTML = `${roleLabel}: <strong>${filtered.length}</strong> account(s)`;
+            $('adm-user-filter-summary').innerHTML = `${escapeHtml(roleLabel)}: <strong>${filtered.length}</strong> account(s)`;
         }
 
         if (!filtered.length) {
@@ -1243,20 +1249,20 @@ document.addEventListener('DOMContentLoaded', () => {
         if (loginTbody) {
             loginTbody.innerHTML = loginSlice.length ? loginSlice.map((l) => `
                 <tr>
-                    <td><span class="adm-inline-icon" style="white-space:nowrap;">${SVG_ICONS.clock} <strong>${l.createdAt}</strong></span></td>
+                    <td><span class="adm-inline-icon" style="white-space:nowrap;">${SVG_ICONS.clock} <strong>${escapeHtml(l.createdAt)}</strong></span></td>
                     <td>
-                        <strong>${l.userFullName}</strong>
-                        <div style="font-size:0.73rem;color:var(--text-muted);">${l.userEmail}</div>
+                        <strong>${escapeHtml(l.userFullName)}</strong>
+                        <div style="font-size:0.73rem;color:var(--text-muted);">${escapeHtml(l.userEmail)}</div>
                     </td>
-                    <td><span class="adm-badge ${roleBadgeClass(l.userRole)}">${l.userRole}</span></td>
+                    <td><span class="adm-badge ${roleBadgeClass(l.userRole)}">${escapeHtml(l.userRole)}</span></td>
                     <td>
-                        <div class="adm-inline-icon" style="font-weight:700;">${SVG_ICONS.pin} <span>${l.location}</span></div>
-                        <div style="font-size:0.72rem;color:var(--text-muted);">IP: ${l.ipAddress}</div>
+                        <div class="adm-inline-icon" style="font-weight:700;">${SVG_ICONS.pin} <span>${escapeHtml(l.location)}</span></div>
+                        <div style="font-size:0.72rem;color:var(--text-muted);">IP: ${escapeHtml(l.ipAddress)}</div>
                     </td>
-                    <td><span class="adm-inline-icon">${SVG_ICONS.monitor} <span>${l.deviceInfo}</span></span></td>
+                    <td><span class="adm-inline-icon">${SVG_ICONS.monitor} <span>${escapeHtml(l.deviceInfo)}</span></span></td>
                     <td>
-                        <span class="adm-badge adm-badge-blue">${l.pagePath}</span>
-                        <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${l.pageTitle || ''}</div>
+                        <span class="adm-badge adm-badge-blue">${escapeHtml(l.pagePath)}</span>
+                        <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${escapeHtml(l.pageTitle || '')}</div>
                     </td>
                 </tr>
             `).join('') : `<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-muted);">No login sessions recorded yet.</td></tr>`;
@@ -1292,7 +1298,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const isLogin = l.actionType === 'LOGIN';
             return `
                 <tr>
-                    <td style="white-space:nowrap;"><strong>${l.createdAt}</strong></td>
+                    <td style="white-space:nowrap;"><strong>${escapeHtml(l.createdAt)}</strong></td>
                     <td>
                         <span class="adm-badge ${isLogin ? 'adm-badge-amber' : 'adm-badge-green'}">
                             ${isLogin ? SVG_ICONS.login : SVG_ICONS.compass}
@@ -1300,19 +1306,19 @@ document.addEventListener('DOMContentLoaded', () => {
                         </span>
                     </td>
                     <td>
-                        <strong>${l.userFullName}</strong>
-                        <div style="font-size:0.72rem;color:var(--text-muted);">${l.userEmail}</div>
+                        <strong>${escapeHtml(l.userFullName)}</strong>
+                        <div style="font-size:0.72rem;color:var(--text-muted);">${escapeHtml(l.userEmail)}</div>
                     </td>
-                    <td><span class="adm-badge ${roleBadgeClass(l.userRole)}">${l.userRole}</span></td>
+                    <td><span class="adm-badge ${roleBadgeClass(l.userRole)}">${escapeHtml(l.userRole)}</span></td>
                     <td>
-                        <div class="adm-inline-icon" style="font-weight:600;">${SVG_ICONS.pin} <span>${l.location}</span></div>
-                        <div style="font-size:0.71rem;color:var(--text-muted);">IP: ${l.ipAddress}</div>
+                        <div class="adm-inline-icon" style="font-weight:600;">${SVG_ICONS.pin} <span>${escapeHtml(l.location)}</span></div>
+                        <div style="font-size:0.71rem;color:var(--text-muted);">IP: ${escapeHtml(l.ipAddress)}</div>
                     </td>
                     <td>
-                        <span class="adm-badge adm-badge-blue" style="font-family:monospace;font-size:0.75rem;">${l.pagePath}</span>
-                        <div style="font-size:0.74rem;font-weight:700;color:var(--text-main);margin-top:3px;">${l.pageTitle || ''}</div>
+                        <span class="adm-badge adm-badge-blue" style="font-family:monospace;font-size:0.75rem;">${escapeHtml(l.pagePath)}</span>
+                        <div style="font-size:0.74rem;font-weight:700;color:var(--text-main);margin-top:3px;">${escapeHtml(l.pageTitle || '')}</div>
                     </td>
-                    <td style="font-size:0.76rem;color:var(--text-muted);">${l.deviceInfo}</td>
+                    <td style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(l.deviceInfo)}</td>
                 </tr>
             `;
         }).join('') : `<tr><td colspan="7" style="text-align:center;padding:22px;color:var(--text-muted);">No activity logs match your filter.</td></tr>`;
@@ -1664,12 +1670,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // 8. Gemini AI Assistant & API Token Configuration
-    const escapeHtml = (str) => String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-
     const renderAiSettings = (data) => {
         if (!data) return;
         const summary = data.usageSummary || {};

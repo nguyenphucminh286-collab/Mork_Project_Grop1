@@ -12,6 +12,7 @@ import vn.edu.fpt.savora.repository.UserActivityLogRepository;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -19,6 +20,10 @@ import java.util.stream.Collectors;
 public class UserActivityTrackingService {
 
     private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final Pattern IPV4_PATTERN = Pattern.compile("^(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)$");
+    private static final Pattern IPV6_PATTERN = Pattern.compile("^[0-9a-fA-F:]{2,45}$");
+    private static final Pattern SAFE_CITY_PATTERN = Pattern.compile("^[\\p{L}\\p{N}\\s.,'-]{1,80}$");
+    private static final Pattern SAFE_COUNTRY_PATTERN = Pattern.compile("^[A-Za-z]{2,3}$");
 
     private final UserActivityLogRepository userActivityLogRepository;
 
@@ -34,15 +39,15 @@ public class UserActivityTrackingService {
 
             UserActivityLog logEntry = UserActivityLog.builder()
                     .userId(authUser.getUserId())
-                    .userEmail(authUser.getEmail())
-                    .userFullName(authUser.getFullName())
-                    .userRole(authUser.getRoleName() != null ? authUser.getRoleName() : "CUSTOMER")
+                    .userEmail(sanitizeText(authUser.getEmail(), 150))
+                    .userFullName(sanitizeText(authUser.getFullName(), 150))
+                    .userRole(sanitizeText(authUser.getRoleName() != null ? authUser.getRoleName() : "CUSTOMER", 40))
                     .actionType("LOGIN")
-                    .pagePath("/login → " + targetPortal)
-                    .pageTitle("User Sign-In (" + resolveFriendlyPageTitle(targetPortal) + ")")
+                    .pagePath(sanitizeText("/login -> " + targetPortal, 255))
+                    .pageTitle(sanitizeText("User Sign-In (" + resolveFriendlyPageTitle(targetPortal) + ")", 200))
                     .ipAddress(ip)
-                    .location(location)
-                    .deviceInfo(device)
+                    .location(sanitizeText(location, 160))
+                    .deviceInfo(sanitizeText(device, 160))
                     .createdAt(LocalDateTime.now())
                     .build();
             userActivityLogRepository.save(logEntry);
@@ -87,15 +92,15 @@ public class UserActivityTrackingService {
 
             UserActivityLog logEntry = UserActivityLog.builder()
                     .userId(userId)
-                    .userEmail(email)
-                    .userFullName(fullName)
-                    .userRole(roleName != null ? roleName : "CUSTOMER")
+                    .userEmail(sanitizeText(email, 150))
+                    .userFullName(sanitizeText(fullName, 150))
+                    .userRole(sanitizeText(roleName != null ? roleName : "CUSTOMER", 40))
                     .actionType("PAGE_VISIT")
-                    .pagePath(path)
-                    .pageTitle(resolveFriendlyPageTitle(path))
+                    .pagePath(sanitizeText(path, 255))
+                    .pageTitle(sanitizeText(resolveFriendlyPageTitle(path), 200))
                     .ipAddress(ip)
-                    .location(location)
-                    .deviceInfo(device)
+                    .location(sanitizeText(location, 160))
+                    .deviceInfo(sanitizeText(device, 160))
                     .createdAt(LocalDateTime.now())
                     .build();
             userActivityLogRepository.save(logEntry);
@@ -215,35 +220,71 @@ public class UserActivityTrackingService {
         return "App Route (" + path + ")";
     }
 
+    /**
+     * Chỉ chấp nhận IP từ proxy header khi đúng định dạng IPv4/IPv6 để chặn XSS & giả mạo header.
+     */
     private String extractClientIp(HttpServletRequest req) {
         if (req == null) return "127.0.0.1";
         String xff = req.getHeader("X-Forwarded-For");
         if (xff != null && !xff.isBlank()) {
-            return xff.split(",")[0].trim();
+            String first = xff.split(",")[0].trim();
+            if (isValidIpLiteral(first)) {
+                return first;
+            }
         }
         String realIp = req.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) {
+        if (realIp != null && isValidIpLiteral(realIp.trim())) {
             return realIp.trim();
         }
         String remote = req.getRemoteAddr();
         if ("0:0:0:0:0:0:0:1".equals(remote) || "::1".equals(remote)) {
             return "127.0.0.1";
         }
-        return remote != null ? remote : "127.0.0.1";
+        if (remote != null && isValidIpLiteral(remote.trim())) {
+            return remote.trim();
+        }
+        return "127.0.0.1";
     }
 
     private String resolveLocation(HttpServletRequest req, String ip) {
         if (req != null) {
             String cfCity = req.getHeader("CF-IPCity");
             String cfCountry = req.getHeader("CF-IPCountry");
-            if (cfCity != null && !cfCity.isBlank()) {
-                return cfCity + (cfCountry != null ? ", " + cfCountry : "");
+            if (cfCity != null) {
+                String trimmedCity = cfCity.trim();
+                // Chỉ tin CF-IPCity khi khớp ký tự địa danh hợp lệ (chặn payload HTML/script)
+                if (SAFE_CITY_PATTERN.matcher(trimmedCity).matches()) {
+                    if (cfCountry != null && SAFE_COUNTRY_PATTERN.matcher(cfCountry.trim()).matches()) {
+                        return trimmedCity + ", " + cfCountry.trim().toUpperCase();
+                    }
+                    return trimmedCity;
+                }
             }
         }
         if ("127.0.0.1".equals(ip) || ip.startsWith("192.168.") || ip.startsWith("10.")) {
             return "Hoa Lac Hi-Tech Park, Hanoi, VN (Local Network)";
         }
         return "Hanoi, Vietnam (" + ip + ")";
+    }
+
+    private boolean isValidIpLiteral(String candidate) {
+        if (candidate == null || candidate.isBlank() || candidate.length() > 45) {
+            return false;
+        }
+        return IPV4_PATTERN.matcher(candidate).matches()
+                || (candidate.contains(":") && IPV6_PATTERN.matcher(candidate).matches());
+    }
+
+    private String sanitizeText(String raw, int maxLen) {
+        if (raw == null) return "";
+        String cleaned = raw
+                .replaceAll("[\\r\\n\\t\\u0000-\\u001F\\u007F]", " ")
+                .replace("<", "")
+                .replace(">", "")
+                .replace("\"", "")
+                .replace("'", "")
+                .trim();
+        return cleaned.length() > maxLen ? cleaned.substring(0, maxLen) : cleaned;
     }
 
     private String parseDeviceInfo(String ua) {

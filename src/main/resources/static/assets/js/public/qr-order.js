@@ -1,5 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     const $ = (id) => document.getElementById(id);
+    const esc = (v) => SavoraApp.escapeHtml(v);
+    const safeImg = (u) => esc(SavoraApp.safeMediaUrl(u));
     const currentTableCode = document.body.dataset.initialTable || 'T1-B01';
     let currentSession = null, allDishes = [], activeCategory = 'ALL', searchKeyword = '';
     let cart = [];
@@ -73,19 +75,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (resPill) {
             if (s.servingMode === 'BOOKING' && s.reservationCode) {
                 resPill.style.display = 'inline-flex';
-                resPill.innerHTML = `✓ Linked Booking: <strong>${s.reservationCode}</strong> • Guest: <strong>${s.reservedCustomerName}</strong> (${s.reservedTimeSlot})` +
-                    (s.reservedVoucherCode ? ` • Deal: <strong>${s.reservedVoucherCode} (-${s.reservedDiscountPercent}%)</strong>` : '');
+                resPill.innerHTML = `✓ Linked Booking: <strong>${esc(s.reservationCode)}</strong> • Guest: <strong>${esc(s.reservedCustomerName)}</strong> (${esc(s.reservedTimeSlot)})` +
+                    (s.reservedVoucherCode ? ` • Deal: <strong>${esc(s.reservedVoucherCode)} (-${Number(s.reservedDiscountPercent || 0)}%)</strong>` : '');
             } else if (s.servingMode === 'WALK_IN') {
                 resPill.style.display = 'inline-flex';
                 resPill.innerHTML = s.nextBookingCode
-                    ? `✓ Walk-in Session • Next booking at <strong>${s.nextBookingTimeSlot}</strong>`
+                    ? `✓ Walk-in Session • Next booking at <strong>${esc(s.nextBookingTimeSlot)}</strong>`
                     : `✓ Walk-in Dining Session`;
             } else if (s.servingMode === 'IDLE' && !s.walkInAllowed) {
                 resPill.style.display = 'inline-flex';
-                resPill.innerHTML = `⏳ Held for Booking: <strong>${s.nextBookingCode || ''}</strong> (${s.nextBookingTimeSlot || ''}) — Please ask Staff to check in`;
+                resPill.innerHTML = `⏳ Held for Booking: <strong>${esc(s.nextBookingCode || '')}</strong> (${esc(s.nextBookingTimeSlot || '')}) — Please ask Staff to check in`;
             } else if (s.servingMode === 'IDLE' && s.walkInAllowed && s.nextBookingCode) {
                 resPill.style.display = 'inline-flex';
-                resPill.innerHTML = `✓ Walk-in Available (&ge;60m) • Next booking: <strong>${s.nextBookingTimeSlot}</strong>`;
+                resPill.innerHTML = `✓ Walk-in Available (&ge;60m) • Next booking: <strong>${esc(s.nextBookingTimeSlot)}</strong>`;
             } else {
                 resPill.style.display = 'none';
             }
@@ -126,11 +128,11 @@ document.addEventListener('DOMContentLoaded', () => {
             listBox.innerHTML = items.length ? items.map((i) => `
                 <div class="kitchen-item">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                        <strong style="font-size:0.88rem;">${i.quantity}x ${i.dishName}</strong>
-                        <span class="kitchen-badge k-status-${i.itemStatus}">${i.itemStatus}</span>
+                        <strong style="font-size:0.88rem;">${Number(i.quantity)}x ${esc(i.dishName)}</strong>
+                        <span class="kitchen-badge k-status-${esc(i.itemStatus)}">${esc(i.itemStatus)}</span>
                     </div>
                     <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
-                        <span>${i.note ? `📝 ${i.note}` : 'Standard prep'} ${i.orderedAt ? `• ${i.orderedAt}` : ''}</span>
+                        <span>${i.note ? `📝 ${esc(i.note)}` : 'Standard prep'} ${i.orderedAt ? `• ${esc(i.orderedAt)}` : ''}</span>
                         <strong>${SavoraApp.formatCurrency(i.lineTotal)}</strong>
                     </div>
                 </div>`).join('')
@@ -149,8 +151,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 billBox.innerHTML = `
                     <div class="qr-bill-row"><span>Subtotal:</span><strong>${SavoraApp.formatCurrency(currentSession.subtotalAmount)}</strong></div>
                     ${isBookingDeal ? `
-                        <div class="qr-bill-row"><span>Booking Deal (${currentSession.appliedVoucherCode} -${currentSession.appliedDiscountPercent}%):</span><strong style="color:#2e7d32;">-${SavoraApp.formatCurrency(currentSession.discountAmount)}</strong></div>
-                        ${showMinHint ? `<div style="font-size:0.74rem;color:#b45309;font-weight:700;margin:-2px 0 4px;">Order ${SavoraApp.formatCurrency(missingAmt)} more to meet the ${SavoraApp.formatCurrency(minReq)} minimum for ${currentSession.appliedVoucherCode}.</div>` : ''}
+                        <div class="qr-bill-row"><span>Booking Deal (${esc(currentSession.appliedVoucherCode)} -${Number(currentSession.appliedDiscountPercent || 0)}%):</span><strong style="color:#2e7d32;">-${SavoraApp.formatCurrency(currentSession.discountAmount)}</strong></div>
+                        ${showMinHint ? `<div style="font-size:0.74rem;color:#b45309;font-weight:700;margin:-2px 0 4px;">Order ${SavoraApp.formatCurrency(missingAmt)} more to meet the ${SavoraApp.formatCurrency(minReq)} minimum for ${esc(currentSession.appliedVoucherCode)}.</div>` : ''}
                     ` : ''}
                     <div class="qr-bill-row qr-bill-row--total"><span>Total Table Bill:</span><span>${SavoraApp.formatCurrency(currentSession.totalAmount)}</span></div>`;
             } else {
@@ -257,15 +259,15 @@ document.addEventListener('DOMContentLoaded', () => {
         box.innerHTML = cart.map((item, idx) => `
             <div class="qr-cart-item">
                 <div class="qr-cart-item__top">
-                    <span class="qr-cart-item__name">${item.dishName}</span>
+                    <span class="qr-cart-item__name">${esc(item.dishName)}</span>
                     <div class="qr-qty-stepper">
                         <button type="button" class="qr-qty-btn" data-idx="${idx}" data-delta="-1">−</button>
-                        <strong style="font-size:0.85rem;min-width:18px;text-align:center;">${item.quantity}</strong>
+                        <strong style="font-size:0.85rem;min-width:18px;text-align:center;">${Number(item.quantity)}</strong>
                         <button type="button" class="qr-qty-btn" data-idx="${idx}" data-delta="1">+</button>
                     </div>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.78rem;color:var(--text-muted);">
-                    <span>${item.note ? `📝 ${item.note}` : 'No special note'}</span>
+                    <span>${item.note ? `📝 ${esc(item.note)}` : 'No special note'}</span>
                     <strong style="color:var(--primary-color);">${SavoraApp.formatCurrency(item.price * item.quantity)}</strong>
                 </div>
             </div>`).join('');
@@ -293,24 +295,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
         grid.innerHTML = filtered.length ? filtered.map((d) => {
             const unitPrice = d.discountPrice || d.price;
+            const dishIdNum = Number(d.dishId);
             return `
                 <article class="qr-dish-card">
                     <div class="qr-dish-card__media">
-                        <img src="${d.thumbnailUrl}" alt="${d.dishName}" loading="lazy">
+                        <img src="${safeImg(d.thumbnailUrl)}" alt="${esc(d.dishName)}" loading="lazy">
                         ${d.isSignature ? '<span class="menu-card__badge">★ SIGNATURE</span>' : ''}
                     </div>
                     <div class="qr-dish-card__body">
-                        <span class="menu-card__cat">${d.categoryName}</span>
-                        <h3 class="menu-card__title">${d.dishName}</h3>
-                        <p class="menu-card__desc">${d.description || ''}</p>
-                        <input type="text" class="qr-dish-note-input" id="dish-note-${d.dishId}" placeholder="Note for Chef (e.g. less spicy)...">
+                        <span class="menu-card__cat">${esc(d.categoryName)}</span>
+                        <h3 class="menu-card__title">${esc(d.dishName)}</h3>
+                        <p class="menu-card__desc">${esc(d.description || '')}</p>
+                        <input type="text" class="qr-dish-note-input" id="dish-note-${dishIdNum}" placeholder="Note for Chef (e.g. less spicy)...">
                         <div class="qr-dish-actions">
                             <div>
                                 <span class="menu-card__price">${SavoraApp.formatCurrency(unitPrice)}</span>
                                 ${d.discountPrice ? `<span class="menu-card__old-price">${SavoraApp.formatCurrency(d.price)}</span>` : ''}
                             </div>
                             <button type="button" class="btn btn-primary btn-add-qr-dish"
-                                    data-id="${d.dishId}" data-name="${d.dishName}" data-price="${unitPrice}"
+                                    data-id="${dishIdNum}" data-name="${esc(d.dishName)}" data-price="${Number(unitPrice)}"
                                     style="padding: 7px 12px; font-size: 0.78rem;">
                                 + Add
                             </button>
@@ -348,7 +351,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (tabsBox && allDishes.length) {
             const cats = [...new Set(allDishes.map((d) => d.categoryName).filter(Boolean))];
             tabsBox.innerHTML = [`<button type="button" class="category-tab active" data-category="ALL">All Dishes</button>`,
-                ...cats.map((c) => `<button type="button" class="category-tab" data-category="${c}">${c}</button>`)].join('');
+                ...cats.map((c) => `<button type="button" class="category-tab" data-category="${esc(c)}">${esc(c)}</button>`)].join('');
             tabsBox.querySelectorAll('.category-tab').forEach((tab) => {
                 tab.onclick = () => {
                     tabsBox.querySelectorAll('.category-tab').forEach((t) => t.classList.remove('active'));

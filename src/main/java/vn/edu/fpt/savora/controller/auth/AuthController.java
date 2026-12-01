@@ -14,6 +14,7 @@ import vn.edu.fpt.savora.dto.request.RegisterRequest;
 import vn.edu.fpt.savora.dto.request.ResetPasswordRequest;
 import vn.edu.fpt.savora.dto.request.VerifyOtpRequest;
 import vn.edu.fpt.savora.dto.response.AuthUserResponse;
+import vn.edu.fpt.savora.security.util.SecurityAuthorizationSupport;
 import vn.edu.fpt.savora.service.AuthService;
 import vn.edu.fpt.savora.service.UserActivityTrackingService;
 
@@ -36,39 +37,46 @@ public class AuthController {
             return ApiResponse.error("You are already signed in. Please sign out first.");
         }
         AuthUserResponse authUser = authService.login(request);
-        session.setAttribute("userId", authUser.getUserId());
-        session.setAttribute("roleId", authUser.getRoleId());
-        session.setAttribute("roleName", authUser.getRoleName());
-        session.setAttribute("fullName", authUser.getFullName());
-        session.setAttribute("authUser", authUser);
+        SecurityAuthorizationSupport.establishAuthenticatedSession(req, session, authUser);
         userActivityTrackingService.recordUserLogin(authUser, req);
         return ApiResponse.ok("Signed in successfully!", authUser);
     }
 
     @PostMapping("/register")
-    public ApiResponse<AuthUserResponse> register(@Valid @RequestBody RegisterRequest request, HttpSession session) {
+    public ApiResponse<AuthUserResponse> register(
+            @Valid @RequestBody RegisterRequest request,
+            HttpSession session,
+            HttpServletRequest req
+    ) {
         if (session != null && session.getAttribute("userId") != null) {
             return ApiResponse.error("You are already signed in. Please sign out first.");
         }
         AuthUserResponse authUser = authService.register(request);
-        session.setAttribute("userId", authUser.getUserId());
-        session.setAttribute("roleId", authUser.getRoleId());
-        session.setAttribute("roleName", authUser.getRoleName());
-        session.setAttribute("fullName", authUser.getFullName());
-        session.setAttribute("authUser", authUser);
+        SecurityAuthorizationSupport.establishAuthenticatedSession(req, session, authUser);
         return ApiResponse.ok("Account created successfully!", authUser);
     }
 
     @GetMapping("/me")
-    public ApiResponse<AuthUserResponse> getCurrentUser(HttpSession session, Authentication authentication) {
-        AuthUserResponse authUser = (AuthUserResponse) session.getAttribute("authUser");
-        if (authUser == null && authentication != null && authentication.getPrincipal() instanceof OAuth2User oauth2User) {
+    public ApiResponse<AuthUserResponse> getCurrentUser(
+            HttpSession session,
+            Authentication authentication,
+            HttpServletRequest req
+    ) {
+        Object rawUserId = session != null ? session.getAttribute("userId") : null;
+        if (rawUserId instanceof Integer userId) {
+            AuthUserResponse activeUser = authService.getActiveUserIfValid(userId);
+            if (activeUser == null) {
+                SecurityAuthorizationSupport.clearAuthentication(req, session);
+                return ApiResponse.error("Your account has been locked or deactivated.");
+            }
+            session.setAttribute("authUser", activeUser);
+            return ApiResponse.ok(activeUser);
+        }
+
+        AuthUserResponse authUser = null;
+        if (authentication != null && authentication.getPrincipal() instanceof OAuth2User oauth2User) {
             authUser = authService.loginWithOAuth2(oauth2User);
-            session.setAttribute("authUser", authUser);
-            session.setAttribute("userId", authUser.getUserId());
-            session.setAttribute("roleId", authUser.getRoleId());
-            session.setAttribute("roleName", authUser.getRoleName());
-            session.setAttribute("fullName", authUser.getFullName());
+            SecurityAuthorizationSupport.establishAuthenticatedSession(req, session, authUser);
         }
         if (authUser == null) {
             return ApiResponse.error("Not signed in");
@@ -77,8 +85,8 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ApiResponse<Void> logout(HttpSession session) {
-        session.invalidate();
+    public ApiResponse<Void> logout(HttpSession session, HttpServletRequest req) {
+        SecurityAuthorizationSupport.clearAuthentication(req, session);
         return ApiResponse.ok("Signed out successfully", null);
     }
 

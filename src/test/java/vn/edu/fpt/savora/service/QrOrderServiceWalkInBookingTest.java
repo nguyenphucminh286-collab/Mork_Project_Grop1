@@ -128,6 +128,10 @@ class QrOrderServiceWalkInBookingTest {
 
         lenient().when(diningTableRepository.findByTableCodeIgnoreCase("T1-B01"))
                 .thenReturn(Optional.of(table));
+        lenient().when(diningTableRepository.findByTableCodeForUpdate("T1-B01"))
+                .thenReturn(Optional.of(table));
+        lenient().when(diningTableRepository.findByIdForUpdate(1))
+                .thenReturn(Optional.of(table));
         lenient().when(diningTableRepository.save(any(DiningTable.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(diningTableRepository.saveAndFlush(any(DiningTable.class)))

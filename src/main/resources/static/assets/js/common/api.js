@@ -9,12 +9,41 @@ const SavoraRealtimeChannel = (() => {
 const SavoraApp = {
     getBaseUrl: () => ['5500', '5501'].includes(window.location.port) ? 'http://localhost:8083' : '',
 
+    /**
+     * Đọc CSRF token từ cookie XSRF-TOKEN (hoặc thẻ meta nếu có) để gắn vào request ghi dữ liệu.
+     */
+    getCsrfToken() {
+        const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+        if (match && match[1]) {
+            try {
+                return decodeURIComponent(match[1]);
+            } catch {
+                return match[1];
+            }
+        }
+        const meta = document.querySelector('meta[name="_csrf"]');
+        return meta ? (meta.getAttribute('content') || '') : '';
+    },
+
+    getCsrfHeaders(method = 'GET') {
+        const upper = String(method || 'GET').toUpperCase();
+        if (['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(upper)) {
+            return {};
+        }
+        const token = this.getCsrfToken();
+        return token ? { 'X-XSRF-TOKEN': token } : {};
+    },
+
     async fetchApi(endpoint, options = {}) {
         const method = (options.method || 'GET').toUpperCase();
         const res = await fetch(this.getBaseUrl() + endpoint, {
             credentials: 'include',
             ...options,
-            headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+            headers: {
+                'Content-Type': 'application/json',
+                ...this.getCsrfHeaders(method),
+                ...(options.headers || {})
+            }
         });
         const rawText = await res.text();
         let result = {};
@@ -65,6 +94,30 @@ const SavoraApp = {
     },
 
     formatCurrency: (amount) => amount == null ? '0 VND' : `${Number(amount).toLocaleString('en-US')} VND`,
+
+    /**
+     * Mã hóa ký tự đặc biệt HTML dùng chung cho toàn bộ giao diện để chống Stored XSS.
+     */
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    },
+
+    /**
+     * Chỉ chấp nhận URL ảnh/liên kết an toàn (http/https hoặc đường dẫn nội bộ '/'), chặn javascript:/data:.
+     */
+    safeMediaUrl(url, fallback = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80') {
+        const raw = String(url ?? '').trim();
+        if (!raw) return fallback;
+        if (/^(https?:\/\/|\/)/i.test(raw) && !/^\/\//.test(raw)) {
+            return raw;
+        }
+        return fallback;
+    },
 
     scrollToHomeHash(hash, smooth = true) {
         if (!hash) return false;

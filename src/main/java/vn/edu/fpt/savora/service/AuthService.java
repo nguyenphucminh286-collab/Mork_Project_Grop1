@@ -551,4 +551,18 @@ public class AuthService {
     private int safeInt(Integer value) {
         return value != null ? value : 0;
     }
+
+    /**
+     * Kiểm tra tài khoản trong phiên hiện tại còn ACTIVE hay không (dùng cho /api/auth/me).
+     */
+    @Transactional(readOnly = true)
+    public AuthUserResponse getActiveUserIfValid(Integer userId) {
+        if (userId == null) {
+            return null;
+        }
+        return userRepository.findById(userId)
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .map(this::buildAuthUserResponse)
+                .orElse(null);
+    }
 }
