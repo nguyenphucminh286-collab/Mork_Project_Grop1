@@ -147,8 +147,8 @@ public class QrOrderService {
     @Transactional
     public QrTableSessionResponse submitQrOrder(QrOrderSubmitRequest req, Integer sessionUserId, boolean initiatedByStaff) {
         String code = req.getTableCode() != null ? req.getTableCode().trim() : "T1-B01";
-        DiningTable table = diningTableRepository.findByTableCodeIgnoreCase(code)
-                .orElseThrow(() -> new IllegalArgumentException("Dining table " + code + " not found."));
+        // Khóa dòng bàn trước khi kiểm tra/tạo đơn để chống 2 request đồng thời tạo 2 đơn OPEN
+        DiningTable table = lockTableByCode(code, "Dining table " + code + " not found.");
 
         if (table.getStatus() == TableStatus.MAINTENANCE) {
             throw new IllegalArgumentException("Table " + table.getTableCode() + " is currently under maintenance.");
@@ -158,7 +158,7 @@ public class QrOrderService {
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
-        RestaurantOrder order = findActiveOrderSafely(table.getTableId());
+        RestaurantOrder order = findActiveOrderForWrite(table.getTableId());
         Reservation linkedRes = resolveLinkedReservation(table, order);
 
         // If no order exists yet and table is still idle, only allow auto-opening as Walk-in when >= 60m away from next booking
@@ -199,22 +199,7 @@ public class QrOrderService {
         }
 
         if (order == null) {
-            String orderCode = "ORD-SAV-" + ThreadLocalRandom.current().nextInt(100000, 999999);
-            order = RestaurantOrder.builder()
-                    .orderCode(orderCode)
-                    .customer(customer)
-                    .diningTable(table)
-                    .reservation(linkedRes)
-                    .voucher(voucher)
-                    .orderType(OrderType.DINE_IN)
-                    .subtotalAmount(BigDecimal.ZERO)
-                    .discountAmount(BigDecimal.ZERO)
-                    .taxAmount(BigDecimal.ZERO)
-                    .totalAmount(BigDecimal.ZERO)
-                    .status(OrderStatus.OPEN)
-                    .note(req.getOrderNote())
-                    .build();
-            order = restaurantOrderRepository.saveAndFlush(order);
+            order = createEmptyDineInOrder(table, linkedRes, customer, null, voucher, req.getOrderNote());
         } else {
             if (linkedRes != null && order.getReservation() == null) {
                 order.setReservation(linkedRes);
@@ -271,6 +256,9 @@ public class QrOrderService {
 
         RestaurantOrder order = item.getOrder();
         DiningTable table = order.getDiningTable();
+        if (table != null && table.getTableId() != null) {
+            table = diningTableRepository.findByIdForUpdate(table.getTableId()).orElse(table);
+        }
 
         orderItemRepository.delete(item);
         orderItemRepository.flush();
@@ -293,11 +281,15 @@ public class QrOrderService {
             throw new IllegalArgumentException("Only READY dishes (finished by the Chef) can be marked as SERVED.");
         }
 
+        RestaurantOrder order = item.getOrder();
+        DiningTable table = order.getDiningTable();
+        if (table != null && table.getTableId() != null) {
+            table = diningTableRepository.findByIdForUpdate(table.getTableId()).orElse(table);
+        }
+
         item.setItemStatus(OrderItemStatus.SERVED);
         orderItemRepository.saveAndFlush(item);
 
-        RestaurantOrder order = item.getOrder();
-        DiningTable table = order.getDiningTable();
         return buildSessionResponse(table, order);
     }
 
@@ -316,8 +308,7 @@ public class QrOrderService {
      */
     @Transactional
     public QrTableSessionResponse updateTableStatusByWaiter(String tableCode, String action, Integer reservationId, Integer staffUserId) {
-        DiningTable table = diningTableRepository.findByTableCodeIgnoreCase(tableCode.trim())
-                .orElseThrow(() -> new IllegalArgumentException("Table " + tableCode + " not found."));
+        DiningTable table = lockTableByCode(tableCode, "Table " + tableCode + " not found.");
 
         LocalDateTime now = LocalDateTime.now(clock);
         String normalizedAction = action != null ? action.trim().toUpperCase() : "";
@@ -325,7 +316,7 @@ public class QrOrderService {
             normalizedAction = reservationId != null ? "SEAT_BOOKING" : "SEAT_WALKIN";
         }
 
-        RestaurantOrder activeOrder = findActiveOrderSafely(table.getTableId());
+        RestaurantOrder activeOrder = findActiveOrderForWrite(table.getTableId());
         User staffUser = staffUserId != null ? userRepository.findById(staffUserId).orElse(null) : null;
 
         switch (normalizedAction) {
@@ -360,7 +351,7 @@ public class QrOrderService {
                 diningTableRepository.saveAndFlush(table);
 
                 if (activeOrder == null) {
-                    activeOrder = createEmptyDineInOrder(table, null, staffUser, null);
+                    activeOrder = createEmptyDineInOrder(table, null, null, staffUser, null, null);
                 } else {
                     recalculateOrderTotals(activeOrder);
                     activeOrder = restaurantOrderRepository.saveAndFlush(activeOrder);
@@ -415,7 +406,8 @@ public class QrOrderService {
                         : null;
 
                 if (activeOrder == null) {
-                    activeOrder = createEmptyDineInOrder(table, target, staffUser, bookingVoucher);
+                    activeOrder = createEmptyDineInOrder(
+                            table, target, target.getCustomer(), staffUser, bookingVoucher, null);
                 } else {
                     activeOrder.setReservation(target);
                     if (activeOrder.getCustomer() == null && target.getCustomer() != null) {
@@ -505,10 +497,9 @@ public class QrOrderService {
      */
     @Transactional
     public QrTableSessionResponse applyVoucherToTableOrder(String tableCode, String voucherCode) {
-        DiningTable table = diningTableRepository.findByTableCodeIgnoreCase(tableCode.trim())
-                .orElseThrow(() -> new IllegalArgumentException("Table " + tableCode + " not found."));
+        DiningTable table = lockTableByCode(tableCode, "Table " + tableCode + " not found.");
 
-        RestaurantOrder activeOrder = findActiveOrderSafely(table.getTableId());
+        RestaurantOrder activeOrder = findActiveOrderForWrite(table.getTableId());
         if (activeOrder == null) {
             throw new IllegalArgumentException("No active order found on Table " + table.getTableCode() + ". Please add at least 1 dish first.");
         }
@@ -549,10 +540,9 @@ public class QrOrderService {
             boolean updateVoucher,
             Integer cashierUserId
     ) {
-        DiningTable table = diningTableRepository.findByTableCodeIgnoreCase(tableCode.trim())
-                .orElseThrow(() -> new IllegalArgumentException("Table " + tableCode + " not found."));
+        DiningTable table = lockTableByCode(tableCode, "Table " + tableCode + " not found.");
 
-        RestaurantOrder activeOrder = findActiveOrderSafely(table.getTableId());
+        RestaurantOrder activeOrder = findActiveOrderForWrite(table.getTableId());
         if (activeOrder == null) {
             throw new IllegalArgumentException("No active unpaid order found for Table " + tableCode + ".");
         }
@@ -711,6 +701,20 @@ public class QrOrderService {
                 .build();
     }
 
+    private DiningTable lockTableByCode(String rawCode, String notFoundMessage) {
+        String normalized = rawCode != null ? rawCode.trim() : "";
+        return diningTableRepository.findByTableCodeForUpdate(normalized)
+                .orElseThrow(() -> new IllegalArgumentException(notFoundMessage));
+    }
+
+    private RestaurantOrder findActiveOrderForWrite(Integer tableId) {
+        return restaurantOrderRepository
+                .findFirstByDiningTable_TableIdAndOrderTypeAndStatusInOrderByCreatedAtDesc(
+                        tableId, OrderType.DINE_IN, ACTIVE_ORDER_STATUSES
+                )
+                .orElse(null);
+    }
+
     private RestaurantOrder findActiveOrderSafely(Integer tableId) {
         try {
             return restaurantOrderRepository
@@ -834,12 +838,22 @@ public class QrOrderService {
         }
     }
 
-    private RestaurantOrder createEmptyDineInOrder(DiningTable table, Reservation reservation, User staffUser, Voucher voucher) {
+    private RestaurantOrder createEmptyDineInOrder(
+            DiningTable table,
+            Reservation reservation,
+            User explicitCustomer,
+            User staffUser,
+            Voucher voucher,
+            String note
+    ) {
+        User resolvedCustomer = explicitCustomer != null
+                ? explicitCustomer
+                : (reservation != null ? reservation.getCustomer() : null);
         RestaurantOrder order = RestaurantOrder.builder()
                 .orderCode("ORD-SAV-" + ThreadLocalRandom.current().nextInt(100000, 999999))
                 .diningTable(table)
                 .reservation(reservation)
-                .customer(reservation != null ? reservation.getCustomer() : null)
+                .customer(resolvedCustomer)
                 .staff(staffUser)
                 .voucher(voucher)
                 .orderType(OrderType.DINE_IN)
@@ -848,6 +862,7 @@ public class QrOrderService {
                 .taxAmount(BigDecimal.ZERO)
                 .totalAmount(BigDecimal.ZERO)
                 .status(OrderStatus.OPEN)
+                .note(note)
                 .build();
         return restaurantOrderRepository.saveAndFlush(order);
     }

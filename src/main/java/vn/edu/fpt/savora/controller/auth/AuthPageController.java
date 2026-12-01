@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import vn.edu.fpt.savora.dto.request.LoginRequest;
 import vn.edu.fpt.savora.dto.request.RegisterRequest;
 import vn.edu.fpt.savora.dto.response.AuthUserResponse;
+import vn.edu.fpt.savora.security.util.SecurityAuthorizationSupport;
 import vn.edu.fpt.savora.service.AuthService;
 import vn.edu.fpt.savora.service.UserActivityTrackingService;
 import vn.edu.fpt.savora.exception.AppException;
@@ -46,7 +47,7 @@ public class AuthPageController {
         if (errors.hasErrors()) return "public/auth/login";
         try {
             AuthUserResponse authUser = authService.login(form);
-            storeUser(session, authUser);
+            SecurityAuthorizationSupport.establishAuthenticatedSession(req, session, authUser);
             userActivityTrackingService.recordUserLogin(authUser, req);
             return "redirect:" + (authUser.getRedirectUrl() != null ? authUser.getRedirectUrl() : "/home");
         } catch (AppException | IllegalArgumentException e) {
@@ -65,14 +66,14 @@ public class AuthPageController {
     }
     @PostMapping("/register")
     public String register(@Valid @ModelAttribute("registerForm") RegisterRequest form,
-                           BindingResult errors, Model model, HttpSession session) {
+                           BindingResult errors, Model model, HttpSession session, HttpServletRequest req) {
         String existingRedirect = resolveAuthenticatedRedirect(session);
         if (existingRedirect != null) {
             return "redirect:" + existingRedirect;
         }
         if (errors.hasErrors()) return "public/auth/register";
         try {
-            storeUser(session, authService.register(form));
+            SecurityAuthorizationSupport.establishAuthenticatedSession(req, session, authService.register(form));
             return "redirect:/home";
         } catch (AppException | IllegalArgumentException e) {
             model.addAttribute("errorMessage", e.getMessage());
@@ -108,12 +109,5 @@ public class AuthPageController {
             return "/staff/kitchen";
         }
         return "/home";
-    }
-    private void storeUser(HttpSession session, AuthUserResponse user) {
-        session.setAttribute("userId", user.getUserId());
-        session.setAttribute("roleId", user.getRoleId());
-        session.setAttribute("roleName", user.getRoleName());
-        session.setAttribute("fullName", user.getFullName());
-        session.setAttribute("authUser", user);
     }
 }

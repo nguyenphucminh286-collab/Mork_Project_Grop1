@@ -1,4 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const esc = (v) => SavoraApp.escapeHtml(v);
+    const safeImg = (u) => esc(SavoraApp.safeMediaUrl(u));
     let activeCategory = 'ALL', searchKeyword = '', activeZone = 'ALL';
     let allTables = [], currentTables = [], currentDishes = [], selectedTableId = null;
 
@@ -111,19 +113,19 @@ document.addEventListener('DOMContentLoaded', () => {
         grid.innerHTML = currentTables.map((t) => {
             const sel = t.bookableForSlot && t.tableId === selectedTableId;
             return `
-                <div class="table-card ${t.bookableForSlot ? `bookable ${sel ? 'selected-table' : ''}` : 'unbookable'}" data-id="${t.tableId}">
+                <div class="table-card ${t.bookableForSlot ? `bookable ${sel ? 'selected-table' : ''}` : 'unbookable'}" data-id="${Number(t.tableId)}">
                     <div>
                         <div class="table-card__top">
-                            <span class="table-card__code">${t.tableCode}</span>
-                            <span class="table-status-badge badge-status-${t.operationalStatus}">${t.operationalStatus}</span>
+                            <span class="table-card__code">${esc(t.tableCode)}</span>
+                            <span class="table-status-badge badge-status-${esc(t.operationalStatus)}">${esc(t.operationalStatus)}</span>
                         </div>
-                        <h4 class="table-card__name" style="margin-top:8px;">${t.tableName}</h4>
+                        <h4 class="table-card__name" style="margin-top:8px;">${esc(t.tableName)}</h4>
                         <div class="table-card__meta" style="margin-top:4px;">
-                            <span>📍 ${t.area}</span><span>👥 Max ${t.capacity} Seats</span>
+                            <span>📍 ${esc(t.area)}</span><span>👥 Max ${Number(t.capacity)} Seats</span>
                         </div>
                         ${t.bookableForSlot
-                            ? `<p style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;">${t.note || 'Ready for reservation'}</p>`
-                            : `<p class="table-card__reason" style="margin-top:6px;">⚠ ${t.unavailableReason || 'Unavailable'}</p>`}
+                            ? `<p style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;">${esc(t.note || 'Ready for reservation')}</p>`
+                            : `<p class="table-card__reason" style="margin-top:6px;">⚠ ${esc(t.unavailableReason || 'Unavailable')}</p>`}
                     </div>
                     <div style="margin-top:8px;">
                         <button type="button" class="btn ${t.bookableForSlot ? (sel ? 'btn-primary' : 'btn-outline') : ''}"
@@ -152,7 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         box.innerHTML = [
             `<button type="button" class="zone-pill ${activeZone === 'ALL' ? 'active' : ''}" data-area="ALL">All Zones (${allTables.length})</button>`,
-            ...areas.map((a) => `<button type="button" class="zone-pill ${activeZone === a ? 'active' : ''}" data-area="${a}">${a}</button>`)
+            ...areas.map((a) => `<button type="button" class="zone-pill ${activeZone === a ? 'active' : ''}" data-area="${esc(a)}">${esc(a)}</button>`)
         ].join('');
 
         box.querySelectorAll('.zone-pill').forEach((pill) => {
@@ -182,13 +184,13 @@ document.addEventListener('DOMContentLoaded', () => {
         grid.innerHTML = list.length ? list.map((d) => `
             <article class="menu-card">
                 <div class="menu-card__media">
-                    <img src="${d.thumbnailUrl}" alt="${d.dishName}" class="menu-card__img" loading="lazy">
+                    <img src="${safeImg(d.thumbnailUrl)}" alt="${esc(d.dishName)}" class="menu-card__img" loading="lazy">
                     ${d.isSignature ? '<span class="menu-card__badge">★ SIGNATURE</span>' : ''}
                 </div>
                 <div class="menu-card__body">
-                    <span class="menu-card__cat">${d.categoryName}</span>
-                    <h3 class="menu-card__title">${d.dishName}</h3>
-                    <p class="menu-card__desc">${d.description || ''}</p>
+                    <span class="menu-card__cat">${esc(d.categoryName)}</span>
+                    <h3 class="menu-card__title">${esc(d.dishName)}</h3>
+                    <p class="menu-card__desc">${esc(d.description || '')}</p>
                     <div class="menu-card__footer">
                         <div>
                             <span class="menu-card__price">${SavoraApp.formatCurrency(d.discountPrice || d.price)}</span>
@@ -206,7 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (box && currentDishes.length) {
             const cats = [...new Set(currentDishes.map((d) => d.categoryName).filter(Boolean))];
             box.innerHTML = [`<button type="button" class="category-tab active" data-category="ALL">All</button>`,
-                ...cats.map((c) => `<button type="button" class="category-tab" data-category="${c}">${c}</button>`)].join('');
+                ...cats.map((c) => `<button type="button" class="category-tab" data-category="${esc(c)}">${esc(c)}</button>`)].join('');
             box.querySelectorAll('.category-tab').forEach((tab) => {
                 tab.onclick = () => {
                     box.querySelectorAll('.category-tab').forEach((t) => t.classList.remove('active'));
@@ -231,14 +233,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (v.maxDiscountAmount && Number(v.maxDiscountAmount) > 0) rules.push(`Max off ${SavoraApp.formatCurrency(v.maxDiscountAmount)}`);
                     const ruleTxt = rules.length ? rules.join(' • ') : '';
                     return `
-                <div class="pasgo-deal-item ${i === 0 ? 'selected' : ''}" data-voucher-id="${v.voucherId}" data-voucher-code="${v.voucherCode}">
+                <div class="pasgo-deal-item ${i === 0 ? 'selected' : ''}" data-voucher-id="${Number(v.voucherId)}" data-voucher-code="${esc(v.voucherCode)}">
                     <div>
-                        <span class="pasgo-deal-badge">SAVE ${v.discountPercent}%</span>
-                        <div class="pasgo-deal-title">Code: ${v.voucherCode} — ${v.discountPercent}% OFF</div>
-                        <div class="pasgo-deal-desc">${v.description || ''}${ruleTxt ? ` <strong style="color:var(--primary-color);">(${ruleTxt})</strong>` : ''}</div>
+                        <span class="pasgo-deal-badge">SAVE ${Number(v.discountPercent)}%</span>
+                        <div class="pasgo-deal-title">Code: ${esc(v.voucherCode)} — ${Number(v.discountPercent)}% OFF</div>
+                        <div class="pasgo-deal-desc">${esc(v.description || '')}${ruleTxt ? ` <strong style="color:var(--primary-color);">(${esc(ruleTxt)})</strong>` : ''}</div>
                     </div>
                     <button type="button" class="btn ${i === 0 ? 'btn-primary' : 'btn-outline'} btn-select-deal"
-                            data-voucher-id="${v.voucherId}" data-voucher-code="${v.voucherCode}"
+                            data-voucher-id="${Number(v.voucherId)}" data-voucher-code="${esc(v.voucherCode)}"
                             style="padding:8px 16px;font-size:0.82rem;white-space:nowrap;">
                         ${i === 0 ? '✓ Selected' : 'Apply Deal'}
                     </button>
@@ -254,7 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const minHint = v.minOrderValue && Number(v.minOrderValue) > 0
                         ? ` • Min ${SavoraApp.formatCurrency(v.minOrderValue)}`
                         : '';
-                    return `<option value="${v.voucherId}" ${i === 0 ? 'selected' : ''}>${v.voucherCode} (-${v.discountPercent}%${minHint})</option>`;
+                    return `<option value="${Number(v.voucherId)}" ${i === 0 ? 'selected' : ''}>${esc(v.voucherCode)} (-${Number(v.discountPercent)}%${esc(minHint)})</option>`;
                 }).join('')
                 : '') + `<option value="" ${vouchers.length ? '' : 'selected'}>No offer</option>`;
         }
@@ -346,12 +348,12 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const t = res.data;
             $('pasgo-modal-details').innerHTML = `
-                <div class="pasgo-ticket-row"><span>Booking Code:</span><strong style="color:#d32f2f;">${t.reservationCode}</strong></div>
-                <div class="pasgo-ticket-row"><span>Guest:</span><strong>${t.customerName} (${t.customerPhone})</strong></div>
-                <div class="pasgo-ticket-row"><span>Date &amp; Slot:</span><strong>${t.reservationDate} | ${t.reservationTime} – ${t.endTime}</strong></div>
-                <div class="pasgo-ticket-row"><span>Party Size:</span><strong>${t.guestCount} Guests (${t.adultCount} Adults, ${t.childCount} Children)</strong></div>
-                <div class="pasgo-ticket-row"><span>Table:</span><strong>${t.tableCode} — ${t.tableName}</strong></div>
-                <div class="pasgo-ticket-row"><span>Offer:</span><strong style="color:#2e7d32;">${t.voucherCode ? `${t.voucherCode} (-${t.discountPercent}%)` : 'Standard'}</strong></div>
+                <div class="pasgo-ticket-row"><span>Booking Code:</span><strong style="color:#d32f2f;">${esc(t.reservationCode)}</strong></div>
+                <div class="pasgo-ticket-row"><span>Guest:</span><strong>${esc(t.customerName)} (${esc(t.customerPhone)})</strong></div>
+                <div class="pasgo-ticket-row"><span>Date &amp; Slot:</span><strong>${esc(t.reservationDate)} | ${esc(t.reservationTime)} – ${esc(t.endTime)}</strong></div>
+                <div class="pasgo-ticket-row"><span>Party Size:</span><strong>${Number(t.guestCount)} Guests (${Number(t.adultCount)} Adults, ${Number(t.childCount)} Children)</strong></div>
+                <div class="pasgo-ticket-row"><span>Table:</span><strong>${esc(t.tableCode)} — ${esc(t.tableName)}</strong></div>
+                <div class="pasgo-ticket-row"><span>Offer:</span><strong style="color:#2e7d32;">${t.voucherCode ? `${esc(t.voucherCode)} (-${Number(t.discountPercent)}%)` : 'Standard'}</strong></div>
                 <div style="display:flex;gap:12px;margin-top:20px;">
                     <a href="/customer/reservations" class="btn btn-primary" style="flex:1;text-align:center;">View My Bookings</a>
                     <button type="button" class="btn btn-outline" id="btn-close-pasgo-modal" style="flex:1;">Done</button>

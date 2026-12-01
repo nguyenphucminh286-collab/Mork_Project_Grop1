@@ -23,10 +23,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const callForgotApi = async (endpoint, options = {}) => {
         const base = window.SavoraApp?.getBaseUrl?.() || '';
+        const method = (options.method || 'GET').toUpperCase();
+        const csrfHeaders = window.SavoraApp?.getCsrfHeaders?.(method) || {};
         const res = await fetch(base + endpoint, {
             credentials: 'include',
             ...options,
-            headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+            headers: { 'Content-Type': 'application/json', ...csrfHeaders, ...(options.headers || {}) }
         });
         const rawText = await res.text();
         let result = {};
