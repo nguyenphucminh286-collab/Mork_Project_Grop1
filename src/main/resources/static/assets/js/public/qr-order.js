@@ -5,6 +5,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const currentTableCode = document.body.dataset.initialTable || 'T1-B01';
     let currentSession = null, allDishes = [], activeCategory = 'ALL', searchKeyword = '';
     let cart = [];
+    let lastKitchenSignature = '';
+    let flashedDishId = null;
+    const ratingInFlightIds = new Set();
 
     const showToast = (msg) => {
         const toast = $('home-toast');
@@ -113,7 +116,72 @@ document.addEventListener('DOMContentLoaded', () => {
         renderCart();
     };
 
-    const renderKitchenTracker = () => {
+    const buildKitchenSignature = (s) => {
+        if (!s) return 'empty';
+        const itemsSig = (s.placedItems || []).map((i) =>
+            `${i.orderItemId}:${i.itemStatus}:${i.myRating ?? ''}:${i.lineTotal}`
+        ).join('|');
+        return [
+            s.orderId ?? '',
+            s.orderStatus ?? '',
+            s.servingMode ?? '',
+            s.appliedVoucherCode ?? '',
+            s.subtotalAmount ?? '',
+            s.discountAmount ?? '',
+            s.totalAmount ?? '',
+            itemsSig
+        ].join('::');
+    };
+
+    const submitInstantDishRating = async (orderItemId, rating, dishName) => {
+        if (!orderItemId || ratingInFlightIds.has(orderItemId)) return;
+        ratingInFlightIds.add(orderItemId);
+        renderKitchenTracker(true);
+
+        try {
+            const res = await SavoraApp.fetchApi('/api/public/qr/rate', {
+                method: 'POST',
+                body: JSON.stringify({
+                    tableCode: currentTableCode,
+                    orderItemId,
+                    rating
+                })
+            });
+            const data = res.data || {};
+            if (data.session) {
+                currentSession = data.session;
+                prevItemStatuses = new Map(
+                    (currentSession.placedItems || []).map((i) => [i.orderItemId, i.itemStatus])
+                );
+            }
+            const info = data.rating || {};
+            const ratedDishId = Number(info.dishId || 0);
+            if (ratedDishId > 0) {
+                const targetDish = allDishes.find((d) => Number(d.dishId) === ratedDishId);
+                if (targetDish) {
+                    targetDish.averageRating = Number(info.averageRating || rating);
+                    targetDish.reviewCount = Number(info.reviewCount || 1);
+                }
+                flashedDishId = ratedDishId;
+            }
+            ratingInFlightIds.delete(orderItemId);
+            renderKitchenTracker(true);
+            renderMenu();
+            const avgText = Number(info.averageRating || rating).toFixed(1);
+            const cntNum = Number(info.reviewCount || 1);
+            showToast(`★ Rated "${dishName}" ${rating}/5 — Menu updated (${avgText}/5 · ${cntNum} ${cntNum === 1 ? 'review' : 'reviews'})!`);
+            if (flashedDishId != null) {
+                setTimeout(() => { flashedDishId = null; }, 1000);
+            }
+            loadMenu();
+        } catch (err) {
+            ratingInFlightIds.delete(orderItemId);
+            renderKitchenTracker(true);
+            showToast(err.message || 'Unable to save dish rating.');
+        }
+    };
+
+    const renderKitchenTracker = (forceRender = false) => {
         if (!currentSession) return;
         const items = currentSession.placedItems || [];
         if ($('qr-placed-count')) $('qr-placed-count').textContent = String(items.reduce((sum, i) => sum + i.quantity, 0));
@@ -123,20 +191,90 @@ document.addEventListener('DOMContentLoaded', () => {
                 : 'No active order yet';
         }
 
+        const nextSig = `${buildKitchenSignature(currentSession)}::busy:${[...ratingInFlightIds].join(',')}`;
+        if (!forceRender && nextSig === lastKitchenSignature) {
+            return;
+        }
+        lastKitchenSignature = nextSig;
+
         const listBox = $('qr-kitchen-items-list');
         if (listBox) {
-            listBox.innerHTML = items.length ? items.map((i) => `
-                <div class="kitchen-item">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                        <strong style="font-size:0.88rem;">${Number(i.quantity)}x ${esc(i.dishName)}</strong>
-                        <span class="kitchen-badge k-status-${esc(i.itemStatus)}">${esc(i.itemStatus)}</span>
+            listBox.innerHTML = items.length ? items.map((i) => {
+                const itemIdNum = Number(i.orderItemId);
+                const isServed = i.itemStatus === 'SERVED';
+                const currentRating = Number(i.myRating || 0);
+                const isSaving = ratingInFlightIds.has(itemIdNum);
+
+                let rateHtml = '';
+                if (!isServed) {
+                    rateHtml = `
+                        <div class="qr-rate-row qr-rate-row--locked">
+                            <span>Preparing...</span>
+                            <span>Rate opens when SERVED</span>
+                        </div>
+                    `;
+                } else {
+                    const starsHtml = [1, 2, 3, 4, 5].map((star) => `
+                        <button type="button"
+                                class="qr-rate-star-btn ${star <= currentRating ? 'is-active' : ''}"
+                                data-rate-item="${itemIdNum}"
+                                data-rate-star="${star}"
+                                data-dish-name="${esc(i.dishName)}"
+                                title="Rate ${star}/5 stars"
+                                aria-label="Rate ${esc(i.dishName)} ${star} stars"
+                                ${isSaving ? 'disabled' : ''}>★</button>
+                    `).join('');
+                    const statusLabel = isSaving
+                        ? 'Saving...'
+                        : (currentRating > 0 ? `✓ ${currentRating}/5` : 'Tap ★');
+                    rateHtml = `
+                        <div class="qr-rate-row">
+                            <span class="qr-rate-label">${currentRating > 0 ? 'Your rating:' : 'Rate dish:'}</span>
+                            <div class="qr-rate-controls" data-star-group="${itemIdNum}" data-current-rating="${currentRating}">
+                                <div class="qr-rate-stars">${starsHtml}</div>
+                                <span class="qr-rate-status ${currentRating > 0 && !isSaving ? 'is-rated' : ''}">${statusLabel}</span>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="kitchen-item">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                            <strong style="font-size:0.88rem;">${Number(i.quantity)}x ${esc(i.dishName)}</strong>
+                            <span class="kitchen-badge k-status-${esc(i.itemStatus)}">${esc(i.itemStatus)}</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
+                            <span>${i.note ? `📝 ${esc(i.note)}` : 'Standard prep'} ${i.orderedAt ? `• ${esc(i.orderedAt)}` : ''}</span>
+                            <strong>${SavoraApp.formatCurrency(i.lineTotal)}</strong>
+                        </div>
+                        ${rateHtml}
                     </div>
-                    <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-muted);margin-top:4px;">
-                        <span>${i.note ? `📝 ${esc(i.note)}` : 'Standard prep'} ${i.orderedAt ? `• ${esc(i.orderedAt)}` : ''}</span>
-                        <strong>${SavoraApp.formatCurrency(i.lineTotal)}</strong>
-                    </div>
-                </div>`).join('')
+                `;
+            }).join('')
                 : `<p style="text-align:center;color:var(--text-muted);font-size:0.85rem;padding:24px 0;">No dishes sent to the kitchen yet.</p>`;
+
+            listBox.querySelectorAll('.qr-rate-controls').forEach((group) => {
+                const curRating = Number(group.dataset.currentRating || 0);
+                const stars = [...group.querySelectorAll('.qr-rate-star-btn')];
+                const paintStars = (limit) => {
+                    stars.forEach((btn) => {
+                        btn.classList.toggle('is-active', Number(btn.dataset.rateStar) <= limit);
+                    });
+                };
+                stars.forEach((btn) => {
+                    const starVal = Number(btn.dataset.rateStar);
+                    btn.addEventListener('mouseenter', () => paintStars(starVal));
+                    btn.addEventListener('click', () => {
+                        submitInstantDishRating(
+                            Number(btn.dataset.rateItem),
+                            starVal,
+                            btn.dataset.dishName || 'Dish'
+                        );
+                    });
+                });
+                group.addEventListener('mouseleave', () => paintStars(curRating));
+            });
         }
 
         const billBox = $('qr-running-bill');
@@ -305,6 +443,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="qr-dish-card__body">
                         <span class="menu-card__cat">${esc(d.categoryName)}</span>
                         <h3 class="menu-card__title">${esc(d.dishName)}</h3>
+                        ${SavoraApp.renderDishRatingBadge(d, dishIdNum === flashedDishId)}
                         <p class="menu-card__desc">${esc(d.description || '')}</p>
                         <input type="text" class="qr-dish-note-input" id="dish-note-${dishIdNum}" placeholder="Note for Chef (e.g. less spicy)...">
                         <div class="qr-dish-actions">
@@ -321,6 +460,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 </article>`;
         }).join('') : `<p style="color:var(--text-muted);grid-column:1/-1;text-align:center;padding:24px 0;">No dishes match your filter.</p>`;
+
+        grid.querySelectorAll('[data-dish-reviews]').forEach((btn) => {
+            btn.onclick = () => SavoraApp.openDishReviewModal(Number(btn.dataset.dishReviews));
+        });
 
         grid.querySelectorAll('.btn-add-qr-dish').forEach((btn) => {
             btn.onclick = () => {
@@ -350,8 +493,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const tabsBox = $('qr-category-tabs');
         if (tabsBox && allDishes.length) {
             const cats = [...new Set(allDishes.map((d) => d.categoryName).filter(Boolean))];
-            tabsBox.innerHTML = [`<button type="button" class="category-tab active" data-category="ALL">All Dishes</button>`,
-                ...cats.map((c) => `<button type="button" class="category-tab" data-category="${esc(c)}">${esc(c)}</button>`)].join('');
+            if (activeCategory !== 'ALL' && !cats.includes(activeCategory)) {
+                activeCategory = 'ALL';
+            }
+            tabsBox.innerHTML = [`<button type="button" class="category-tab ${activeCategory === 'ALL' ? 'active' : ''}" data-category="ALL">All Dishes</button>`,
+                ...cats.map((c) => `<button type="button" class="category-tab ${activeCategory === c ? 'active' : ''}" data-category="${esc(c)}">${esc(c)}</button>`)].join('');
             tabsBox.querySelectorAll('.category-tab').forEach((tab) => {
                 tab.onclick = () => {
                     tabsBox.querySelectorAll('.category-tab').forEach((t) => t.classList.remove('active'));
@@ -440,6 +586,9 @@ document.addEventListener('DOMContentLoaded', () => {
     renderCart();
     loadTableSession(false);
     loadMenu();
-    SavoraApp.onRealtimeSync(() => loadTableSession(true));
+    SavoraApp.onRealtimeSync(() => {
+        loadTableSession(true);
+        loadMenu();
+    });
     setInterval(() => loadTableSession(true), 2500);
 });

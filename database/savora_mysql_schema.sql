@@ -312,19 +312,25 @@ CREATE TABLE payments (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 14. Table: REVIEWS (Customer ratings & feedback)
+-- 14. Table: REVIEWS (Customer & Table QR 1-tap dish ratings)
 -- ---------------------------------------------------------------------
 CREATE TABLE reviews (
     review_id INT AUTO_INCREMENT PRIMARY KEY,
-    customer_id INT NOT NULL,
+    customer_id INT NULL,
     dish_id INT,
     order_id INT,
+    order_item_id INT NULL,
+    table_code VARCHAR(30) NULL,
     rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
     comment TEXT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_reviews_customer FOREIGN KEY (customer_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT uk_reviews_order_item UNIQUE (order_item_id),
+    CONSTRAINT fk_reviews_customer FOREIGN KEY (customer_id) REFERENCES users(user_id) ON DELETE SET NULL,
     CONSTRAINT fk_reviews_dish FOREIGN KEY (dish_id) REFERENCES dishes(dish_id) ON DELETE SET NULL,
-    CONSTRAINT fk_reviews_order FOREIGN KEY (order_id) REFERENCES restaurant_orders(order_id) ON DELETE SET NULL
+    CONSTRAINT fk_reviews_order FOREIGN KEY (order_id) REFERENCES restaurant_orders(order_id) ON DELETE SET NULL,
+    CONSTRAINT fk_reviews_order_item FOREIGN KEY (order_item_id) REFERENCES order_items(order_item_id) ON DELETE SET NULL,
+    INDEX idx_reviews_dish (dish_id)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------

@@ -3,6 +3,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const safeImg = (u) => esc(SavoraApp.safeMediaUrl(u));
     let activeCategory = 'ALL', searchKeyword = '', activeZone = 'ALL';
     let allTables = [], currentTables = [], currentDishes = [], selectedTableId = null;
+    let flashedDishId = null;
+    let lastDishStats = new Map();
 
     const $ = (id) => document.getElementById(id);
     const dateInput = $('pasgo-date'), timeInput = $('pasgo-time');
@@ -82,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const syncGuestCapacity = () => {
         const sel = allTables.find((t) => t.tableId === selectedTableId);
         const maxCap = sel ? sel.capacity : 16;
-        if (capHintLabel) capHintLabel.textContent = sel ? `Max ${maxCap} seats (${sel.tableCode})` : `Max ${maxCap} seats`;
+        if (capHintLabel) capHintLabel.textContent = `Max ${maxCap} seats`;
         if (!adultsSelect) return;
 
         const curAdults = Math.min(Math.max(1, parseInt(adultsSelect.value || '2', 10)), maxCap);
@@ -190,6 +192,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="menu-card__body">
                     <span class="menu-card__cat">${esc(d.categoryName)}</span>
                     <h3 class="menu-card__title">${esc(d.dishName)}</h3>
+                    ${SavoraApp.renderDishRatingBadge(d, Number(d.dishId) === flashedDishId)}
                     <p class="menu-card__desc">${esc(d.description || '')}</p>
                     <div class="menu-card__footer">
                         <div>
@@ -199,16 +202,51 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 </div>
             </article>`).join('') : `<p style="color:var(--text-muted);grid-column:1/-1;text-align:center;padding:24px 0;">No dishes found.</p>`;
+
+        grid.querySelectorAll('[data-dish-reviews]').forEach((btn) => {
+            btn.onclick = () => SavoraApp.openDishReviewModal(Number(btn.dataset.dishReviews));
+        });
+    };
+
+    const loadOverallRating = async () => {
+        const tag = $('home-overall-rating-tag');
+        if (!tag) return;
+        try {
+            const res = await SavoraApp.fetchApi('/api/public/pasgo/menu/rating-summary');
+            const d = res.data || {};
+            const avg = Number(d.averageRating || 0);
+            const cnt = Number(d.reviewCount || 0);
+            tag.textContent = `★ ${avg.toFixed(1)} / 5.0 (${cnt} Verified ${cnt === 1 ? 'Review' : 'Reviews'})`;
+        } catch (_) {
+        }
     };
 
     const loadMenu = async () => {
         const res = await SavoraApp.fetchApi('/api/public/pasgo/menu');
-        currentDishes = res.data || [];
+        const nextDishes = res.data || [];
+        flashedDishId = null;
+        if (lastDishStats.size > 0) {
+            for (const d of nextDishes) {
+                const prev = lastDishStats.get(d.dishId);
+                if (prev && (prev.avg !== Number(d.averageRating || 0) || prev.cnt !== Number(d.reviewCount || 0))) {
+                    flashedDishId = Number(d.dishId);
+                    break;
+                }
+            }
+        }
+        lastDishStats = new Map(nextDishes.map((d) => [d.dishId, {
+            avg: Number(d.averageRating || 0),
+            cnt: Number(d.reviewCount || 0)
+        }]));
+        currentDishes = nextDishes;
         const box = document.querySelector('.category-tabs');
         if (box && currentDishes.length) {
             const cats = [...new Set(currentDishes.map((d) => d.categoryName).filter(Boolean))];
-            box.innerHTML = [`<button type="button" class="category-tab active" data-category="ALL">All</button>`,
-                ...cats.map((c) => `<button type="button" class="category-tab" data-category="${esc(c)}">${esc(c)}</button>`)].join('');
+            if (activeCategory !== 'ALL' && !cats.includes(activeCategory)) {
+                activeCategory = 'ALL';
+            }
+            box.innerHTML = [`<button type="button" class="category-tab ${activeCategory === 'ALL' ? 'active' : ''}" data-category="ALL">All</button>`,
+                ...cats.map((c) => `<button type="button" class="category-tab ${activeCategory === c ? 'active' : ''}" data-category="${esc(c)}">${esc(c)}</button>`)].join('');
             box.querySelectorAll('.category-tab').forEach((tab) => {
                 tab.onclick = () => {
                     box.querySelectorAll('.category-tab').forEach((t) => t.classList.remove('active'));
@@ -219,6 +257,9 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
         renderMenu();
+        if (flashedDishId != null) {
+            setTimeout(() => { flashedDishId = null; }, 1000);
+        }
     };
 
     const loadVouchers = async () => {
@@ -457,9 +498,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     syncTimeSlots();
     setInterval(syncTimeSlots, 30000);
-    Promise.allSettled([loadVouchers(), loadTables(), loadMenu()]).then(() => {
+    Promise.allSettled([loadVouchers(), loadTables(), loadMenu(), loadOverallRating()]).then(() => {
         if (window.location.hash && typeof SavoraApp?.scrollToHomeHash === 'function') {
             SavoraApp.scrollToHomeHash(window.location.hash, false);
         }
     });
+    if (typeof SavoraApp?.onRealtimeSync === 'function') {
+        let syncHomeTimer = null;
+        SavoraApp.onRealtimeSync(() => {
+            clearTimeout(syncHomeTimer);
+            syncHomeTimer = setTimeout(() => {
+                loadMenu();
+                loadOverallRating();
+            }, 120);
+        });
+    }
 });

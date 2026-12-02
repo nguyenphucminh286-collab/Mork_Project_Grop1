@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import vn.edu.fpt.savora.service.DishReviewService;
 import vn.edu.fpt.savora.service.ReservationService;
 
 import java.time.LocalDate;
@@ -15,6 +16,7 @@ import java.time.LocalTime;
 public class PageController {
 
     private final ReservationService reservationService;
+    private final DishReviewService dishReviewService;
 
     @GetMapping({"/", "/home"})
     public String home(HttpSession session, Model model) {
@@ -37,6 +39,9 @@ public class PageController {
             model.addAttribute("tables", reservationService.getRealTimeTableAvailability(
                     LocalDate.now(), LocalTime.of(19, 0), 2, 0, "ALL"
             ));
+            DishReviewService.DishRatingStats overall = dishReviewService.getOverallRatingSummary();
+            model.addAttribute("overallRating", overall.averageRating());
+            model.addAttribute("overallReviewCount", overall.reviewCount());
         } catch (Exception ignored) {
         }
         return "public/home/view-home";

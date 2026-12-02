@@ -6,7 +6,7 @@
     <title>Savora Fine Dining &amp; Lounge — Online Table Reservation &amp; Deals</title>
     <script src="/assets/js/common/theme.js"></script>
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
-    <link rel="stylesheet" href="/assets/css/public/home.css?v=6">
+    <link rel="stylesheet" href="/assets/css/public/home.css?v=8">
 </head>
 <body>
     <!-- Shared Header -->
@@ -31,7 +31,12 @@
                         <div class="pasgo-meta-tags">
                             <span class="pasgo-tag pasgo-tag--deal">🔥 Save up to 20% via Online Booking</span>
                             <span class="pasgo-tag pasgo-tag--open">● Open Daily: 10:00 AM – 10:30 PM</span>
-                            <span class="pasgo-tag">★ 4.9 / 5.0 (128 Verified Reviews)</span>
+                            <span class="pasgo-tag"
+                                  id="home-overall-rating-tag"
+                                  th:with="cnt=${overallReviewCount != null ? overallReviewCount : 0}, avg=${overallRating != null ? overallRating : 0.0}"
+                                  th:text="'★ ' + ${#numbers.formatDecimal(avg, 1, 1)} + ' / 5.0 (' + ${cnt} + ' Verified ' + (${cnt == 1} ? 'Review' : 'Reviews') + ')'">
+                                ★ 0.0 / 5.0 (0 Verified Reviews)
+                            </span>
                             <span class="pasgo-tag">💲 250,000 – 650,000 VND / guest</span>
                             <span>📍 Hoa Lac Hi-Tech Park, Thach That, Hanoi</span>
                         </div>
@@ -269,9 +274,9 @@
                                 <!-- Row 3: Selected Table & Promotional Offer Side-by-Side -->
                                 <div class="pasgo-row-2">
                                     <div class="pasgo-field" style="margin-bottom:0;">
-                                        <label for="pasgo-table-select" style="display:flex; justify-content:space-between; align-items:center;">
-                                            <span>🪑 Selected Table *</span>
-                                            <span id="selected-table-cap-hint" style="font-size:0.7rem; color:#4caf50;">Max 2 seats</span>
+                                        <label for="pasgo-table-select" class="pasgo-label-inline">
+                                            <span>🪑 Table *</span>
+                                            <span id="selected-table-cap-hint" class="pasgo-cap-hint">Max 2 seats</span>
                                         </label>
                                         <select id="pasgo-table-select" class="pasgo-control" required></select>
                                     </div>
@@ -387,7 +392,7 @@
     <!-- Shared Footer -->
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
-    <script src="/assets/js/common/api.js?v=4"></script>
-    <script src="/assets/js/public/home.js?v=14"></script>
+    <script src="/assets/js/common/api.js?v=5"></script>
+    <script src="/assets/js/public/home.js?v=16"></script>
 </body>
 </html>

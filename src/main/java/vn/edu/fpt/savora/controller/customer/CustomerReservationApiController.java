@@ -8,12 +8,14 @@ import org.springframework.web.bind.annotation.*;
 import vn.edu.fpt.savora.common.ApiResponse;
 import vn.edu.fpt.savora.dto.request.PasGoReservationRequest;
 import vn.edu.fpt.savora.dto.response.DishResponse;
+import vn.edu.fpt.savora.dto.response.DishReviewDetailResponse;
 import vn.edu.fpt.savora.dto.response.ReservationDetailResponse;
 import vn.edu.fpt.savora.dto.response.TableAvailabilityResponse;
 import vn.edu.fpt.savora.entity.User;
 import vn.edu.fpt.savora.entity.Voucher;
 import vn.edu.fpt.savora.enums.Gender;
 import vn.edu.fpt.savora.repository.UserRepository;
+import vn.edu.fpt.savora.service.DishReviewService;
 import vn.edu.fpt.savora.service.ReservationService;
 
 import java.time.LocalDate;
@@ -26,6 +28,7 @@ import java.util.Map;
 public class CustomerReservationApiController {
 
     private final ReservationService reservationService;
+    private final DishReviewService dishReviewService;
     private final UserRepository userRepository;
 
     @GetMapping("/api/public/pasgo/tables")
@@ -50,6 +53,16 @@ public class CustomerReservationApiController {
     @GetMapping("/api/public/pasgo/menu")
     public ApiResponse<List<DishResponse>> getPublicMenu() {
         return ApiResponse.ok(reservationService.getAvailableDishesFromDb());
+    }
+
+    @GetMapping("/api/public/pasgo/menu/rating-summary")
+    public ApiResponse<DishReviewService.DishRatingStats> getOverallMenuRatingSummary() {
+        return ApiResponse.ok(dishReviewService.getOverallRatingSummary());
+    }
+
+    @GetMapping("/api/public/pasgo/dishes/{dishId}/reviews")
+    public ApiResponse<DishReviewDetailResponse> getDishReviews(@PathVariable Integer dishId) {
+        return ApiResponse.ok(dishReviewService.getDishReviewDetails(dishId));
     }
 
     @PostMapping("/api/customer/reservations")

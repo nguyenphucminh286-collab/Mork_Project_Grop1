@@ -75,6 +75,7 @@ public class QrTableSessionResponse {
         private String note;
         private String itemStatus;
         private String orderedAt;
+        private Integer myRating;
     }
 
     @Data
