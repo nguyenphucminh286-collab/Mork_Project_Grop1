@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Table QR Digital Menu &amp; Ordering — Savora Fine Dining</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #13110f;
+      --bg-card: #1d1916;
+      --bg-elevated: #27221d;
+      --border: #383029;
+      --text-main: #f7f3ee;
+      --text-muted: #b5a99c;
+      --primary: #d96b38;
+      --primary-hover: #e57a47;
+      --gold: #f3c68f;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+      --purple: #a855f7;
+      --font-main: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-heading: 'Playfair Display', Georgia, serif;
+    }
+
+    html[data-theme="light"] {
+      --bg-page: #f8f5f0;
+      --bg-card: #ffffff;
+      --bg-elevated: #f3eee7;
+      --border: #e5ddd2;
+      --text-main: #1f1a16;
+      --text-muted: #6c6156;
+      --primary: #c05621;
+      --primary-hover: #a84617;
+      --gold: #9a5b13;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-main);
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      min-height: 100vh;
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 18px 16px 48px;
+    }
+
+    /* Banner */
+    .qr-banner {
+      background: linear-gradient(135deg, #211a15 0%, #30241b 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      color: #f7f3ee;
+    }
+    .qr-banner__left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .qr-code-badge {
+      background: rgba(243, 198, 143, 0.14);
+      border: 1px solid rgba(243, 198, 143, 0.35);
+      border-radius: 14px;
+      padding: 10px 14px;
+      text-align: center;
+      min-width: 92px;
+    }
+    .qr-code-badge small {
+      display: block;
+      font-size: 0.66rem;
+      letter-spacing: 0.12em;
+      color: #f3c68f;
+      font-weight: 700;
+    }
+    .qr-code-badge span {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: #ffffff;
+    }
+    .qr-table-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(34, 197, 94, 0.18);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .qr-table-meta {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: #d6c9bc;
+    }
+    .qr-banner__right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .table-select {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .table-select option {
+      background: #1d1916;
+      color: #f7f3ee;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.16s ease;
+    }
+    .btn-outline {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+    .btn-outline:hover { background: rgba(255, 255, 255, 0.16); }
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    /* Layout */
+    .qr-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .qr-layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+    }
+    .card-title {
+      font-family: var(--font-heading);
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .card-sub {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    /* Toolbar */
+    .menu-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .category-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .category-tab {
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .category-tab.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    .search-input {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      min-width: 220px;
+      flex: 1;
+      max-width: 280px;
+    }
+
+    /* Dish Grid */
+    .dish-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 14px;
+    }
+    .dish-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .dish-img-wrap {
+      position: relative;
+      height: 150px;
+      overflow: hidden;
+      background: #000;
+    }
+    .dish-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .sig-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(20, 16, 13, 0.86);
+      color: #f3c68f;
+      border: 1px solid rgba(243, 198, 143, 0.45);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .dish-body {
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .dish-name {
+      font-size: 0.94rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .dish-rating {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.76rem;
+      color: var(--gold);
+      font-weight: 700;
+    }
+    .dish-rating small { color: var(--text-muted); font-weight: 500; }
+    .dish-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      flex: 1;
+    }
+    .dish-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
+    .dish-price {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .dish-price-old {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-decoration: line-through;
+      font-weight: 500;
+    }
+    .btn-add {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-add:hover { background: var(--primary-hover); }
+
+    /* Sidebar Panel */
+    .order-panel {
+      position: sticky;
+      top: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    .panel-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+    }
+    .panel-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 13px 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      border-bottom: 2.5px solid transparent;
+    }
+    .panel-tab.active {
+      color: var(--text-main);
+      border-bottom-color: var(--primary);
+      background: var(--bg-card);
+    }
+    .panel-body { padding: 16px; }
+
+    .empty-state {
+      text-align: center;
+      padding: 26px 12px;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+    }
+
+    .cart-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .cart-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .cart-item-name { font-size: 0.86rem; font-weight: 700; }
+    .cart-item-price { font-size: 0.8rem; color: var(--primary); font-weight: 700; white-space: nowrap; }
+    .qty-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .qty-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .qty-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .note-input {
+      width: 100%;
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.78rem;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin: 12px 0 6px;
+    }
+
+    .bill-box {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    .bill-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      margin-bottom: 6px;
+    }
+    .bill-row.total {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 0;
+    }
+
+    /* Kitchen Status Items */
+    .kitchen-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .kitchen-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .st-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .st-PENDING { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .st-COOKING { background: rgba(59, 130, 246, 0.16); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); }
+    .st-READY   { background: rgba(34, 197, 94, 0.16);  color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .st-SERVED  { background: rgba(168, 85, 247, 0.18); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); }
+
+    .star-bar {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .star-bar span { font-size: 0.76rem; color: var(--text-muted); font-weight: 600; }
+    .stars {
+      display: inline-flex;
+      gap: 4px;
+    }
+    .star-btn {
+      background: transparent;
+      border: none;
+      font-size: 1.25rem;
+      cursor: pointer;
+      color: #5c534a;
+      transition: transform 0.12s ease;
+      line-height: 1;
+    }
+    .star-btn.active { color: #f59e0b; }
+    .star-btn:hover { transform: scale(1.18); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      max-width: 390px;
+      width: 100%;
+      overflow: hidden;
+      text-align: center;
+    }
+    .modal-head {
+      background: linear-gradient(135deg, #181512 0%, #302820 100%);
+      padding: 16px;
+      color: #fff;
+    }
+    .modal-head h3 {
+      font-family: var(--font-heading);
+      color: #f3c68f;
+      font-size: 1.3rem;
+      margin-bottom: 4px;
+    }
+    .modal-head p { font-size: 0.78rem; opacity: 0.85; }
+    .modal-body { padding: 18px; }
+    .modal-body img {
+      width: 220px;
+      height: 220px;
+      background: #fff;
+      padding: 10px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+    .modal-url {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      word-break: break-all;
+      margin-bottom: 14px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1f2937;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 1200;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <!-- Table QR Banner -->
+    <section class="qr-banner">
+      <div class="qr-banner__left">
+        <div class="qr-code-badge">
+          <small>TABLE QR</small>
+          <span id="qr-badge-code">T1-B01</span>
+        </div>
+        <div>
+          <div class="qr-table-title">
+            <span id="qr-table-name">T1-B01 — Table 01 Window Side</span>
+            <span class="status-pill" id="qr-table-status">OCCUPIED</span>
+          </div>
+          <div class="qr-table-meta">
+            <span id="qr-table-area">📍 1st Floor</span>
+            <span id="qr-table-cap">👥 Max 2 Seats</span>
+            <span>✨ Savora Fine Dining • Interactive QR Ordering Preview</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="qr-banner__right">
+        <select id="table-switcher" class="table-select" title="Switch demo table">
+          <option value="T1-B01">T1-B01 — Window Side (2 seats)</option>
+          <option value="T1-B02">T1-B02 — Main Hall (4 seats)</option>
+          <option value="T2-B01">T2-B01 — Garden Terrace (6 seats)</option>
+          <option value="VIP-01">VIP-01 — Lotus Private Suite (12 seats)</option>
+        </select>
+        <button type="button" class="btn btn-outline" id="btn-theme">☀️ Light</button>
+        <button type="button" class="btn btn-primary" id="btn-show-qr">📱 Show Table QR Code</button>
+      </div>
+    </section>
+
+    <!-- 2-Column QR Ordering Layout -->
+    <div class="qr-layout">
+      <!-- Left: Digital Menu -->
+      <section class="card">
+        <h2 class="card-title">🍽️ Digital Table Menu</h2>
+        <p class="card-sub">Select dishes and add cooking notes — orders dispatch straight to the Kitchen Display System.</p>
+
+        <div class="menu-toolbar">
+          <div class="category-tabs" id="category-tabs"></div>
+          <input type="search" id="menu-search" class="search-input" placeholder="Search dishes or ingredients..." />
+        </div>
+
+        <div class="dish-grid" id="dish-grid"></div>
+      </section>
+
+      <!-- Right: Cart & Kitchen Status -->
+      <aside class="order-panel">
+        <div class="panel-tabs">
+          <button type="button" class="panel-tab active" id="tab-cart">🛒 New Order (<span id="cart-count">0</span>)</button>
+          <button type="button" class="panel-tab" id="tab-kitchen">👨‍🍳 Kitchen Status (<span id="kitchen-count">0</span>)</button>
+        </div>
+
+        <!-- Tab 1: Cart -->
+        <div class="panel-body" id="pane-cart">
+          <div id="cart-list"></div>
+
+          <label class="field-label" for="voucher-select">🎁 Promotional Voucher (Optional)</label>
+          <select id="voucher-select" class="note-input">
+            <option value="">No voucher applied</option>
+            <option value="SAVORA10">SAVORA10 — 10% OFF (orders ≥ 500,000 VND)</option>
+            <option value="WELCOME50">WELCOME50 — 15% OFF (orders ≥ 300,000 VND)</option>
+            <option value="VIPPARTY20">VIPPARTY20 — 20% OFF (orders ≥ 1,000,000 VND)</option>
+          </select>
+
+          <label class="field-label" for="general-note">📝 General Table Note for Waiter / Chef</label>
+          <input type="text" id="general-note" class="note-input" placeholder="e.g. Serve starters first, less spicy..." />
+
+          <div class="bill-box">
+            <div class="bill-row"><span>New Round Subtotal:</span><strong id="cart-subtotal">0 VND</strong></div>
+            <div class="bill-row" id="discount-row" style="display:none;color:#4ade80;"><span id="discount-label">Voucher Discount:</span><strong id="discount-val">-0 VND</strong></div>
+            <div class="bill-row total"><span>Estimated Total:</span><span id="cart-total">0 VND</span></div>
+          </div>
+
+          <button type="button" class="btn btn-primary" id="btn-submit-order" style="width:100%;margin-top:14px;padding:12px;">
+            🔥 Send Order to Kitchen
+          </button>
+        </div>
+
+        <!-- Tab 2: Kitchen Tracker -->
+        <div class="panel-body" id="pane-kitchen" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+            <span id="order-code-label" style="font-size:0.78rem;font-weight:700;color:var(--text-muted);">No active order yet</span>
+            <button type="button" class="btn btn-outline" id="btn-advance-kitchen" style="padding:5px 10px;font-size:0.74rem;display:none;color:var(--text-main);border-color:var(--border);">
+              ⚡ Next Kitchen Step
+            </button>
+          </div>
+          <div id="kitchen-list"></div>
+          <div class="bill-box" id="running-bill" style="display:none;"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Scannable Table QR Code Modal -->
+  <div class="modal-backdrop" id="qr-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="qr-modal-title">Table T1-B01 QR Code</h3>
+        <p>Scan with your smartphone camera to open this Table QR Menu</p>
+      </div>
+      <div class="modal-body">
+        <img id="qr-modal-img" src="" alt="Table QR Code" />
+        <div class="modal-url" id="qr-modal-url"></div>
+        <button type="button" class="btn btn-primary" id="btn-close-qr" style="width:100%;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const TABLES = {
+      'T1-B01': { code: 'T1-B01', name: 'Table 01 — Window Side', area: '1st Floor', capacity: 2 },
+      'T1-B02': { code: 'T1-B02', name: 'Table 02 — Main Hall', area: '1st Floor', capacity: 4 },
+      'T2-B01': { code: 'T2-B01', name: 'Table 01 — Garden Terrace', area: '2nd Floor', capacity: 6 },
+      'VIP-01': { code: 'VIP-01', name: 'VIP Lotus Private Suite', area: 'VIP Zone', capacity: 12 }
+    };
+
+    const VOUCHERS = {
+      'SAVORA10':   { code: 'SAVORA10',   percent: 10, minOrder: 500000,  maxDiscount: 100000 },
+      'WELCOME50':  { code: 'WELCOME50',  percent: 15, minOrder: 300000,  maxDiscount: 150000 },
+      'VIPPARTY20': { code: 'VIPPARTY20', percent: 20, minOrder: 1000000, maxDiscount: 300000 }
+    };
+
+    const DISHES = [
+      { id: 1, category: 'Starters & Salads', name: 'Pan-Seared Norwegian Salmon Salad', desc: 'Pan-seared Norwegian salmon fillet over organic Da Lat greens with passion fruit vinaigrette.', price: 165000, discountPrice: 149000, sig: true, ratingSum: 24, ratingCount: 5, img: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600' },
+      { id: 2, category: 'Starters & Salads', name: 'Roasted Kabocha Pumpkin & Black Truffle Soup', desc: 'Velvety Japanese pumpkin bisque finished with French heavy cream and black truffle oil.', price: 95000, discountPrice: null, sig: false, ratingSum: 19, ratingCount: 4, img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=600' },
+      { id: 3, category: 'Prime Steaks & Seafood', name: 'Lava-Stone Grilled Australian Tenderloin (250g)', desc: 'Prime grass-fed Australian beef tenderloin grilled medium-rare with truffle mash and peppercorn jus.', price: 420000, discountPrice: 389000, sig: true, ratingSum: 39, ratingCount: 8, img: 'https://images.unsplash.com/photo-1558030006-450675393462?w=600' },
+      { id: 4, category: 'Prime Steaks & Seafood', name: 'Oven-Baked Spiny Lobster with Mozzarella', desc: 'Whole fresh spiny lobster baked with aged Parmigiano-Reggiano, mozzarella, and garlic herb butter.', price: 690000, discountPrice: 650000, sig: true, ratingSum: 30, ratingCount: 6, img: 'https://images.unsplash.com/photo-1559737558-2f5a35f4523b?w=600' },
+      { id: 5, category: 'Hotpot & Grill', name: 'Savora Royal Seafood Hotpot Set', desc: 'Aromatic lemongrass broth with tiger prawns, squid, octopus, Manila clams, and wild mushrooms.', price: 450000, discountPrice: null, sig: true, ratingSum: 24, ratingCount: 5, img: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=600' },
+      { id: 6, category: 'Artisan Desserts', name: 'Belgian Molten Chocolate Lava Cake & Gelato', desc: 'Warm 70% dark Belgian chocolate fondant with liquid ganache center and Madagascar vanilla gelato.', price: 89000, discountPrice: null, sig: false, ratingSum: 20, ratingCount: 4, img: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=600' },
+      { id: 7, category: 'Wines & Cocktails', name: 'Savora Signature Peach, Orange & Lemongrass Brew', desc: 'Cold-brewed artisanal black tea infused with white peach slices, Valencia orange, and fresh lemongrass.', price: 65000, discountPrice: null, sig: false, ratingSum: 14, ratingCount: 3, img: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=600' }
+    ];
+
+    let activeTable = 'T1-B01';
+    let activeCategory = 'ALL';
+    let cart = [];
+    let kitchenItems = [];
+    let activeOrderCode = null;
+    let nextItemId = 1;
+
+    const fmt = (v) => Number(v || 0).toLocaleString('en-US') + ' VND';
+    const toast = (msg) => {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => el.classList.remove('show'), 2600);
+    };
+
+    function initTableFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const t = (params.get('table') || 'T1-B01').toUpperCase();
+      activeTable = TABLES[t] ? t : 'T1-B01';
+      document.getElementById('table-switcher').value = activeTable;
+      renderTableHeader();
+    }
+
+    function renderTableHeader() {
+      const t = TABLES[activeTable];
+      document.getElementById('qr-badge-code').textContent = t.code;
+      document.getElementById('qr-table-name').textContent = `${t.code} — ${t.name}`;
+      document.getElementById('qr-table-area').textContent = `📍 ${t.area}`;
+      document.getElementById('qr-table-cap').textContent = `👥 Max ${t.capacity} Seats`;
+    }
+
+    function renderCategories() {
+      const cats = ['ALL', ...new Set(DISHES.map((d) => d.category))];
+      const wrap = document.getElementById('category-tabs');
+      wrap.innerHTML = cats.map((c) => `
+        <button type="button" class="category-tab ${activeCategory === c ? 'active' : ''}" data-cat="${c}">
+          ${c === 'ALL' ? 'All Dishes' : c}
+        </button>
+      `).join('');
+      wrap.querySelectorAll('.category-tab').forEach((btn) => {
+        btn.onclick = () => {
+          activeCategory = btn.dataset.cat;
+          renderCategories();
+          renderDishes();
+        };
+      });
+    }
+
+    function renderDishes() {
+      const q = (document.getElementById('menu-search').value || '').trim().toLowerCase();
+      const filtered = DISHES.filter((d) =>
+        (activeCategory === 'ALL' || d.category === activeCategory) &&
+        (!q || d.name.toLowerCase().includes(q) || d.desc.toLowerCase().includes(q))
+      );
+      const grid = document.getElementById('dish-grid');
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">No dishes match your search.</div>';
+        return;
+      }
+      grid.innerHTML = filtered.map((d) => {
+        const eff = d.discountPrice || d.price;
+        const avg = (d.ratingSum / d.ratingCount).toFixed(1);
+        return `
+          <article class="dish-card">
+            <div class="dish-img-wrap">
+              <img src="${d.img}" alt="${d.name}" loading="lazy" />
+              ${d.sig ? '<span class="sig-badge">★ Signature</span>' : ''}
+            </div>
+            <div class="dish-body">
+              <div class="dish-name">${d.name}</div>
+              <div class="dish-rating">★ ${avg} <small>(${d.ratingCount} ratings)</small></div>
+              <div class="dish-desc">${d.desc}</div>
+              <div class="dish-footer">
+                <div>
+                  <span class="dish-price">${fmt(eff)}</span>
+                  ${d.discountPrice ? `<span class="dish-price-old">${fmt(d.price)}</span>` : ''}
+                </div>
+                <button type="button" class="btn-add" data-id="${d.id}">+ Add</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.btn-add').forEach((btn) => {
+        btn.onclick = () => addToCart(Number(btn.dataset.id));
+      });
+    }
+
+    function addToCart(dishId) {
+      const dish = DISHES.find((d) => d.id === dishId);
+      if (!dish) return;
+      const existing = cart.find((c) => c.dishId === dishId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ dishId, name: dish.name, unitPrice: dish.discountPrice || dish.price, qty: 1, note: '' });
+      }
+      renderCart();
+      toast(`Added "${dish.name}" to your order.`);
+    }
+
+    function calcDiscount(subtotal) {
+      const code = document.getElementById('voucher-select').value;
+      const v = VOUCHERS[code];
+      if (!v || subtotal < v.minOrder) return { amount: 0, voucher: v };
+      const raw = Math.round(subtotal * (v.percent / 100));
+      return { amount: Math.min(raw, v.maxDiscount), voucher: v };
+    }
+
+    function renderCart() {
+      const list = document.getElementById('cart-list');
+      const totalQty = cart.reduce((s, c) => s + c.qty, 0);
+      document.getElementById('cart-count').textContent = totalQty;
+
+      if (!cart.length) {
+        list.innerHTML = '<div class="empty-state">Select dishes from the menu to start your table order.</div>';
+      } else {
+        list.innerHTML = cart.map((item, idx) => `
+          <div class="cart-item">
+            <div class="cart-item-top">
+              <div class="cart-item-name">${item.name}</div>
+              <div class="cart-item-price">${fmt(item.unitPrice * item.qty)}</div>
+            </div>
+            <div class="qty-row">
+              <div class="qty-controls">
+                <button type="button" class="qty-btn" data-act="dec" data-idx="${idx}">−</button>
+                <strong>${item.qty}</strong>
+                <button type="button" class="qty-btn" data-act="inc" data-idx="${idx}">+</button>
+              </div>
+              <button type="button" class="qty-btn" data-act="rm" data-idx="${idx}" title="Remove">✕</button>
+            </div>
+            <input type="text" class="note-input cart-note" data-idx="${idx}" value="${item.note.replace(/"/g, '&quot;')}" placeholder="Chef note (e.g. medium rare, no onions)..." />
+          </div>
+        `).join('');
+
+        list.querySelectorAll('.qty-btn').forEach((btn) => {
+          btn.onclick = () => {
+            const idx = Number(btn.dataset.idx);
+            const act = btn.dataset.act;
+            if (act === 'inc') cart[idx].qty += 1;
+            else if (act === 'dec') {
+              cart[idx].qty -= 1;
+              if (cart[idx].qty <= 0) cart.splice(idx, 1);
+            } else if (act === 'rm') cart.splice(idx, 1);
+            renderCart();
+          };
+        });
+        list.querySelectorAll('.cart-note').forEach((inp) => {
+          inp.oninput = () => { cart[Number(inp.dataset.idx)].note = inp.value; };
+        });
+      }
+
+      const subtotal = cart.reduce((s, c) => s + c.unitPrice * c.qty, 0);
+      const { amount: disc, voucher } = calcDiscount(subtotal);
+      document.getElementById('cart-subtotal').textContent = fmt(subtotal);
+      const discRow = document.getElementById('discount-row');
+      if (disc > 0 && voucher) {
+        discRow.style.display = 'flex';
+        document.getElementById('discount-label').textContent = `Voucher (${voucher.code} -${voucher.percent}%):`;
+        document.getElementById('discount-val').textContent = `-${fmt(disc)}`;
+      } else {
+        discRow.style.display = 'none';
+      }
+      document.getElementById('cart-total').textContent = fmt(Math.max(0, subtotal - disc));
+    }
+
+    function submitOrder() {
+      if (!cart.length) {
+        toast('Please add at least one dish first.');
+        return;
+      }
+      if (!activeOrderCode) {
+        activeOrderCode = `ORD-SAV-${Math.floor(100000 + Math.random() * 899999)}`;
+      }
+      const generalNote = document.getElementById('general-note').value.trim();
+      const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      const addedIds = [];
+      cart.forEach((c) => {
+        const id = nextItemId++;
+        addedIds.push(id);
+        kitchenItems.unshift({
+          orderItemId: id,
+          dishId: c.dishId,
+          name: c.name,
+          qty: c.qty,
+          unitPrice: c.unitPrice,
+          note: c.note || generalNote || 'Standard prep',
+          time: nowTime,
+          status: 'PENDING',
+          userRating: 0
+        });
+      });
+
+      cart = [];
+      document.getElementById('general-note').value = '';
+      renderCart();
+      renderKitchen();
+      switchTab('kitchen');
+      toast(`Order ${activeOrderCode} sent to Executive Chef!`);
+
+      // Auto-simulate live kitchen progress so QR testers can experience SERVED + 5-Star Rating
+      setTimeout(() => advanceItems(addedIds, 'PENDING', 'COOKING'), 3500);
+      setTimeout(() => advanceItems(addedIds, 'COOKING', 'READY'), 7500);
+      setTimeout(() => advanceItems(addedIds, 'READY', 'SERVED'), 11500);
+    }
+
+    function advanceItems(ids, fromSt, toSt) {
+      let changed = false;
+      kitchenItems.forEach((it) => {
+        if (ids.includes(it.orderItemId) && it.status === fromSt) {
+          it.status = toSt;
+          changed = true;
+        }
+      });
+      if (changed) renderKitchen();
+    }
+
+    function renderKitchen() {
+      const list = document.getElementById('kitchen-list');
+      const count = kitchenItems.reduce((s, i) => s + i.qty, 0);
+      document.getElementById('kitchen-count').textContent = count;
+      document.getElementById('order-code-label').textContent = activeOrderCode
+        ? `Order: ${activeOrderCode} (${activeTable})`
+        : 'No active order yet';
+
+      const hasInFlight = kitchenItems.some((i) => i.status !== 'SERVED');
+      document.getElementById('btn-advance-kitchen').style.display = hasInFlight ? 'inline-flex' : 'none';
+
+      if (!kitchenItems.length) {
+        list.innerHTML = '<div class="empty-state">No dishes sent to kitchen yet. Place an order from the menu!</div>';
+        document.getElementById('running-bill').style.display = 'none';
+        return;
+      }
+
+      list.innerHTML = kitchenItems.map((it) => `
+        <div class="kitchen-item">
+          <div class="kitchen-top">
+            <div>
+              <div style="font-weight:700;font-size:0.9rem;">${it.qty}x ${it.name}</div>
+              <div style="font-size:0.76rem;color:var(--text-muted);margin-top:3px;">${it.note} • ${it.time}</div>
+            </div>
+            <div style="text-align:right;">
+              <span class="st-badge st-${it.status}">${it.status}</span>
+              <div style="font-size:0.8rem;font-weight:700;margin-top:5px;">${fmt(it.unitPrice * it.qty)}</div>
+            </div>
+          </div>
+          ${it.status === 'SERVED' ? `
+            <div class="star-bar">
+              <span>${it.userRating ? `Rated ${it.userRating}/5 ★` : 'Rate this dish:'}</span>
+              <div class="stars" data-item-id="${it.orderItemId}">
+                ${[1, 2, 3, 4, 5].map((n) => `
+                  <button type="button" class="star-btn ${n <= it.userRating ? 'active' : ''}" data-star="${n}" aria-label="${n} stars">★</button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+
+      list.querySelectorAll('.stars').forEach((wrap) => {
+        const itemId = Number(wrap.dataset.itemId);
+        wrap.querySelectorAll('.star-btn').forEach((btn) => {
+          btn.onclick = () => rateDish(itemId, Number(btn.dataset.star));
+        });
+      });
+
+      const sub = kitchenItems.reduce((s, i) => s + i.unitPrice * i.qty, 0);
+      const { amount: disc, voucher } = calcDiscount(sub);
+      const bill = document.getElementById('running-bill');
+      bill.style.display = 'block';
+      bill.innerHTML = `
+        <div class="bill-row"><span>Running Subtotal:</span><strong>${fmt(sub)}</strong></div>
+        ${disc > 0 && voucher ? `<div class="bill-row" style="color:#4ade80;"><span>Voucher (${voucher.code}):</span><strong>-${fmt(disc)}</strong></div>` : ''}
+        <div class="bill-row total"><span>Current Table Bill:</span><span>${fmt(Math.max(0, sub - disc))}</span></div>
+      `;
+    }
+
+    function rateDish(orderItemId, stars) {
+      const it = kitchenItems.find((x) => x.orderItemId === orderItemId);
+      if (!it) return;
+      const dish = DISHES.find((d) => d.id === it.dishId);
+      if (dish) {
+        if (it.userRating > 0) {
+          dish.ratingSum = dish.ratingSum - it.userRating + stars;
+        } else {
+          dish.ratingSum += stars;
+          dish.ratingCount += 1;
+        }
+      }
+      it.userRating = stars;
+      renderKitchen();
+      renderDishes();
+      toast(`Thank you! You rated "${it.name}" ${stars}/5 stars.`);
+    }
+
+    function switchTab(name) {
+      const isCart = name === 'cart';
+      document.getElementById('tab-cart').classList.toggle('active', isCart);
+      document.getElementById('tab-kitchen').classList.toggle('active', !isCart);
+      document.getElementById('pane-cart').style.display = isCart ? 'block' : 'none';
+      document.getElementById('pane-kitchen').style.display = isCart ? 'none' : 'block';
+    }
+
+    // Bind events
+    document.getElementById('tab-cart').onclick = () => switchTab('cart');
+    document.getElementById('tab-kitchen').onclick = () => switchTab('kitchen');
+    document.getElementById('menu-search').oninput = renderDishes;
+    document.getElementById('voucher-select').onchange = () => { renderCart(); renderKitchen(); };
+    document.getElementById('btn-submit-order').onclick = submitOrder;
+
+    document.getElementById('btn-advance-kitchen').onclick = () => {
+      const order = ['PENDING', 'COOKING', 'READY', 'SERVED'];
+      kitchenItems.forEach((it) => {
+        const idx = order.indexOf(it.status);
+        if (idx >= 0 && idx < order.length - 1) it.status = order[idx + 1];
+      });
+      renderKitchen();
+      toast('Kitchen status advanced!');
+    };
+
+    document.getElementById('table-switcher').onchange = (e) => {
+      activeTable = e.target.value;
+      const url = new URL(window.location.href);
+      url.searchParams.set('table', activeTable);
+      window.history.replaceState({}, '', url.toString());
+      renderTableHeader();
+      renderKitchen();
+    };
+
+    document.getElementById('btn-theme').onclick = () => {
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      document.getElementById('btn-theme').textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark';
+    };
+
+    document.getElementById('btn-show-qr').onclick = () => {
+      const shareUrl = new URL(window.location.href);
+      shareUrl.searchParams.set('table', activeTable);
+      const urlStr = shareUrl.toString();
+      document.getElementById('qr-modal-title').textContent = `Table ${activeTable} QR Code`;
+      document.getElementById('qr-modal-url').textContent = urlStr;
+      document.getElementById('qr-modal-img').src =
+        `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(urlStr)}`;
+      document.getElementById('qr-modal').classList.add('open');
+    };
+    document.getElementById('btn-close-qr').onclick = () => document.getElementById('qr-modal').classList.remove('open');
+    document.getElementById('qr-modal').onclick = (e) => {
+      if (e.target.id === 'qr-modal') document.getElementById('qr-modal').classList.remove('open');
+    };
+
+    // Init
+    initTableFromUrl();
+    renderCategories();
+    renderDishes();
+    renderCart();
+    renderKitchen();
+  </script>
+</body>
+</html>
