@@ -10,7 +10,12 @@ import vn.edu.fpt.savora.enums.*;
 import vn.edu.fpt.savora.repository.*;
 import vn.edu.fpt.savora.security.util.PasswordUtils;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -36,10 +41,13 @@ public class SavoraDatabaseSeeder implements CommandLineRunner {
     private final RestaurantOrderRepository restaurantOrderRepository;
     private final OrderItemRepository orderItemRepository;
     private final PaymentRepository paymentRepository;
+    private final ReviewRepository reviewRepository;
+    private final DataSource dataSource;
 
     @Override
     @Transactional
     public void run(String... args) {
+        ensureReviewsTableCompatible();
         if (diningTableRepository.count() > 0 && dishRepository.count() > 0) {
             return;
         }
@@ -258,7 +266,59 @@ public class SavoraDatabaseSeeder implements CommandLineRunner {
                 .cashier(staff)
                 .build());
 
+        if (reviewRepository.count() == 0) {
+            reviewRepository.saveAll(List.of(
+                    Review.builder()
+                            .customer(customer)
+                            .dish(dSteak)
+                            .order(paidOrder)
+                            .tableCode(t1.getTableCode())
+                            .rating(5)
+                            .comment("The Australian Tenderloin was cooked to perfection.")
+                            .build(),
+                    Review.builder()
+                            .customer(customer)
+                            .dish(dSalmon)
+                            .order(paidOrder)
+                            .tableCode(t1.getTableCode())
+                            .rating(5)
+                            .comment("Fresh Norwegian salmon salad with vibrant dressing.")
+                            .build()
+            ));
+        }
+
         log.info("[SavoraDatabaseSeeder] Seeded Savora Fine Dining database successfully!");
+    }
+
+    /**
+     * Đảm bảo cột reviews.customer_id cho phép NULL trên MySQL cũ đã chạy schema ban đầu,
+     * phục vụ khách vãng lai đánh giá món đã phục vụ ngay trên Table QR.
+     */
+    private void ensureReviewsTableCompatible() {
+        try (Connection conn = dataSource.getConnection()) {
+            String product = conn.getMetaData().getDatabaseProductName();
+            if (product == null || !product.toLowerCase().contains("mysql")) {
+                return;
+            }
+            String checkSql = """
+                    SELECT IS_NULLABLE
+                    FROM INFORMATION_SCHEMA.COLUMNS
+                    WHERE TABLE_SCHEMA = DATABASE()
+                      AND TABLE_NAME = 'reviews'
+                      AND COLUMN_NAME = 'customer_id'
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(checkSql);
+                 ResultSet rs = ps.executeQuery()) {
+                if (rs.next() && "NO".equalsIgnoreCase(rs.getString(1))) {
+                    try (Statement st = conn.createStatement()) {
+                        st.execute("ALTER TABLE reviews MODIFY COLUMN customer_id INT NULL");
+                        log.info("[SavoraDatabaseSeeder] Updated reviews.customer_id to NULLABLE for Table QR guest reviews.");
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("[SavoraDatabaseSeeder] Skipped reviews schema check: {}", ex.getMessage());
+        }
     }
 
     private Role ensureRole(String name, String desc) {

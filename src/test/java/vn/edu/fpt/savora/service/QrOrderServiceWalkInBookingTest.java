@@ -43,6 +43,8 @@ class QrOrderServiceWalkInBookingTest {
     private UserRepository userRepository;
     @Mock
     private PaymentRepository paymentRepository;
+    @Mock
+    private ReviewRepository reviewRepository;
 
     @InjectMocks
     private QrOrderService qrOrderService;

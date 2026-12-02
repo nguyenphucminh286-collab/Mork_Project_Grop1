@@ -344,6 +344,9 @@ public class AdminPortalService {
             dishRepository.saveAndFlush(dish);
             return "Dish '" + dish.getDishName() + "' appears on historical orders/invoices and was soft-deleted (HIDDEN) to preserve invoice history.";
         }
+        entityManager.createQuery("UPDATE Review rev SET rev.dish = null WHERE rev.dish.dishId = :did")
+                .setParameter("did", dishId)
+                .executeUpdate();
         dishRepository.delete(dish);
         dishRepository.flush();
         return "Deleted dish '" + dish.getDishName() + "' from menu!";
@@ -516,7 +519,7 @@ public class AdminPortalService {
         entityManager.createQuery("UPDATE Payment p SET p.cashier = null WHERE p.cashier.userId = :uid")
                 .setParameter("uid", userId)
                 .executeUpdate();
-        entityManager.createQuery("DELETE FROM Review rev WHERE rev.customer.userId = :uid")
+        entityManager.createQuery("UPDATE Review rev SET rev.customer = null WHERE rev.customer.userId = :uid")
                 .setParameter("uid", userId)
                 .executeUpdate();
 

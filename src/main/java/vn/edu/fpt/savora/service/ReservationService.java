@@ -33,6 +33,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
@@ -71,6 +72,7 @@ public class ReservationService {
     private final VoucherRepository voucherRepository;
     private final UserRepository userRepository;
     private final DishRepository dishRepository;
+    private final DishReviewService dishReviewService;
 
     @Transactional(readOnly = true)
     public List<Voucher> getActiveVouchers() {
@@ -85,13 +87,14 @@ public class ReservationService {
 
     @Transactional(readOnly = true)
     public List<DishResponse> getAvailableDishesFromDb() {
+        Map<Integer, DishReviewService.DishRatingStats> ratingMap = dishReviewService.getDishRatingMap();
         return dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE)
                 .stream()
-                .map(this::toDishResponse)
+                .map(d -> toDishResponse(d, ratingMap.get(d.getDishId())))
                 .collect(Collectors.toList());
     }
 
-    private DishResponse toDishResponse(Dish d) {
+    private DishResponse toDishResponse(Dish d, DishReviewService.DishRatingStats ratingStats) {
         Integer discountPct = null;
         if (d.getDiscountPrice() != null && d.getPrice() != null
                 && d.getPrice().compareTo(BigDecimal.ZERO) > 0
@@ -113,6 +116,8 @@ public class ReservationService {
                 .prepTime(d.getPreparationTimeMinutes())
                 .isSignature(d.getIsSignature())
                 .thumbnailUrl(d.getThumbnailUrl())
+                .averageRating(ratingStats != null ? ratingStats.averageRating() : 0.0)
+                .reviewCount(ratingStats != null ? ratingStats.reviewCount() : 0L)
                 .build();
     }
 

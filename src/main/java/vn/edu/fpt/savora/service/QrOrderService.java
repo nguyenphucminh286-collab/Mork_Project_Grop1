@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
@@ -50,6 +51,7 @@ public class QrOrderService {
     private final VoucherRepository voucherRepository;
     private final UserRepository userRepository;
     private final PaymentRepository paymentRepository;
+    private final ReviewRepository reviewRepository;
 
     private Clock clock = Clock.systemDefaultZone();
 
@@ -1094,6 +1096,15 @@ public class QrOrderService {
 
         List<QrTableSessionResponse.QrOrderedItemDto> placedItems = List.of();
         if (activeOrder != null) {
+            // Lấy đánh giá đã lưu theo từng orderItemId của phiên hiện tại trong 1 truy vấn duy nhất
+            Map<Integer, Integer> itemRatings = reviewRepository.findByOrder_OrderId(activeOrder.getOrderId())
+                    .stream()
+                    .filter(r -> r.getOrderItem() != null && r.getOrderItem().getOrderItemId() != null)
+                    .collect(Collectors.toMap(
+                            r -> r.getOrderItem().getOrderItemId(),
+                            Review::getRating,
+                            (a, b) -> b
+                    ));
             placedItems = orderItemRepository.findByOrder_OrderIdOrderByCreatedAtDesc(activeOrder.getOrderId())
                     .stream()
                     .filter(i -> i.getItemStatus() != OrderItemStatus.CANCELLED)
@@ -1108,6 +1119,7 @@ public class QrOrderService {
                             .note(i.getNote())
                             .itemStatus(i.getItemStatus().name())
                             .orderedAt(i.getCreatedAt() != null ? i.getCreatedAt().format(TIME_FMT) : "")
+                            .myRating(itemRatings.get(i.getOrderItemId()))
                             .build())
                     .collect(Collectors.toList());
         }

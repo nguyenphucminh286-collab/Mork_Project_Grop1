@@ -5,10 +5,13 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.fpt.savora.common.ApiResponse;
+import vn.edu.fpt.savora.dto.request.QrDishRatingRequest;
 import vn.edu.fpt.savora.dto.request.QrOrderSubmitRequest;
 import vn.edu.fpt.savora.dto.response.QrTableSessionResponse;
+import vn.edu.fpt.savora.service.DishReviewService;
 import vn.edu.fpt.savora.service.QrOrderService;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
@@ -17,6 +20,7 @@ import java.util.Map;
 public class QrOrderApiController {
 
     private final QrOrderService qrOrderService;
+    private final DishReviewService dishReviewService;
 
     @GetMapping("/session")
     public ApiResponse<QrTableSessionResponse> getTableSession(
@@ -33,6 +37,20 @@ public class QrOrderApiController {
         Integer userId = session != null ? (Integer) session.getAttribute("userId") : null;
         QrTableSessionResponse updated = qrOrderService.submitQrOrder(request, userId, false);
         return ApiResponse.ok("Order sent to kitchen successfully!", updated);
+    }
+
+    @PostMapping("/rate")
+    public ApiResponse<Map<String, Object>> rateServedDish(
+            @Valid @RequestBody QrDishRatingRequest request,
+            HttpSession session
+    ) {
+        Integer userId = session != null ? (Integer) session.getAttribute("userId") : null;
+        Map<String, Object> ratingInfo = dishReviewService.rateServedDish(request, userId);
+        QrTableSessionResponse updatedSession = qrOrderService.getTableSession(request.getTableCode());
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("rating", ratingInfo);
+        payload.put("session", updatedSession);
+        return ApiResponse.ok("Thank you! Your dish rating has been saved.", payload);
     }
 
     @PostMapping("/voucher")
