@@ -148,7 +148,7 @@
     <!-- Shared Footer -->
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
-    <script src="/assets/js/common/api.js?v=4"></script>
+    <script src="/assets/js/common/api.js?v=6"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             let activeResQrId = null;
@@ -202,7 +202,7 @@
                     qrStatusPollTimer = setInterval(async () => {
                         if (document.hidden || !activeResQrId) return;
                         try {
-                            const res = await SavoraApp.fetchApi('/api/customer/reservations');
+                            const res = await SavoraApp.fetchApi(`/api/customer/reservations?_t=${Date.now()}`);
                             const matched = (res?.data || []).find((r) => Number(r.reservationId) === Number(activeResQrId));
                             if (matched && (matched.depositStatus === 'PAID' || matched.status === 'CONFIRMED')) {
                                 stopResQrTimers();
@@ -211,7 +211,7 @@
                             }
                         } catch (_) {
                         }
-                    }, 3000);
+                    }, 1500);
                     document.getElementById('my-res-qr-modal').style.display = 'flex';
                 });
             });

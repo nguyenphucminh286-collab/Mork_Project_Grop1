@@ -270,7 +270,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const modalEl = $('pasgo-qr-deposit-modal');
             if (!modalEl || modalEl.style.display !== 'flex') return;
             try {
-                const res = await SavoraApp.fetchApi('/api/customer/reservations');
+                const res = await SavoraApp.fetchApi(`/api/customer/reservations?_t=${Date.now()}`);
                 const matched = (res?.data || []).find((r) => Number(r.reservationId) === Number(activeQrReservationId));
                 if (matched && (matched.depositStatus === 'PAID' || matched.status === 'CONFIRMED')) {
                     stopQrCountdown();
@@ -301,7 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } catch (_) {
             }
-        }, 3000);
+        }, 1500);
 
         if ($('pasgo-qr-deposit-modal')) {
             $('pasgo-qr-deposit-modal').style.display = 'flex';

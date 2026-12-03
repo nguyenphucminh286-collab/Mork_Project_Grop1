@@ -65,6 +65,7 @@ const SavoraApp = {
             await this.ensureCsrfToken(false);
         }
         const res = await fetch(this.getBaseUrl() + endpoint, {
+            cache: 'no-store',
             credentials: 'include',
             ...options,
             headers: {

@@ -190,6 +190,152 @@
         .w-pill--APPROVED { background: rgba(46, 125, 50, 0.14); color: #2e7d32; }
         .w-pill--REJECTED, .w-pill--EXPIRED { background: rgba(198, 40, 40, 0.14); color: #c62828; }
         .w-pill--CANCELLED { background: rgba(110, 101, 95, 0.14); color: var(--text-muted); }
+
+        .wallet-hero-balance.is-credited {
+            animation: walletBalancePop 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+            color: #a7f3d0;
+        }
+        @keyframes walletBalancePop {
+            0% { transform: scale(1); text-shadow: none; }
+            40% { transform: scale(1.08); text-shadow: 0 0 24px rgba(52, 211, 153, 0.8); }
+            100% { transform: scale(1); text-shadow: none; }
+        }
+
+        .wallet-success-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(17, 13, 10, 0.72);
+            backdrop-filter: blur(8px);
+            animation: walletFadeIn 0.25s ease-out;
+        }
+        .wallet-success-overlay.is-open { display: flex; }
+        .wallet-confetti-stage {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+        .wallet-confetti-piece {
+            position: absolute;
+            top: -16px;
+            width: 9px;
+            height: 14px;
+            border-radius: 3px;
+            opacity: 0;
+            animation: walletConfettiFall 2.2s cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+        }
+        @keyframes walletConfettiFall {
+            0% { transform: translateY(0) rotate(0deg) scale(0.8); opacity: 1; }
+            85% { opacity: 1; }
+            100% { transform: translateY(75vh) rotate(540deg) scale(1); opacity: 0; }
+        }
+        @keyframes walletFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .wallet-success-card {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 430px;
+            background: var(--bg-card, #ffffff);
+            color: var(--text-main, #2c2420);
+            border: 1px solid rgba(46, 125, 50, 0.28);
+            border-radius: 22px;
+            padding: 30px 26px 24px;
+            text-align: center;
+            box-shadow: 0 28px 64px rgba(0, 0, 0, 0.35);
+            animation: walletCardSpring 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes walletCardSpring {
+            0% { opacity: 0; transform: scale(0.82) translateY(24px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .wallet-check-halo {
+            position: relative;
+            width: 84px;
+            height: 84px;
+            margin: 0 auto 16px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #2e7d32 0%, #10b981 100%);
+            box-shadow: 0 12px 30px rgba(16, 185, 129, 0.38);
+        }
+        .wallet-check-halo::before,
+        .wallet-check-halo::after {
+            content: '';
+            position: absolute;
+            inset: -8px;
+            border-radius: 50%;
+            border: 2px solid rgba(16, 185, 129, 0.45);
+            animation: walletRipple 1.6s ease-out infinite;
+        }
+        .wallet-check-halo::after {
+            animation-delay: 0.55s;
+        }
+        @keyframes walletRipple {
+            0% { transform: scale(0.92); opacity: 0.9; }
+            100% { transform: scale(1.42); opacity: 0; }
+        }
+        .wallet-check-svg {
+            width: 44px;
+            height: 44px;
+        }
+        .wallet-check-path {
+            stroke: #ffffff;
+            stroke-width: 3.6;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+            stroke-dasharray: 48;
+            stroke-dashoffset: 48;
+            animation: walletDrawCheck 0.55s 0.15s ease-out forwards;
+        }
+        @keyframes walletDrawCheck {
+            to { stroke-dashoffset: 0; }
+        }
+        .wallet-success-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: rgba(46, 125, 50, 0.12);
+            color: #1b5e20;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        .wallet-success-amt {
+            font-size: 2rem;
+            font-weight: 900;
+            color: #10b981;
+            margin: 8px 0 4px;
+            font-variant-numeric: tabular-nums;
+        }
+        .wallet-success-receipt {
+            margin: 14px 0 18px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: var(--subtle-surface, #f8f5f2);
+            border: 1px dashed rgba(46, 125, 50, 0.35);
+            display: grid;
+            gap: 6px;
+            font-size: 0.83rem;
+        }
+        .wallet-success-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+        }
     </style>
 </head>
 <body>
@@ -241,7 +387,7 @@
                         <div>
                             <h2 class="pasgo-card__title" style="font-size:1.25rem;">Top Up via VietQR</h2>
                             <p class="pasgo-card__subtitle" style="font-size:0.8rem;">
-                                QR payment codes expire automatically after <strong>15 minutes</strong> and require Admin verification.
+                                QR codes last <strong>15 minutes</strong>. Transfers are auto-credited in <strong>1–2 seconds</strong> via SePay (or verified by Admin).
                             </p>
                         </div>
                     </div>
@@ -287,7 +433,7 @@
                             </div>
                         </div>
                         <p style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;">
-                            Your wallet balance increases only after Admin verifies the transfer on MB Bank before the 15-minute code expires.
+                            Your wallet updates automatically within <strong>1–2s</strong> after scanning VietQR (no refresh needed). Admin verification also remains available within 15 minutes.
                         </p>
                         <button type="button" class="btn btn-primary" id="btn-wallet-confirm-sent" style="width:100%;margin-top:10px;background:#2e7d32;border-color:#2e7d32;">
                             ✓ I Have Transferred → Notify Admin
@@ -336,10 +482,39 @@
     </div>
 </main>
 
+<!-- Wallet Top-Up Success Celebration Modal -->
+<div id="wallet-success-overlay" class="wallet-success-overlay" role="dialog" aria-modal="true" aria-labelledby="wallet-success-title">
+    <div id="wallet-confetti-stage" class="wallet-confetti-stage" aria-hidden="true"></div>
+    <div class="wallet-success-card">
+        <div class="wallet-check-halo" aria-hidden="true">
+            <svg class="wallet-check-svg" viewBox="0 0 40 40">
+                <path class="wallet-check-path" d="M10 21 L17.5 28.5 L30.5 13"/>
+            </svg>
+        </div>
+        <span class="wallet-success-badge">Auto-Verified • VietQR Instant Credit</span>
+        <h2 id="wallet-success-title" style="font-family:var(--font-heading);font-size:1.45rem;margin:0;">Nạp Tiền Thành Công Vào Ví!</h2>
+        <div class="wallet-success-amt" id="wallet-success-amt">+0 VND</div>
+        <p style="font-size:0.84rem;color:var(--text-muted);margin:0;">Tiền đã được cộng tự động vào Ví Savora của bạn.</p>
+        <div class="wallet-success-receipt">
+            <div class="wallet-success-row">
+                <span style="color:var(--text-muted);">Mã giao dịch:</span>
+                <strong id="wallet-success-ref">NAP-SAV-000000</strong>
+            </div>
+            <div class="wallet-success-row">
+                <span style="color:var(--text-muted);">Số dư Ví hiện tại:</span>
+                <strong id="wallet-success-balance" style="color:#1b5e20;">0 VND</strong>
+            </div>
+        </div>
+        <button type="button" id="btn-wallet-success-close" class="btn-pasgo-submit" style="width:100%;">
+            Tuyệt vời • Đóng
+        </button>
+    </div>
+</div>
+
 <div id="home-toast" class="toast-notification"></div>
 <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
-<script src="/assets/js/common/api.js?v=4"></script>
-<script src="/assets/js/customer/wallet.js?v=1"></script>
+<script src="/assets/js/common/api.js?v=6"></script>
+<script src="/assets/js/customer/wallet.js?v=2"></script>
 </body>
 </html>

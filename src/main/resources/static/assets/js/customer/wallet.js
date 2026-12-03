@@ -6,7 +6,63 @@ document.addEventListener('DOMContentLoaded', () => {
     let activeFilter = 'ALL';
     let countdownInterval = null;
     let pendingPollInterval = null;
+    let pollInFlight = false;
     let knownPendingTopups = new Map();
+    const celebratedTxIds = new Set();
+
+    const triggerConfetti = () => {
+        const stage = $('wallet-confetti-stage');
+        if (!stage) return;
+        stage.innerHTML = '';
+        const colors = ['#10b981', '#f59e0b', '#b85c38', '#34d399', '#fbbf24', '#38bdf8'];
+        for (let i = 0; i < 36; i++) {
+            const piece = document.createElement('span');
+            piece.className = 'wallet-confetti-piece';
+            piece.style.left = `${Math.round(Math.random() * 100)}%`;
+            piece.style.backgroundColor = colors[i % colors.length];
+            piece.style.animationDelay = `${(Math.random() * 0.45).toFixed(2)}s`;
+            piece.style.animationDuration = `${(1.6 + Math.random() * 0.9).toFixed(2)}s`;
+            stage.appendChild(piece);
+        }
+    };
+
+    const showSuccessCelebration = (tx, latestBalance) => {
+        const overlay = $('wallet-success-overlay');
+        const qrBox = $('wallet-active-qr-box');
+        const imgWrap = $('wallet-qr-img-wrap');
+        if (qrBox) qrBox.style.display = 'none';
+        if (imgWrap) {
+            imgWrap.innerHTML = '';
+            delete imgWrap.dataset.qrRef;
+        }
+        const balEl = $('wallet-balance-val');
+        if (balEl) {
+            balEl.classList.remove('is-credited');
+            void balEl.offsetWidth;
+            balEl.classList.add('is-credited');
+        }
+        if ($('wallet-success-amt')) {
+            $('wallet-success-amt').textContent = `+${SavoraApp.formatCurrency(tx.amount || 0)}`;
+        }
+        if ($('wallet-success-ref')) {
+            $('wallet-success-ref').textContent = tx.txCode || '';
+        }
+        if ($('wallet-success-balance')) {
+            $('wallet-success-balance').textContent = SavoraApp.formatCurrency(latestBalance != null ? latestBalance : (tx.balanceAfter || 0));
+        }
+        if (overlay) {
+            triggerConfetti();
+            overlay.classList.add('is-open');
+        }
+        showToast(`🎉 Nạp thành công +${SavoraApp.formatCurrency(tx.amount)} vào Ví Savora!`);
+    };
+
+    const closeSuccessCelebration = () => {
+        const overlay = $('wallet-success-overlay');
+        if (overlay) overlay.classList.remove('is-open');
+        const stage = $('wallet-confetti-stage');
+        if (stage) stage.innerHTML = '';
+    };
 
     const showToast = (msg) => {
         const t = $('home-toast');
@@ -206,15 +262,16 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const syncPendingPolling = () => {
-        const hasPending = Boolean(walletData && (walletData.transactions || []).some(
-            (t) => t.txType === 'TOPUP' && t.status === 'PENDING'
-        ));
+        const hasPending = Boolean(
+            activeTopupTxId
+            || (walletData && (walletData.transactions || []).some((t) => t.txType === 'TOPUP' && t.status === 'PENDING'))
+        );
         if (hasPending && !pendingPollInterval) {
             pendingPollInterval = setInterval(() => {
                 if (!document.hidden) {
                     loadWalletOverview(true);
                 }
-            }, 3000);
+            }, 1500);
         } else if (!hasPending && pendingPollInterval) {
             clearInterval(pendingPollInterval);
             pendingPollInterval = null;
@@ -222,21 +279,38 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const loadWalletOverview = async (silent = false) => {
+        if (silent && pollInFlight) return;
+        if (silent) pollInFlight = true;
         try {
-            const res = await SavoraApp.fetchApi('/api/customer/wallet');
+            const res = await SavoraApp.fetchApi(`/api/customer/wallet?_t=${Date.now()}`);
             const fresh = res.data;
             const txs = fresh.transactions || [];
+            let approvedTxToCelebrate = null;
+
             if (knownPendingTopups.size > 0) {
-                for (const [prevId, prevInfo] of knownPendingTopups.entries()) {
+                for (const [prevId] of knownPendingTopups.entries()) {
                     const updated = txs.find((t) => Number(t.txId) === Number(prevId));
-                    if (updated && updated.status === 'APPROVED') {
-                        showToast(`🎉 Received +${SavoraApp.formatCurrency(updated.amount)} (${prevInfo.txCode})! Wallet credited automatically.`);
-                        if (Number(activeTopupTxId) === Number(prevId)) {
-                            activeTopupTxId = null;
-                        }
+                    if (updated && updated.status === 'APPROVED' && !celebratedTxIds.has(Number(updated.txId))) {
+                        approvedTxToCelebrate = updated;
+                        break;
                     }
                 }
             }
+            if (!approvedTxToCelebrate && activeTopupTxId) {
+                const activeMatch = txs.find((t) => Number(t.txId) === Number(activeTopupTxId));
+                if (activeMatch && activeMatch.status === 'APPROVED' && !celebratedTxIds.has(Number(activeMatch.txId))) {
+                    approvedTxToCelebrate = activeMatch;
+                }
+            }
+
+            if (approvedTxToCelebrate) {
+                const approvedId = Number(approvedTxToCelebrate.txId);
+                celebratedTxIds.add(approvedId);
+                if (Number(activeTopupTxId) === approvedId) {
+                    activeTopupTxId = null;
+                }
+            }
+
             const nextPending = new Map();
             txs.forEach((tx) => {
                 if (tx.expiresInSeconds != null) tx._remainingSec = Number(tx.expiresInSeconds);
@@ -249,12 +323,38 @@ document.addEventListener('DOMContentLoaded', () => {
             renderOverview();
             startTick();
             syncPendingPolling();
+
+            if (approvedTxToCelebrate) {
+                showSuccessCelebration(approvedTxToCelebrate, fresh.walletBalance);
+            }
         } catch (err) {
             if (!silent) {
                 showAlert(err.message || 'Unable to load Savora Wallet.');
             }
+        } finally {
+            if (silent) pollInFlight = false;
         }
     };
+
+    $('btn-wallet-success-close')?.addEventListener('click', closeSuccessCelebration);
+    $('wallet-success-overlay')?.addEventListener('click', (e) => {
+        if (e.target && e.target.id === 'wallet-success-overlay') {
+            closeSuccessCelebration();
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeSuccessCelebration();
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && (activeTopupTxId || knownPendingTopups.size > 0)) {
+            loadWalletOverview(true);
+        }
+    });
+    window.addEventListener('focus', () => {
+        if (activeTopupTxId || knownPendingTopups.size > 0) {
+            loadWalletOverview(true);
+        }
+    });
 
     document.querySelectorAll('#wallet-preset-btns .wallet-preset-btn').forEach((btn) => {
         btn.onclick = () => {
