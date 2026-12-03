@@ -513,7 +513,7 @@
                     <div style="display:flex;justify-content:space-between;"><span>Summary:</span><strong id="pasgo-qr-summary">—</strong></div>
                 </div>
                 <p style="font-size:0.74rem;color:var(--text-muted);margin-top:8px;" id="pasgo-qr-note">
-                    This reservation will auto-cancel if the deposit is not verified within 15 minutes.
+                    Auto-confirms within <strong>1–2s</strong> after VietQR transfer (no refresh needed). Cancels automatically if unpaid after 15 minutes.
                 </p>
                 <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
                     <button type="button" class="btn btn-primary" id="btn-pasgo-qr-sent" style="flex:1;background:#2e7d32;border-color:#2e7d32;">✓ I Have Transferred → Notify Admin</button>
@@ -557,7 +557,7 @@
     <!-- Shared Footer -->
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
-    <script src="/assets/js/common/api.js?v=6"></script>
-    <script src="/assets/js/public/home.js?v=20"></script>
+    <script src="/assets/js/common/api.js?v=7"></script>
+    <script src="/assets/js/public/home.js?v=21"></script>
 </body>
 </html>

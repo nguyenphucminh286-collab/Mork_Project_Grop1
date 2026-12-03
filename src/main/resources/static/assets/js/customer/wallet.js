@@ -10,24 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let knownPendingTopups = new Map();
     const celebratedTxIds = new Set();
 
-    const triggerConfetti = () => {
-        const stage = $('wallet-confetti-stage');
-        if (!stage) return;
-        stage.innerHTML = '';
-        const colors = ['#10b981', '#f59e0b', '#b85c38', '#34d399', '#fbbf24', '#38bdf8'];
-        for (let i = 0; i < 36; i++) {
-            const piece = document.createElement('span');
-            piece.className = 'wallet-confetti-piece';
-            piece.style.left = `${Math.round(Math.random() * 100)}%`;
-            piece.style.backgroundColor = colors[i % colors.length];
-            piece.style.animationDelay = `${(Math.random() * 0.45).toFixed(2)}s`;
-            piece.style.animationDuration = `${(1.6 + Math.random() * 0.9).toFixed(2)}s`;
-            stage.appendChild(piece);
-        }
-    };
-
     const showSuccessCelebration = (tx, latestBalance) => {
-        const overlay = $('wallet-success-overlay');
         const qrBox = $('wallet-active-qr-box');
         const imgWrap = $('wallet-qr-img-wrap');
         if (qrBox) qrBox.style.display = 'none';
@@ -41,27 +24,22 @@ document.addEventListener('DOMContentLoaded', () => {
             void balEl.offsetWidth;
             balEl.classList.add('is-credited');
         }
-        if ($('wallet-success-amt')) {
-            $('wallet-success-amt').textContent = `+${SavoraApp.formatCurrency(tx.amount || 0)}`;
+        const newBalance = latestBalance != null ? latestBalance : (tx.balanceAfter || 0);
+        if (window.SavoraApp && typeof SavoraApp.showPaymentSuccess === 'function') {
+            SavoraApp.showPaymentSuccess({
+                badge: 'Auto-Verified • VietQR Instant Credit',
+                title: 'Nạp Tiền Thành Công Vào Ví!',
+                amountText: `+${SavoraApp.formatCurrency(tx.amount || 0)}`,
+                subtitle: 'Tiền đã được cộng tự động vào Ví Savora của bạn.',
+                rows: [
+                    { label: 'Mã giao dịch:', value: tx.txCode || '' },
+                    { label: 'Số dư Ví hiện tại:', value: SavoraApp.formatCurrency(newBalance), color: '#1b5e20' }
+                ],
+                primaryLabel: 'Tuyệt vời • Đóng'
+            });
         }
-        if ($('wallet-success-ref')) {
-            $('wallet-success-ref').textContent = tx.txCode || '';
-        }
-        if ($('wallet-success-balance')) {
-            $('wallet-success-balance').textContent = SavoraApp.formatCurrency(latestBalance != null ? latestBalance : (tx.balanceAfter || 0));
-        }
-        if (overlay) {
-            triggerConfetti();
-            overlay.classList.add('is-open');
-        }
+        SavoraApp.notifyRealtimeSync('wallet-topup-approved');
         showToast(`🎉 Nạp thành công +${SavoraApp.formatCurrency(tx.amount)} vào Ví Savora!`);
-    };
-
-    const closeSuccessCelebration = () => {
-        const overlay = $('wallet-success-overlay');
-        if (overlay) overlay.classList.remove('is-open');
-        const stage = $('wallet-confetti-stage');
-        if (stage) stage.innerHTML = '';
     };
 
     const showToast = (msg) => {
@@ -336,15 +314,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    $('btn-wallet-success-close')?.addEventListener('click', closeSuccessCelebration);
-    $('wallet-success-overlay')?.addEventListener('click', (e) => {
-        if (e.target && e.target.id === 'wallet-success-overlay') {
-            closeSuccessCelebration();
-        }
-    });
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeSuccessCelebration();
-    });
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden && (activeTopupTxId || knownPendingTopups.size > 0)) {
             loadWalletOverview(true);

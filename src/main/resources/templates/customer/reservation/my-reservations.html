@@ -135,7 +135,8 @@
                 <div id="my-res-qr-amt" style="font-size:1.2rem;font-weight:800;color:#d32f2f;">0 đ</div>
                 <p style="font-size:0.8rem;color:var(--text-muted);margin:8px 0;">
                     MB Bank: <strong>68686888686888 (NGUYEN THANH LONG)</strong><br>
-                    Transfer Ref: <strong id="my-res-qr-ref" style="color:#c62828;">SAV-000000</strong>
+                    Transfer Ref: <strong id="my-res-qr-ref" style="color:#c62828;">SAV-000000</strong><br>
+                    <span>Auto-confirms within <strong>1–2s</strong> after transfer (no refresh needed).</span>
                 </p>
                 <div style="display:flex;gap:8px;margin-top:12px;">
                     <button type="button" class="btn btn-primary" id="btn-my-res-confirm-qr" style="flex:1;background:#2e7d32;border-color:#2e7d32;">✓ I Have Transferred</button>
@@ -148,12 +149,17 @@
     <!-- Shared Footer -->
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
-    <script src="/assets/js/common/api.js?v=6"></script>
+    <script src="/assets/js/common/api.js?v=7"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             let activeResQrId = null;
+            let activeResQrCard = null;
+            let activeResQrAmount = 0;
+            let activeResQrCode = '';
             let qrTimer = null;
             let qrStatusPollTimer = null;
+            let resPollInFlight = false;
+            const celebratedResIds = new Set();
 
             const stopResQrTimers = () => {
                 if (qrTimer) {
@@ -164,6 +170,7 @@
                     clearInterval(qrStatusPollTimer);
                     qrStatusPollTimer = null;
                 }
+                resPollInFlight = false;
             };
 
             const fmtSec = (s) => {
@@ -171,11 +178,74 @@
                 return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
             };
 
+            const markCardConfirmed = (cardEl, matched) => {
+                if (!cardEl) return;
+                const statusBadge = cardEl.querySelector('.table-status-badge');
+                if (statusBadge) {
+                    statusBadge.classList.remove('badge-status-RESERVED', 'badge-status-OCCUPIED');
+                    statusBadge.classList.add('badge-status-AVAILABLE');
+                    statusBadge.textContent = matched?.status || 'CONFIRMED';
+                }
+                cardEl.querySelector('.btn-view-res-qr')?.remove();
+                cardEl.querySelectorAll('.pasgo-tag').forEach((tag) => {
+                    if (tag.textContent && tag.textContent.includes('Deposit:') && tag.textContent.includes('[PENDING]')) {
+                        tag.textContent = tag.textContent.replace('[PENDING]', '[PAID]');
+                    }
+                });
+            };
+
+            const pollResQrStatus = async () => {
+                if (!activeResQrId || resPollInFlight) return;
+                const modalEl = document.getElementById('my-res-qr-modal');
+                if (!modalEl || modalEl.style.display !== 'flex') return;
+                resPollInFlight = true;
+                try {
+                    const res = await SavoraApp.fetchApi(`/api/customer/reservations?_t=${Date.now()}`);
+                    const matched = (res?.data || []).find((r) => Number(r.reservationId) === Number(activeResQrId));
+                    if (matched && (matched.depositStatus === 'PAID' || matched.status === 'CONFIRMED')) {
+                        const resIdNum = Number(matched.reservationId);
+                        if (celebratedResIds.has(resIdNum)) return;
+                        celebratedResIds.add(resIdNum);
+
+                        const paidAmount = Number(matched.depositAmount || activeResQrAmount || 0);
+                        const paidCode = matched.reservationCode || activeResQrCode || '';
+                        const targetCard = activeResQrCard;
+                        activeResQrId = null;
+                        stopResQrTimers();
+                        modalEl.style.display = 'none';
+                        document.getElementById('my-res-qr-img').innerHTML = '';
+                        markCardConfirmed(targetCard, matched);
+                        SavoraApp.notifyRealtimeSync('reservation-deposit-paid');
+
+                        SavoraApp.showPaymentSuccess({
+                            badge: 'Auto-Verified • VietQR Booking Deposit',
+                            title: 'Thanh Toán Tiền Cọc Thành Công!',
+                            amountText: SavoraApp.formatCurrency(paidAmount),
+                            subtitle: 'Giao dịch VietQR đã được xác nhận tự động. Bàn của bạn đã được giữ chỗ!',
+                            rows: [
+                                { label: 'Mã đặt bàn:', value: paidCode },
+                                { label: 'Bàn / Khu vực:', value: `${matched.tableCode || ''} (${matched.preferredArea || ''})` },
+                                { label: 'Ngày & Giờ:', value: `${matched.reservationDate || ''} • ${matched.reservationTime || ''}` },
+                                { label: 'Trạng thái:', value: `${matched.status || 'CONFIRMED'} • ${matched.depositStatus || 'PAID'}`, color: '#1b5e20' }
+                            ],
+                            primaryLabel: 'Tuyệt vời • Cập nhật danh sách',
+                            onClose: () => window.location.reload()
+                        });
+                    }
+                } catch (_) {
+                } finally {
+                    resPollInFlight = false;
+                }
+            };
+
             document.querySelectorAll('.btn-view-res-qr').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     activeResQrId = btn.dataset.id;
+                    activeResQrCard = btn.closest('.pasgo-deal-item');
                     const code = btn.dataset.code || '';
                     const amount = Math.round(Number(btn.dataset.amount || 0));
+                    activeResQrCode = code;
+                    activeResQrAmount = amount;
                     let rem = Number(btn.dataset.expires || 0);
                     const notified = btn.dataset.notified === 'true';
 
@@ -199,24 +269,22 @@
                     stopResQrTimers();
                     updateTimer();
                     qrTimer = setInterval(updateTimer, 1000);
-                    qrStatusPollTimer = setInterval(async () => {
-                        if (document.hidden || !activeResQrId) return;
-                        try {
-                            const res = await SavoraApp.fetchApi(`/api/customer/reservations?_t=${Date.now()}`);
-                            const matched = (res?.data || []).find((r) => Number(r.reservationId) === Number(activeResQrId));
-                            if (matched && (matched.depositStatus === 'PAID' || matched.status === 'CONFIRMED')) {
-                                stopResQrTimers();
-                                document.getElementById('my-res-qr-modal').style.display = 'none';
-                                window.location.reload();
-                            }
-                        } catch (_) {
-                        }
+                    qrStatusPollTimer = setInterval(() => {
+                        if (!document.hidden) pollResQrStatus();
                     }, 1500);
                     document.getElementById('my-res-qr-modal').style.display = 'flex';
                 });
             });
 
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && activeResQrId) pollResQrStatus();
+            });
+            window.addEventListener('focus', () => {
+                if (activeResQrId) pollResQrStatus();
+            });
+
             document.getElementById('btn-my-res-close-qr')?.addEventListener('click', () => {
+                activeResQrId = null;
                 stopResQrTimers();
                 document.getElementById('my-res-qr-modal').style.display = 'none';
             });

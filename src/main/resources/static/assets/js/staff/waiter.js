@@ -39,6 +39,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let pendingVietQrUrl = '';
     let billQrExpiresAt = 0;
     let billQrTimer = null;
+    let billFastPollTimer = null;
+    let floorPollInFlight = false;
+    const celebratedOrderCodes = new Set();
 
     const formatBillCountdown = (sec) => {
         const s = Math.max(0, Math.floor(sec));
@@ -51,6 +54,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (billQrTimer) {
             clearInterval(billQrTimer);
             billQrTimer = null;
+        }
+    };
+
+    const stopBillFastPoll = () => {
+        if (billFastPollTimer) {
+            clearInterval(billFastPollTimer);
+            billFastPollTimer = null;
         }
     };
 
@@ -309,9 +319,48 @@ document.addEventListener('DOMContentLoaded', () => {
         return 'bookings';
     };
 
-    const loadFloorTables = async (chooseSmartTab = false) => {
+    const showVietQrBillCelebration = (paidCode, paidTable, paidAmt, isAuto = true) => {
+        const msg = isAuto
+            ? `🎉 VietQR payment received automatically for ${paidCode}! Table ${paidTable} is now CLEANING.`
+            : `🎉 Thanh toán VietQR thành công cho ${paidCode}! Bàn ${paidTable} chuyển sang CLEANING.`;
+        showToast(msg);
+        if (window.SavoraApp && typeof SavoraApp.showPaymentSuccess === 'function') {
+            SavoraApp.showPaymentSuccess({
+                badge: isAuto ? 'Auto-Verified • VietQR Bill Settlement' : 'Confirmed • VietQR Bill Settlement',
+                title: 'Thanh Toán Hóa Đơn Thành Công!',
+                amountText: SavoraApp.formatCurrency(paidAmt || 0),
+                subtitle: isAuto
+                    ? `Hệ thống đã tự động nhận tiền chuyển khoản VietQR cho bàn ${paidTable}.`
+                    : `Hóa đơn VietQR của bàn ${paidTable} đã được xác nhận thanh toán.`,
+                rows: [
+                    { label: 'Mã hóa đơn:', value: paidCode || '—' },
+                    { label: 'Bàn phục vụ:', value: paidTable || '—' },
+                    { label: 'Trạng thái bàn:', value: 'CLEANING', color: '#1b5e20' }
+                ],
+                primaryLabel: 'Tuyệt vời • Đóng'
+            });
+        }
+    };
+
+    const startBillFastPoll = () => {
+        stopBillFastPoll();
+        billFastPollTimer = setInterval(() => {
+            const modalEl = $('waiter-bill-modal');
+            if (!modalEl || modalEl.style.display !== 'flex' || !currentBillOrderCode) {
+                stopBillFastPoll();
+                return;
+            }
+            if (!document.hidden) {
+                loadFloorTables(false, true);
+            }
+        }, 1500);
+    };
+
+    const loadFloorTables = async (chooseSmartTab = false, silent = false) => {
+        if (silent && floorPollInFlight) return;
+        floorPollInFlight = true;
         try {
-            const res = await SavoraApp.fetchApi('/api/staff/tables');
+            const res = await SavoraApp.fetchApi(`/api/staff/tables?_t=${Date.now()}`);
             allTables = res.data || [];
             updateKpisAndFilterUi();
             renderZonePills();
@@ -322,12 +371,24 @@ document.addEventListener('DOMContentLoaded', () => {
                 const activeBillTbl = allTables.find((t) => t.tableCode === currentBillTableCode);
                 if (activeBillTbl && activeBillTbl.orderCode !== currentBillOrderCode) {
                     const paidCode = currentBillOrderCode;
+                    const paidTable = currentBillTableCode;
+                    const paidAmt = currentBillAmount;
+                    currentBillOrderCode = null;
+                    currentBillTableCode = '';
+                    qrGenerated = false;
                     stopBillQrTimer();
+                    stopBillFastPoll();
                     generatedQrCache.delete(paidCode);
                     persistQrCache();
+                    const qrImg = $('bill-vietqr-img');
+                    if (qrImg) qrImg.removeAttribute('src');
+                    if ($('bill-vietqr-box')) $('bill-vietqr-box').style.display = 'none';
                     billModal.style.display = 'none';
-                    currentBillOrderCode = null;
-                    showToast(`🎉 VietQR payment received automatically for ${paidCode}! Table ${currentBillTableCode} is now CLEANING.`);
+                    if (!celebratedOrderCodes.has(paidCode)) {
+                        celebratedOrderCodes.add(paidCode);
+                        showVietQrBillCelebration(paidCode, paidTable, paidAmt, true);
+                    }
+                    SavoraApp.notifyRealtimeSync('table-bill-paid');
                 }
             }
 
@@ -341,7 +402,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 await loadSelectedTableSession(selectedTableCode, chooseSmartTab);
             }
         } catch (err) {
-            showAlert(err.message);
+            if (!silent) showAlert(err.message);
+        } finally {
+            floorPollInFlight = false;
         }
     };
 
@@ -1047,7 +1110,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 persistQrCache();
             }
         }
-        if (qrGenerated) {
+        if (qrGenerated && cachedQr?.url) {
             pendingVietQrUrl = cachedQr.url;
         }
 
@@ -1068,6 +1131,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         syncPaymentMethodView();
         modal.style.display = 'flex';
+        startBillFastPoll();
     };
 
     const syncPaymentMethodView = () => {
@@ -1137,6 +1201,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 persistQrCache();
             }
             startBillQrTimer(() => syncPaymentMethodView());
+            startBillFastPoll();
             syncPaymentMethodView();
         } catch (err) {
             alert(err.message || 'Unable to generate 15-minute settlement VietQR.');
@@ -1154,6 +1219,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     $('btn-bill-close')?.addEventListener('click', () => {
+        stopBillQrTimer();
+        stopBillFastPoll();
         if ($('waiter-bill-modal')) $('waiter-bill-modal').style.display = 'none';
     });
 
@@ -1186,17 +1253,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             const paidOrderCode = currentSession.orderCode;
-            const res = await SavoraApp.fetchApi(`/api/staff/tables/${encodeURIComponent(currentSession.tableCode)}/checkout`, {
+            const paidTableCode = currentSession.tableCode;
+            const paidAmount = currentBillAmount;
+            const res = await SavoraApp.fetchApi(`/api/staff/tables/${encodeURIComponent(paidTableCode)}/checkout`, {
                 method: 'POST',
                 body: JSON.stringify({ paymentMethod: selectedMethod })
             });
+            stopBillQrTimer();
+            stopBillFastPoll();
+            currentBillOrderCode = null;
+            currentBillTableCode = '';
+            qrGenerated = false;
             if (paidOrderCode) {
                 generatedQrCache.delete(paidOrderCode);
                 persistQrCache();
             }
+            const img = $('bill-vietqr-img');
+            if (img) img.removeAttribute('src');
+            if ($('bill-vietqr-box')) $('bill-vietqr-box').style.display = 'none';
             currentSession = res.data;
             if ($('waiter-bill-modal')) $('waiter-bill-modal').style.display = 'none';
-            showToast(`Bill paid (${selectedMethod})! Table ${currentSession.tableCode} is now set to CLEANING.`);
+
+            if (selectedMethod === 'BANK_TRANSFER' && paidOrderCode && !celebratedOrderCodes.has(paidOrderCode)) {
+                celebratedOrderCodes.add(paidOrderCode);
+                showVietQrBillCelebration(paidOrderCode, paidTableCode, paidAmount, false);
+            } else {
+                showToast(`Bill paid (${selectedMethod})! Table ${currentSession.tableCode} is now set to CLEANING.`);
+            }
             await loadFloorTables(false);
         } catch (err) {
             const warnBox = $('bill-modal-warning');
@@ -1266,10 +1349,23 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    document.addEventListener('visibilitychange', () => {
+        const modalEl = $('waiter-bill-modal');
+        if (!document.hidden && modalEl && modalEl.style.display === 'flex' && currentBillOrderCode) {
+            loadFloorTables(false, true);
+        }
+    });
+    window.addEventListener('focus', () => {
+        const modalEl = $('waiter-bill-modal');
+        if (modalEl && modalEl.style.display === 'flex' && currentBillOrderCode) {
+            loadFloorTables(false, true);
+        }
+    });
+
     loadMenuDishes();
     loadFloorTables(true);
     if (window.SavoraApp && SavoraApp.onRealtimeSync) {
-        SavoraApp.onRealtimeSync(() => loadFloorTables(false));
+        SavoraApp.onRealtimeSync(() => loadFloorTables(false, true));
     }
-    setInterval(() => loadFloorTables(false), 3000);
+    setInterval(() => loadFloorTables(false, true), 3000);
 });

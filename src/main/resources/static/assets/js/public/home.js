@@ -21,9 +21,12 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastWalletBookingNote = '';
     let currentDepositAmount = 0;
     let activeQrReservationId = null;
+    let activeQrDepositMeta = null;
     let lastSeenTableId = null;
     let qrCountdownTimer = null;
     let qrStatusPollTimer = null;
+    let qrPollInFlight = false;
+    const celebratedReservationIds = new Set();
 
     const formatCountdown = (sec) => {
         const s = Math.max(0, Math.floor(sec));
@@ -41,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
             clearInterval(qrStatusPollTimer);
             qrStatusPollTimer = null;
         }
+        qrPollInFlight = false;
     };
 
     const $ = (id) => document.getElementById(id);
@@ -220,11 +224,74 @@ document.addEventListener('DOMContentLoaded', () => {
         updateDepositEstimate();
     };
 
+    const triggerQrDepositSuccess = (matched, refCode, rawAmount) => {
+        const resIdNum = Number(matched.reservationId || activeQrReservationId || 0);
+        if (resIdNum && celebratedReservationIds.has(resIdNum)) return;
+        if (resIdNum) celebratedReservationIds.add(resIdNum);
+
+        activeQrReservationId = null;
+        activeQrDepositMeta = null;
+        stopQrCountdown();
+
+        const modalEl = $('pasgo-qr-deposit-modal');
+        if (modalEl) modalEl.style.display = 'none';
+        if ($('pasgo-qr-img-wrap')) $('pasgo-qr-img-wrap').innerHTML = '';
+
+        const paidCode = matched.reservationCode || refCode || '';
+        const paidAmt = Number(matched.depositAmount || rawAmount || 0);
+        const inlineBox = $('pasgo-booking-success-inline');
+        if (inlineBox) {
+            inlineBox.textContent = `🎉 VietQR deposit received automatically for ${paidCode}! Reservation is now CONFIRMED.`;
+            inlineBox.style.display = 'block';
+        }
+
+        if (window.SavoraApp && typeof SavoraApp.showPaymentSuccess === 'function') {
+            SavoraApp.showPaymentSuccess({
+                badge: 'Auto-Verified • VietQR Booking Deposit',
+                title: 'Đặt Cọc Giữ Bàn Thành Công!',
+                amountText: SavoraApp.formatCurrency(paidAmt),
+                subtitle: 'Hệ thống đã tự động nhận tiền cọc VietQR và xác nhận giữ bàn cho bạn.',
+                rows: [
+                    { label: 'Mã đặt bàn:', value: paidCode },
+                    { label: 'Bàn / Khu vực:', value: `${matched.tableCode || ''} (${matched.preferredArea || ''})` },
+                    { label: 'Thời gian:', value: `${matched.reservationDate || ''} • ${matched.reservationTime || ''}` },
+                    { label: 'Trạng thái:', value: `${matched.status || 'CONFIRMED'} • ${matched.depositStatus || 'PAID'}`, color: '#1b5e20' }
+                ],
+                secondaryHref: '/customer/reservations',
+                secondaryLabel: 'Xem đặt bàn',
+                primaryLabel: 'Tuyệt vời • Đóng'
+            });
+        }
+
+        SavoraApp.notifyRealtimeSync('reservation-deposit-paid');
+        loadWalletStatus();
+        loadTables();
+    };
+
+    const pollQrDepositStatus = async () => {
+        if (!activeQrReservationId || qrPollInFlight) return;
+        const modalEl = $('pasgo-qr-deposit-modal');
+        if (!modalEl || modalEl.style.display !== 'flex') return;
+        qrPollInFlight = true;
+        try {
+            const res = await SavoraApp.fetchApi(`/api/customer/reservations?_t=${Date.now()}`);
+            const matched = (res?.data || []).find((r) => Number(r.reservationId) === Number(activeQrReservationId));
+            if (matched && (matched.depositStatus === 'PAID' || matched.status === 'CONFIRMED')) {
+                const meta = activeQrDepositMeta || {};
+                triggerQrDepositSuccess(matched, meta.refCode, meta.amount);
+            }
+        } catch (_) {
+        } finally {
+            qrPollInFlight = false;
+        }
+    };
+
     const openQrDepositModal = (t) => {
         stopQrCountdown();
         activeQrReservationId = t.reservationId;
         const refCode = (t.reservationCode || 'SAVORA').trim();
         const rawAmount = Math.max(0, Math.round(Number(t.depositAmount || 0)));
+        activeQrDepositMeta = { refCode, amount: rawAmount };
         const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(vietQrConfig.bankId)}-${encodeURIComponent(vietQrConfig.accountNo)}-qr_only.png?amount=${rawAmount}&addInfo=${encodeURIComponent(refCode)}&accountName=${encodeURIComponent(vietQrConfig.accountName)}`;
         const qrBankLabel = $('pasgo-qr-bank-label');
         const qrAcctLabel = $('pasgo-qr-acct-label');
@@ -265,42 +332,8 @@ document.addEventListener('DOMContentLoaded', () => {
         renderTick();
         qrCountdownTimer = setInterval(renderTick, 1000);
 
-        qrStatusPollTimer = setInterval(async () => {
-            if (document.hidden || !activeQrReservationId) return;
-            const modalEl = $('pasgo-qr-deposit-modal');
-            if (!modalEl || modalEl.style.display !== 'flex') return;
-            try {
-                const res = await SavoraApp.fetchApi(`/api/customer/reservations?_t=${Date.now()}`);
-                const matched = (res?.data || []).find((r) => Number(r.reservationId) === Number(activeQrReservationId));
-                if (matched && (matched.depositStatus === 'PAID' || matched.status === 'CONFIRMED')) {
-                    stopQrCountdown();
-                    modalEl.style.display = 'none';
-                    if ($('pasgo-booking-code')) $('pasgo-booking-code').textContent = matched.reservationCode || refCode;
-                    if ($('pasgo-modal-title')) $('pasgo-modal-title').textContent = 'Deposit Paid & Reservation Confirmed!';
-                    if ($('pasgo-modal-subtitle')) $('pasgo-modal-subtitle').textContent = 'VietQR deposit received automatically! Present your booking code upon arrival.';
-                    if ($('pasgo-booking-summary')) {
-                        $('pasgo-booking-summary').innerHTML = `
-                            <div><strong>Table:</strong> ${esc(matched.tableCode || '')} (${esc(matched.preferredArea || '')})</div>
-                            <div><strong>Date &amp; Time:</strong> ${esc(matched.reservationDate || '')} at ${esc(matched.reservationTime || '')}</div>
-                            <div><strong>Deposit Paid:</strong> ${SavoraApp.formatCurrency(matched.depositAmount || rawAmount)} (Auto-Verified)</div>
-                        `;
-                    }
-                    const inlineBox = $('pasgo-booking-success-inline');
-                    if (inlineBox) {
-                        inlineBox.textContent = `🎉 VietQR deposit received automatically for ${matched.reservationCode}! Reservation is now CONFIRMED.`;
-                        inlineBox.style.display = 'block';
-                    }
-                    if ($('pasgo-success-modal')) {
-                        $('pasgo-success-modal').style.display = 'flex';
-                        if ($('btn-close-pasgo-modal')) {
-                            $('btn-close-pasgo-modal').onclick = () => { $('pasgo-success-modal').style.display = 'none'; };
-                        }
-                    }
-                    loadWalletStatus();
-                    loadTables();
-                }
-            } catch (_) {
-            }
+        qrStatusPollTimer = setInterval(() => {
+            if (!document.hidden) pollQrDepositStatus();
         }, 1500);
 
         if ($('pasgo-qr-deposit-modal')) {
@@ -1176,6 +1209,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     $('btn-pasgo-qr-later')?.addEventListener('click', () => {
+        activeQrReservationId = null;
+        activeQrDepositMeta = null;
         stopQrCountdown();
         if ($('pasgo-qr-deposit-modal')) $('pasgo-qr-deposit-modal').style.display = 'none';
         const inlineBox = $('pasgo-booking-success-inline');
@@ -1184,6 +1219,14 @@ document.addEventListener('DOMContentLoaded', () => {
             inlineBox.style.display = 'block';
         }
     });
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && activeQrReservationId) pollQrDepositStatus();
+    });
+    window.addEventListener('focus', () => {
+        if (activeQrReservationId) pollQrDepositStatus();
+    });
+
     Promise.allSettled([loadVouchers(), loadTables(), loadMenu(), loadOverallRating()]).then(() => {
         if (window.location.hash && typeof SavoraApp?.scrollToHomeHash === 'function') {
             SavoraApp.scrollToHomeHash(window.location.hash, false);
@@ -1196,6 +1239,8 @@ document.addEventListener('DOMContentLoaded', () => {
             syncHomeTimer = setTimeout(() => {
                 loadMenu();
                 loadOverallRating();
+                loadWalletStatus();
+                loadTables();
             }, 120);
         });
     }

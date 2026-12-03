@@ -32,12 +32,41 @@ document.addEventListener('DOMContentLoaded', () => {
     $('tab-btn-kitchen')?.addEventListener('click', () => switchPanelTab('kitchen'));
 
     let prevItemStatuses = new Map();
+    const celebratedSettledOrders = new Set();
 
     const loadTableSession = async (silent = true) => {
         try {
+            const prevOrderCode = currentSession?.orderCode || null;
+            const prevTableStatus = currentSession?.tableStatus || null;
+            const prevPayableAmt = currentSession
+                ? (Number(currentSession.depositPaidAmount || 0) > 0
+                    ? Number(currentSession.remainingBalanceDue ?? currentSession.totalAmount ?? 0)
+                    : Number(currentSession.totalAmount || 0))
+                : 0;
             const tokenParam = currentQrToken ? `&token=${encodeURIComponent(currentQrToken)}` : '';
-            const res = await SavoraApp.fetchApi(`/api/public/qr/session?table=${encodeURIComponent(currentTableCode)}${tokenParam}`);
+            const res = await SavoraApp.fetchApi(`/api/public/qr/session?table=${encodeURIComponent(currentTableCode)}${tokenParam}&_t=${Date.now()}`);
             const nextSession = res.data;
+
+            if (prevOrderCode && prevTableStatus === 'OCCUPIED'
+                    && !nextSession?.orderId
+                    && nextSession?.tableStatus === 'CLEANING'
+                    && !celebratedSettledOrders.has(prevOrderCode)) {
+                celebratedSettledOrders.add(prevOrderCode);
+                if (window.SavoraApp && typeof SavoraApp.showPaymentSuccess === 'function') {
+                    SavoraApp.showPaymentSuccess({
+                        badge: 'VietQR / Table Bill Settled',
+                        title: 'Hóa Đơn Bàn Đã Thanh Toán!',
+                        amountText: SavoraApp.formatCurrency(prevPayableAmt),
+                        subtitle: `Cảm ơn quý khách đã dùng bữa tại Savora! Bàn ${currentTableCode} đã hoàn tất thanh toán.`,
+                        rows: [
+                            { label: 'Mã hóa đơn:', value: prevOrderCode },
+                            { label: 'Bàn phục vụ:', value: currentTableCode },
+                            { label: 'Trạng thái:', value: 'ĐÃ THANH TOÁN', color: '#1b5e20' }
+                        ],
+                        primaryLabel: 'Cảm ơn • Đóng'
+                    });
+                }
+            }
 
             // Detect real-time dish status transitions (PENDING -> COOKING -> READY -> SERVED)
             if (nextSession && Array.isArray(nextSession.placedItems) && prevItemStatuses.size > 0) {
@@ -630,5 +659,11 @@ document.addEventListener('DOMContentLoaded', () => {
         loadTableSession(true);
         loadMenu();
     });
-    setInterval(() => loadTableSession(true), 2500);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) loadTableSession(true);
+    });
+    window.addEventListener('focus', () => loadTableSession(true));
+    setInterval(() => {
+        if (!document.hidden) loadTableSession(true);
+    }, 1500);
 });
