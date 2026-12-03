@@ -409,3 +409,80 @@
     font-size: 0.8rem;
     margin-bottom: 3px;
 }
+
+/* ===== 4. 1-Tap Dish Rating on SERVED Kitchen Items ===== */
+.qr-rate-row {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.qr-rate-row--locked {
+    border-top-style: dashed;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+}
+
+.qr-rate-label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.qr-rate-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.qr-rate-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+}
+
+.qr-rate-star-btn {
+    border: none;
+    background: transparent;
+    padding: 0 2px;
+    font-size: 1.15rem;
+    line-height: 1;
+    color: var(--text-muted);
+    opacity: 0.36;
+    cursor: pointer;
+    transition: transform 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+}
+
+.qr-rate-star-btn:hover {
+    transform: scale(1.2);
+}
+
+.qr-rate-star-btn.is-active {
+    color: #f59e0b;
+    opacity: 1;
+}
+
+.qr-rate-star-btn:disabled {
+    cursor: wait;
+    opacity: 0.55;
+}
+
+.qr-rate-status {
+    min-width: 44px;
+    text-align: right;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.qr-rate-status.is-rated {
+    color: #2e7d32;
+}
+
+:root[data-theme="dark"] .qr-rate-status.is-rated {
+    color: #86efac;
+}

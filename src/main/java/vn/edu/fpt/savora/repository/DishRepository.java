@@ -11,4 +11,6 @@ import java.util.List;
 public interface DishRepository extends JpaRepository<Dish, Integer> {
 
     List<Dish> findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus status);
+
+    boolean existsByDishNameIgnoreCase(String dishName);
 }

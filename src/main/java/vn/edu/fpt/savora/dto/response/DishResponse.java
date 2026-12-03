@@ -23,4 +23,6 @@ public class DishResponse {
     private Integer prepTime;
     private Boolean isSignature;
     private String thumbnailUrl;
+    private Double averageRating;
+    private Long reviewCount;
 }

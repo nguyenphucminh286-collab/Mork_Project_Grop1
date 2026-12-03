@@ -28,9 +28,14 @@
                             Track your upcoming table reservations, applied promotional deals, and reservation status
                         </p>
                     </div>
-                    <a href="/home#reservation" class="btn btn-primary">
-                        + Book Another Table
-                    </a>
+                    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                        <a href="/customer/wallet" class="btn btn-outline" style="white-space:nowrap;">
+                            💳 My Wallet: <strong th:text="${walletBalance != null ? #numbers.formatDecimal(walletBalance, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">0 đ</strong>
+                        </a>
+                        <a href="/home#reservation" class="btn btn-primary">
+                            + Book Another Table
+                        </a>
+                    </div>
                 </div>
 
                 <div th:if="${#lists.isEmpty(reservations)}" style="text-align: center; padding: 48px 20px;">
@@ -74,13 +79,36 @@
                                       th:text="' | 📝 Note: ' + ${r.specialRequest}"></span>
                             </div>
 
+                            <div th:if="${r.preOrderSummary != null and !r.preOrderSummary.isEmpty()}"
+                                 style="margin-top: 6px; font-size: 0.82rem; color: var(--text-main);">
+                                🍽️ <strong>Pre-Order:</strong> <span th:text="${r.preOrderSummary}">2x Wagyu</span>
+                            </div>
+
+                            <div th:if="${r.depositAmount != null and r.depositAmount.compareTo(T(java.math.BigDecimal).ZERO) > 0}"
+                                 style="margin-top: 6px; font-size: 0.82rem; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                                <span class="pasgo-tag" style="font-size: 0.75rem; padding: 2px 10px; font-weight: 700;"
+                                      th:text="'💳 Deposit: ' + ${#numbers.formatDecimal(r.depositAmount, 0, 'COMMA', 0, 'POINT')} + ' đ [' + ${r.depositStatus} + ']'"></span>
+                                <span th:if="${r.depositPolicyNote != null}" style="color: var(--text-muted);" th:text="${r.depositPolicyNote}"></span>
+                            </div>
+
                             <div th:if="${r.cancelReason != null and !r.cancelReason.isEmpty()}"
                                  style="margin-top: 6px; font-size: 0.82rem; color: #c62828; font-weight: 600;"
                                  th:text="'Cancellation Reason: ' + ${r.cancelReason}">
                             </div>
                         </div>
 
-                        <div th:if="${r.status == 'PENDING' or r.status == 'CONFIRMED'}">
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;" th:if="${r.status == 'PENDING' or r.status == 'CONFIRMED'}">
+                            <button type="button"
+                                    class="btn btn-primary btn-view-res-qr"
+                                    th:if="${r.status == 'PENDING' and r.depositStatus == 'PENDING'}"
+                                    th:data-id="${r.reservationId}"
+                                    th:data-code="${r.reservationCode}"
+                                    th:data-amount="${r.depositAmount}"
+                                    th:data-expires="${r.depositExpiresInSeconds != null ? r.depositExpiresInSeconds : 0}"
+                                    th:data-notified="${r.customerNotified}"
+                                    style="padding: 8px 14px; font-size: 0.82rem;">
+                                📱 View Deposit QR
+                            </button>
                             <button type="button"
                                     class="btn btn-outline btn-cancel-res"
                                     th:data-id="${r.reservationId}"
@@ -95,12 +123,117 @@
         </div>
     </main>
 
+    <!-- Deposit QR Modal -->
+    <div class="pasgo-modal-backdrop" id="my-res-qr-modal">
+        <div class="pasgo-modal" style="max-width:440px;">
+            <div class="pasgo-modal__header" style="background:linear-gradient(135deg,#b85c38 0%,#8f4223 100%);padding:18px 22px;">
+                <h3 style="font-family:var(--font-heading);font-size:1.3rem;">15-Min Deposit VietQR</h3>
+                <div id="my-res-qr-timer" style="font-size:0.82rem;font-weight:800;margin-top:4px;">⏱ 15:00</div>
+            </div>
+            <div class="pasgo-modal__body" style="padding:20px;text-align:center;">
+                <div id="my-res-qr-img" style="width:196px;height:196px;margin:0 auto 10px;background:#fff;border:1px solid var(--border-color);border-radius:12px;padding:8px;"></div>
+                <div id="my-res-qr-amt" style="font-size:1.2rem;font-weight:800;color:#d32f2f;">0 đ</div>
+                <p style="font-size:0.8rem;color:var(--text-muted);margin:8px 0;">
+                    MB Bank: <strong>68686888686888 (NGUYEN THANH LONG)</strong><br>
+                    Transfer Ref: <strong id="my-res-qr-ref" style="color:#c62828;">SAV-000000</strong>
+                </p>
+                <div style="display:flex;gap:8px;margin-top:12px;">
+                    <button type="button" class="btn btn-primary" id="btn-my-res-confirm-qr" style="flex:1;background:#2e7d32;border-color:#2e7d32;">✓ I Have Transferred</button>
+                    <button type="button" class="btn btn-outline" id="btn-my-res-close-qr">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Shared Footer -->
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
     <script src="/assets/js/common/api.js?v=4"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            let activeResQrId = null;
+            let qrTimer = null;
+            let qrStatusPollTimer = null;
+
+            const stopResQrTimers = () => {
+                if (qrTimer) {
+                    clearInterval(qrTimer);
+                    qrTimer = null;
+                }
+                if (qrStatusPollTimer) {
+                    clearInterval(qrStatusPollTimer);
+                    qrStatusPollTimer = null;
+                }
+            };
+
+            const fmtSec = (s) => {
+                const sec = Math.max(0, Number(s || 0));
+                return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+            };
+
+            document.querySelectorAll('.btn-view-res-qr').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    activeResQrId = btn.dataset.id;
+                    const code = btn.dataset.code || '';
+                    const amount = Math.round(Number(btn.dataset.amount || 0));
+                    let rem = Number(btn.dataset.expires || 0);
+                    const notified = btn.dataset.notified === 'true';
+
+                    const qrUrl = `https://img.vietqr.io/image/MB-68686888686888-qr_only.png?amount=${amount}&addInfo=${encodeURIComponent(code)}&accountName=${encodeURIComponent('NGUYEN THANH LONG')}`;
+                    document.getElementById('my-res-qr-img').innerHTML = `<img src="${qrUrl}" alt="VietQR ${code}" style="width:100%;height:100%;object-fit:contain;">`;
+                    document.getElementById('my-res-qr-amt').textContent = SavoraApp.formatCurrency(amount);
+                    document.getElementById('my-res-qr-ref').textContent = code;
+                    const confirmBtn = document.getElementById('btn-my-res-confirm-qr');
+                    confirmBtn.disabled = notified || rem <= 0;
+                    confirmBtn.textContent = notified ? '✓ Reported Transfer — Awaiting Admin' : (rem <= 0 ? 'Expired (15m)' : '✓ I Have Transferred');
+
+                    const updateTimer = () => {
+                        document.getElementById('my-res-qr-timer').textContent = rem > 0 ? `⏱ Expires in ${fmtSec(rem)}` : '⏱ Expired (15m limit reached)';
+                        if (rem <= 0) {
+                            confirmBtn.disabled = true;
+                            confirmBtn.textContent = 'Expired (15m)';
+                            clearInterval(qrTimer);
+                        }
+                        rem = Math.max(0, rem - 1);
+                    };
+                    stopResQrTimers();
+                    updateTimer();
+                    qrTimer = setInterval(updateTimer, 1000);
+                    qrStatusPollTimer = setInterval(async () => {
+                        if (document.hidden || !activeResQrId) return;
+                        try {
+                            const res = await SavoraApp.fetchApi('/api/customer/reservations');
+                            const matched = (res?.data || []).find((r) => Number(r.reservationId) === Number(activeResQrId));
+                            if (matched && (matched.depositStatus === 'PAID' || matched.status === 'CONFIRMED')) {
+                                stopResQrTimers();
+                                document.getElementById('my-res-qr-modal').style.display = 'none';
+                                window.location.reload();
+                            }
+                        } catch (_) {
+                        }
+                    }, 3000);
+                    document.getElementById('my-res-qr-modal').style.display = 'flex';
+                });
+            });
+
+            document.getElementById('btn-my-res-close-qr')?.addEventListener('click', () => {
+                stopResQrTimers();
+                document.getElementById('my-res-qr-modal').style.display = 'none';
+            });
+
+            document.getElementById('btn-my-res-confirm-qr')?.addEventListener('click', async () => {
+                if (!activeResQrId) return;
+                const btn = document.getElementById('btn-my-res-confirm-qr');
+                btn.disabled = true;
+                try {
+                    await SavoraApp.fetchApi(`/api/customer/reservations/${activeResQrId}/confirm-qr`, { method: 'POST' });
+                    window.location.reload();
+                } catch (err) {
+                    alert(err.message || 'Failed to confirm transfer.');
+                    window.location.reload();
+                }
+            });
+
             document.querySelectorAll('.btn-cancel-res').forEach((btn) => {
                 btn.addEventListener('click', async () => {
                     const id = btn.dataset.id;

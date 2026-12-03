@@ -43,6 +43,8 @@ class QrOrderServiceWalkInBookingTest {
     private UserRepository userRepository;
     @Mock
     private PaymentRepository paymentRepository;
+    @Mock
+    private ReviewRepository reviewRepository;
 
     @InjectMocks
     private QrOrderService qrOrderService;
@@ -181,7 +183,17 @@ class QrOrderServiceWalkInBookingTest {
 
         lenient().when(dishRepository.findById(5)).thenReturn(Optional.of(steakDish));
         lenient().when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(paymentRepository.findByOrder_OrderId(anyInt())).thenReturn(Optional.empty());
+        lenient().when(voucherRepository.decrementQuantityIfAvailable(anyInt())).thenAnswer(inv -> {
+            Integer vid = inv.getArgument(0);
+            if (welcomeVoucher != null && vid.equals(welcomeVoucher.getVoucherId())
+                    && welcomeVoucher.getQuantity() != null && welcomeVoucher.getQuantity() > 0) {
+                welcomeVoucher.setQuantity(welcomeVoucher.getQuantity() - 1);
+                return 1;
+            }
+            return 0;
+        });
+        lenient().when(paymentRepository.findFirstByOrder_OrderIdAndPaymentPurposeOrderByPaidAtDesc(anyInt(), any()))
+                .thenReturn(Optional.empty());
         lenient().when(paymentRepository.saveAndFlush(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -191,6 +203,7 @@ class QrOrderServiceWalkInBookingTest {
         item.setQuantity(qty);
         QrOrderSubmitRequest req = new QrOrderSubmitRequest();
         req.setTableCode("T1-B01");
+        req.setQrToken(table.getQrToken());
         req.setItems(List.of(item));
         return req;
     }
@@ -285,17 +298,30 @@ class QrOrderServiceWalkInBookingTest {
     }
 
     @Test
-    void switchActiveWalkInOrderToBooking_linksReservationAndVoucher() {
+    void seatBookingAfterWalkInHasDishes_isRejectedWhileEmptyWalkInCanTransferCleanly() {
         fixTime(10, 45); // 75 mins before 12:00
+        // Walk-in chưa gọi món -> được phép chuyển sang phục vụ Booking
+        QrTableSessionResponse emptyWalkIn = qrOrderService.updateTableStatusByWaiter("T1-B01", "SEAT_WALKIN", null, null);
+        assertEquals("WALK_IN", emptyWalkIn.getServingMode());
+
+        QrTableSessionResponse transferred = qrOrderService.updateTableStatusByWaiter("T1-B01", "SEAT_BOOKING", 101, null);
+        assertEquals("BOOKING", transferred.getServingMode());
+        assertEquals("SAV-564429", transferred.getReservationCode());
+
+        // Đưa lại bàn về trạng thái Walk-in có món -> phải chặn SEAT_BOOKING (VĐ-BIZ-02)
+        activeOrderRef.set(null);
+        storedItems.clear();
+        table.setStatus(TableStatus.AVAILABLE);
+        lunchBooking.setStatus(ReservationStatus.CONFIRMED);
+
         qrOrderService.updateTableStatusByWaiter("T1-B01", "SEAT_WALKIN", null, null);
         qrOrderService.submitQrOrder(buildOrderReq(1), null, true);
         assertEquals(0, BigDecimal.ZERO.compareTo(activeOrderRef.get().getDiscountAmount()));
 
-        QrTableSessionResponse switched = qrOrderService.updateTableStatusByWaiter("T1-B01", "SEAT_BOOKING", 101, null);
-        assertEquals("BOOKING", switched.getServingMode());
-        assertEquals("SAV-564429", switched.getReservationCode());
-        assertEquals("WELCOME50", switched.getAppliedVoucherCode());
-        assertEquals(0, BigDecimal.valueOf(58350).compareTo(switched.getDiscountAmount()));
+        assertThrows(IllegalArgumentException.class,
+                () -> qrOrderService.updateTableStatusByWaiter("T1-B01", "SEAT_BOOKING", 101, null));
+        assertNull(activeOrderRef.get().getReservation(), "Walk-in order must stay unlinked after rejected switch");
+        assertEquals(ReservationStatus.CONFIRMED, lunchBooking.getStatus());
     }
 
     @Test

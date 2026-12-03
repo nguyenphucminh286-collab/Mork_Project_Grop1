@@ -15,6 +15,9 @@ public class QrOrderSubmitRequest {
     @NotBlank(message = "Table code is required")
     private String tableCode;
 
+    // Mã xác thực QR của bàn (bắt buộc khi khách quét QR công khai)
+    private String qrToken;
+
     private String voucherCode;
 
     private String orderNote;

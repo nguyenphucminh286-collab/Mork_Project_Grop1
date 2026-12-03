@@ -1,5 +1,6 @@
 package vn.edu.fpt.savora.exception;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -11,13 +12,15 @@ import vn.edu.fpt.savora.common.ApiResponse;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+@Slf4j
 @RestControllerAdvice(annotations = RestController.class)
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(AppException.class)
     public ResponseEntity<ApiResponse<Void>> handleApp(AppException ex) {
         ErrorCode c = ex.getErrorCode();
-        return ResponseEntity.status(c.getStatus()).body(ApiResponse.error(c.getCode(), c.getMessage()));
+        String message = (ex.getMessage() != null && !ex.getMessage().isBlank()) ? ex.getMessage() : c.getMessage();
+        return ResponseEntity.status(c.getStatus()).body(ApiResponse.error(c.getCode(), message));
     }
 
     @ExceptionHandler(ForgotPasswordException.class)
@@ -48,7 +51,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Throwable.class)
     public ResponseEntity<ApiResponse<Void>> handleUnexpected(Throwable ex) {
-        ex.printStackTrace();
+        log.error("[GlobalExceptionHandler] Unhandled API error: {}", ex.getMessage(), ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.error("COMMON_500", "An unexpected error occurred. Please try again later."));
     }

@@ -12,6 +12,7 @@ import vn.edu.fpt.savora.repository.*;
 import vn.edu.fpt.savora.security.util.PasswordUtils;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -37,17 +38,25 @@ public class AdminPortalService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final UserActivityTrackingService userActivityTrackingService;
+    private final WalletTransactionRepository walletTransactionRepository;
+    private final WalletService walletService;
 
     @PersistenceContext
     private EntityManager entityManager;
 
     @Transactional
     public Map<String, Object> getAdminDashboardOverview() {
+        LocalDateTime now = LocalDateTime.now();
+        walletService.expireOverdueTopUps(now);
         List<RestaurantOrder> allOrders = restaurantOrderRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"));
         List<Payment> allPayments = paymentRepository.findAll();
         Map<Integer, Payment> paymentByOrderId = allPayments.stream()
                 .filter(p -> p.getOrder() != null)
-                .collect(Collectors.toMap(p -> p.getOrder().getOrderId(), p -> p, (a, b) -> a));
+                .collect(Collectors.toMap(
+                        p -> p.getOrder().getOrderId(),
+                        p -> p,
+                        (a, b) -> b.getPaymentPurpose() == PaymentPurpose.SETTLEMENT ? b : a
+                ));
 
         LocalDate today = LocalDate.now();
         BigDecimal totalRevenue = BigDecimal.ZERO;
@@ -78,7 +87,10 @@ public class AdminPortalService {
                 int q = i.getQuantity() != null ? i.getQuantity() : 1;
                 totalQty += q;
                 Map<String, Object> im = new LinkedHashMap<>();
-                im.put("dishName", i.getDish() != null ? i.getDish().getDishName() : "Dish");
+                String snapshotName = (i.getDishNameSnapshot() != null && !i.getDishNameSnapshot().isBlank())
+                        ? i.getDishNameSnapshot()
+                        : (i.getDish() != null ? i.getDish().getDishName() : "Dish");
+                im.put("dishName", snapshotName);
                 im.put("quantity", q);
                 im.put("unitPrice", i.getUnitPrice());
                 im.put("lineTotal", i.getUnitPrice().multiply(BigDecimal.valueOf(q)));
@@ -143,9 +155,14 @@ public class AdminPortalService {
 
         List<DiningTable> allTables = diningTableRepository.findAllByOrderByTableCodeAsc();
         List<Map<String, Object>> tableList = allTables.stream().map(t -> {
+            if (t.getQrToken() == null || t.getQrToken().isBlank()) {
+                t.setQrToken(java.util.UUID.randomUUID().toString().replace("-", ""));
+                diningTableRepository.saveAndFlush(t);
+            }
             Map<String, Object> tm = new LinkedHashMap<>();
             tm.put("tableId", t.getTableId());
             tm.put("tableCode", t.getTableCode());
+            tm.put("qrToken", t.getQrToken());
             tm.put("tableName", t.getTableName());
             tm.put("area", t.getArea());
             tm.put("capacity", t.getCapacity());
@@ -183,6 +200,7 @@ public class AdminPortalService {
             um.put("roleId", role != null ? role.getRoleId() : 2);
             um.put("roleName", role != null ? role.getRoleName() : "CUSTOMER");
             um.put("status", u.getStatus().name());
+            um.put("walletBalance", u.getWalletBalance() != null ? u.getWalletBalance() : BigDecimal.ZERO);
             um.put("createdAt", u.getCreatedAt() != null ? u.getCreatedAt().format(DT_FMT) : "");
             return um;
         }).collect(Collectors.toList());
@@ -223,11 +241,53 @@ public class AdminPortalService {
             rm.put("discountPercent", v != null ? v.getDiscountPercent() : null);
             rm.put("status", r.getStatus() != null ? r.getStatus().name() : "PENDING");
             rm.put("cancelReason", r.getCancelReason());
+            rm.put("depositAmount", r.getDepositAmount());
+            rm.put("depositStatus", r.getDepositStatus() != null ? r.getDepositStatus().name() : "NOT_REQUIRED");
+            rm.put("preOrderTotal", r.getPreOrderTotal());
+            rm.put("preOrderSummary", r.getPreOrderSummary());
+            rm.put("customerNotified", Boolean.TRUE.equals(r.getCustomerNotified()));
+            Long depExpSec = null;
+            if (r.getStatus() == ReservationStatus.PENDING
+                    && r.getDepositStatus() == DepositStatus.PENDING
+                    && r.getPendingExpiresAt() != null) {
+                depExpSec = Math.max(0L, Duration.between(now, r.getPendingExpiresAt()).getSeconds());
+            }
+            rm.put("depositExpiresAt", r.getPendingExpiresAt() != null ? r.getPendingExpiresAt().format(DT_FMT) : null);
+            rm.put("depositExpiresInSeconds", depExpSec);
             rm.put("createdAt", r.getCreatedAt() != null ? r.getCreatedAt().format(DT_FMT) : "");
             return rm;
         }).collect(Collectors.toList());
 
+        List<Map<String, Object>> walletTopUps = walletTransactionRepository.findAllByOrderByCreatedAtDesc()
+                .stream()
+                .filter(tx -> tx.getTxType() == WalletTransactionType.TOPUP)
+                .map(tx -> walletService.toDto(tx, now))
+                .collect(Collectors.toList());
+
+        long pendingTopUpsCount = walletTopUps.stream()
+                .filter(t -> "PENDING".equals(t.get("status")))
+                .count();
+        long pendingQrDepositsCount = reservationList.stream()
+                .filter(r -> "PENDING".equals(r.get("status")) && "PENDING".equals(r.get("depositStatus")))
+                .count();
+        BigDecimal totalCustomerWalletHeld = allUsers.stream()
+                .map(u -> u.getWalletBalance() != null ? u.getWalletBalance() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal approvedTopUpToday = walletTransactionRepository.findAllByOrderByCreatedAtDesc()
+                .stream()
+                .filter(tx -> tx.getTxType() == WalletTransactionType.TOPUP
+                        && tx.getStatus() == WalletTransactionStatus.APPROVED
+                        && tx.getApprovedAt() != null
+                        && tx.getApprovedAt().toLocalDate().equals(today))
+                .map(WalletTransaction::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
         Map<String, Object> kpis = new LinkedHashMap<>();
+        kpis.put("pendingTopUpsCount", pendingTopUpsCount);
+        kpis.put("pendingQrDepositsCount", pendingQrDepositsCount);
+        kpis.put("totalPendingFinancialApprovals", pendingTopUpsCount + pendingQrDepositsCount);
+        kpis.put("totalCustomerWalletHeld", totalCustomerWalletHeld);
+        kpis.put("approvedTopUpToday", approvedTopUpToday);
         kpis.put("totalRevenue", totalRevenue);
         kpis.put("todayRevenue", todayRevenue);
         kpis.put("paidOrdersCount", paidOrdersCount);
@@ -251,6 +311,7 @@ public class AdminPortalService {
         result.put("kpis", kpis);
         result.put("orders", orderList);
         result.put("reservations", reservationList);
+        result.put("walletTopUps", walletTopUps);
         result.put("dishes", dishList);
         result.put("categories", categoryList);
         result.put("tables", tableList);
@@ -274,19 +335,34 @@ public class AdminPortalService {
                     .orElseThrow(() -> new IllegalArgumentException("No dish category found."));
         }
 
-        BigDecimal price = parseDecimal(req.get("price"), BigDecimal.valueOf(150000));
+        String priceRaw = str(req.get("price"));
+        if (priceRaw == null || priceRaw.isBlank()) {
+            throw new IllegalArgumentException("Dish price is required.");
+        }
+        BigDecimal price = parseDecimalStrict(priceRaw, "Dish price");
+        if (price.compareTo(BigDecimal.valueOf(1000)) < 0) {
+            throw new IllegalArgumentException("Dish price must be at least 1,000 VND.");
+        }
         BigDecimal discountPrice = req.get("discountPrice") != null && !str(req.get("discountPrice")).isBlank()
-                ? parseDecimal(req.get("discountPrice"), null)
+                ? parseDecimalStrict(str(req.get("discountPrice")), "Discount price")
                 : null;
+        if (discountPrice != null && (discountPrice.compareTo(BigDecimal.ZERO) <= 0 || discountPrice.compareTo(price) >= 0)) {
+            throw new IllegalArgumentException("Discount price must be > 0 and strictly lower than regular price.");
+        }
         Integer prepTime = parseInt(req.get("prepTime"));
-        if (prepTime == null || prepTime <= 0) prepTime = 15;
+        if (req.get("prepTime") != null && !str(req.get("prepTime")).isBlank()
+                && (prepTime == null || prepTime <= 0 || prepTime > 300)) {
+            throw new IllegalArgumentException("Preparation time must be between 1 and 300 minutes.");
+        }
+        if (prepTime == null) prepTime = 15;
         boolean isSignature = Boolean.parseBoolean(String.valueOf(req.getOrDefault("isSignature", "false")));
         String statusStr = str(req.get("status"));
         DishStatus status = DishStatus.AVAILABLE;
         if (statusStr != null && !statusStr.isBlank()) {
             try {
                 status = DishStatus.valueOf(statusStr.trim().toUpperCase());
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                throw new IllegalArgumentException("Invalid dish status: " + statusStr);
             }
         }
 
@@ -344,6 +420,9 @@ public class AdminPortalService {
             dishRepository.saveAndFlush(dish);
             return "Dish '" + dish.getDishName() + "' appears on historical orders/invoices and was soft-deleted (HIDDEN) to preserve invoice history.";
         }
+        entityManager.createQuery("UPDATE Review rev SET rev.dish = null WHERE rev.dish.dishId = :did")
+                .setParameter("did", dishId)
+                .executeUpdate();
         dishRepository.delete(dish);
         dishRepository.flush();
         return "Deleted dish '" + dish.getDishName() + "' from menu!";
@@ -374,6 +453,9 @@ public class AdminPortalService {
                 : diningTableRepository.findByTableCodeIgnoreCase(tableCode.trim()).orElseGet(DiningTable::new);
 
         table.setTableCode(tableCode.trim().toUpperCase());
+        if (table.getQrToken() == null || table.getQrToken().isBlank()) {
+            table.setQrToken(java.util.UUID.randomUUID().toString().replace("-", ""));
+        }
         table.setTableName(tableName.trim());
         table.setArea(area != null && !area.isBlank() ? area.trim() : "1st Floor");
         table.setCapacity(capacity);
@@ -383,15 +465,42 @@ public class AdminPortalService {
     }
 
     @Transactional
-    public void deleteTable(Integer tableId) {
+    public String deleteTable(Integer tableId) {
         DiningTable table = diningTableRepository.findById(tableId)
                 .orElseThrow(() -> new IllegalArgumentException("Dining table #" + tableId + " not found."));
         if (table.getStatus() == TableStatus.OCCUPIED) {
             throw new IllegalArgumentException("Cannot delete table '" + table.getTableCode()
                     + "' while guests are actively dining (OCCUPIED). Please close or checkout the table first.");
         }
+        long activeResRefs = entityManager.createQuery(
+                        "SELECT COUNT(r) FROM Reservation r WHERE r.diningTable.tableId = :tid AND r.status IN :sts", Long.class)
+                .setParameter("tid", tableId)
+                .setParameter("sts", List.of(ReservationStatus.PENDING, ReservationStatus.CONFIRMED, ReservationStatus.SEATED))
+                .getSingleResult();
+        if (activeResRefs > 0) {
+            throw new IllegalArgumentException("Cannot delete table '" + table.getTableCode()
+                    + "' while active or upcoming reservations are assigned to it.");
+        }
+
+        // Bảo toàn lịch sử hóa đơn/đặt bàn cũ: chuyển sang MAINTENANCE nếu đã từng phát sinh dữ liệu (VĐ-DB-04)
+        long orderRefs = entityManager.createQuery(
+                        "SELECT COUNT(o) FROM RestaurantOrder o WHERE o.diningTable.tableId = :tid", Long.class)
+                .setParameter("tid", tableId)
+                .getSingleResult();
+        long resRefs = entityManager.createQuery(
+                        "SELECT COUNT(r) FROM Reservation r WHERE r.diningTable.tableId = :tid", Long.class)
+                .setParameter("tid", tableId)
+                .getSingleResult();
+        if (orderRefs > 0 || resRefs > 0) {
+            table.setStatus(TableStatus.MAINTENANCE);
+            diningTableRepository.saveAndFlush(table);
+            return "Table '" + table.getTableCode()
+                    + "' has historical invoices/reservations and was switched to MAINTENANCE to preserve audit history.";
+        }
+
         diningTableRepository.delete(table);
         diningTableRepository.flush();
+        return "Deleted dining table '" + table.getTableCode() + "'!";
     }
 
     @Transactional
@@ -401,25 +510,82 @@ public class AdminPortalService {
         if (code == null || code.isBlank()) {
             throw new IllegalArgumentException("Voucher code is required.");
         }
+        String normCode = code.trim().toUpperCase();
         Integer discountPercent = parseInt(req.get("discountPercent"));
         if (discountPercent == null || discountPercent <= 0 || discountPercent > 100) {
             throw new IllegalArgumentException("Discount percent must be between 1 and 100.");
         }
 
-        Voucher v = (voucherId != null)
-                ? voucherRepository.findById(voucherId).orElseGet(Voucher::new)
-                : voucherRepository.findByVoucherCodeIgnoreCase(code.trim()).orElseGet(Voucher::new);
+        Voucher existingByCode = voucherRepository.findByVoucherCodeIgnoreCase(normCode).orElse(null);
+        Voucher v;
+        boolean isNew;
+        if (voucherId != null) {
+            v = voucherRepository.findById(voucherId)
+                    .orElseThrow(() -> new IllegalArgumentException("Voucher #" + voucherId + " not found."));
+            if (existingByCode != null && !existingByCode.getVoucherId().equals(voucherId)) {
+                throw new IllegalArgumentException("Voucher code '" + normCode + "' already exists.");
+            }
+            isNew = false;
+        } else {
+            if (existingByCode != null) {
+                throw new IllegalArgumentException("Voucher code '" + normCode + "' already exists. Please edit the existing voucher instead.");
+            }
+            v = new Voucher();
+            isNew = true;
+        }
 
-        v.setVoucherCode(code.trim().toUpperCase());
+        BigDecimal maxDiscount = req.get("maxDiscountAmount") != null && !str(req.get("maxDiscountAmount")).isBlank()
+                ? parseDecimalStrict(str(req.get("maxDiscountAmount")), "Max discount amount")
+                : (isNew ? BigDecimal.valueOf(300000) : v.getMaxDiscountAmount());
+        if (maxDiscount != null && maxDiscount.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Max discount amount cannot be negative.");
+        }
+
+        BigDecimal minOrder = req.get("minOrderValue") != null && !str(req.get("minOrderValue")).isBlank()
+                ? parseDecimalStrict(str(req.get("minOrderValue")), "Minimum order value")
+                : (isNew ? BigDecimal.ZERO : (v.getMinOrderValue() != null ? v.getMinOrderValue() : BigDecimal.ZERO));
+        if (minOrder.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Minimum order value cannot be negative.");
+        }
+
+        Integer qty;
+        String qtyRaw = str(req.get("quantity"));
+        if (qtyRaw != null && !qtyRaw.isBlank()) {
+            qty = parseInt(qtyRaw);
+            if (qty == null || qty < 0) {
+                throw new IllegalArgumentException("Voucher quantity must be 0 or greater.");
+            }
+        } else {
+            qty = isNew ? 100 : (v.getQuantity() != null ? v.getQuantity() : 100);
+        }
+
+        LocalDateTime startDate = parseDateTimeBoundary(req.get("startDate"), false,
+                isNew ? LocalDateTime.now().minusDays(1) : v.getStartDate());
+        LocalDateTime endDate = parseDateTimeBoundary(req.get("endDate"), true,
+                isNew ? LocalDateTime.now().plusMonths(6) : v.getEndDate());
+        if (startDate == null || endDate == null || !endDate.isAfter(startDate)) {
+            throw new IllegalArgumentException("Voucher end date must be strictly after start date.");
+        }
+
+        String statusStr = str(req.get("status"));
+        VoucherStatus status = isNew ? VoucherStatus.ACTIVE : (v.getStatus() != null ? v.getStatus() : VoucherStatus.ACTIVE);
+        if (statusStr != null && !statusStr.isBlank()) {
+            try {
+                status = VoucherStatus.valueOf(statusStr.trim().toUpperCase());
+            } catch (Exception ex) {
+                throw new IllegalArgumentException("Invalid voucher status: " + statusStr);
+            }
+        }
+
+        v.setVoucherCode(normCode);
         v.setDescription(str(req.get("description")));
         v.setDiscountPercent(discountPercent);
-        v.setMaxDiscountAmount(parseDecimal(req.get("maxDiscountAmount"), BigDecimal.valueOf(300000)));
-        v.setMinOrderValue(parseDecimal(req.get("minOrderValue"), BigDecimal.ZERO));
-        Integer qty = parseInt(req.get("quantity"));
-        v.setQuantity(qty != null && qty > 0 ? qty : 100);
-        v.setStartDate(LocalDateTime.now().minusDays(1));
-        v.setEndDate(LocalDateTime.now().plusMonths(6));
-        v.setStatus(VoucherStatus.ACTIVE);
+        v.setMaxDiscountAmount(maxDiscount);
+        v.setMinOrderValue(minOrder);
+        v.setQuantity(qty);
+        v.setStartDate(startDate);
+        v.setEndDate(endDate);
+        v.setStatus(status);
         voucherRepository.saveAndFlush(v);
     }
 
@@ -447,15 +613,26 @@ public class AdminPortalService {
             throw new IllegalArgumentException("First name and Email are required.");
         }
         String normEmail = email.trim().toLowerCase();
+        int atIdx = normEmail.indexOf('@');
+        if (atIdx <= 0 || normEmail.indexOf('.', atIdx) <= atIdx + 1 || normEmail.contains(" ")) {
+            throw new IllegalArgumentException("Invalid email address format.");
+        }
         if (userRepository.existsByEmailIgnoreCase(normEmail)) {
             throw new IllegalArgumentException("Email '" + normEmail + "' already exists.");
         }
 
         String targetRoleName = (roleName != null && !roleName.isBlank()) ? roleName.trim().toUpperCase() : "STAFF";
+        // Chỉ cho phép tạo tài khoản thuộc 4 vai trò chuẩn của hệ thống (VĐ-BIZ-08)
+        if (!Set.of("ADMIN", "STAFF", "CHEF", "CUSTOMER").contains(targetRoleName)) {
+            throw new IllegalArgumentException("Unsupported account role '" + targetRoleName + "'. Allowed roles: ADMIN, STAFF, CHEF, CUSTOMER.");
+        }
         Role role = roleRepository.findByRoleName(targetRoleName)
                 .orElseGet(() -> roleRepository.save(Role.builder().roleName(targetRoleName).description(targetRoleName).build()));
 
         String rawPass = (password != null && !password.isBlank()) ? password.trim() : "123456";
+        if (rawPass.length() < 6) {
+            throw new IllegalArgumentException("Password must be at least 6 characters.");
+        }
         User user = User.builder()
                 .firstName(firstName.trim())
                 .lastName(lastName != null && !lastName.isBlank() ? lastName.trim() : "Savora")
@@ -516,7 +693,7 @@ public class AdminPortalService {
         entityManager.createQuery("UPDATE Payment p SET p.cashier = null WHERE p.cashier.userId = :uid")
                 .setParameter("uid", userId)
                 .executeUpdate();
-        entityManager.createQuery("DELETE FROM Review rev WHERE rev.customer.userId = :uid")
+        entityManager.createQuery("UPDATE Review rev SET rev.customer = null WHERE rev.customer.userId = :uid")
                 .setParameter("uid", userId)
                 .executeUpdate();
 
@@ -549,6 +726,30 @@ public class AdminPortalService {
             return s.isEmpty() ? fallback : new BigDecimal(s);
         } catch (Exception ex) {
             return fallback;
+        }
+    }
+
+    private BigDecimal parseDecimalStrict(String raw, String fieldName) {
+        try {
+            return new BigDecimal(raw.trim());
+        } catch (Exception ex) {
+            throw new IllegalArgumentException(fieldName + " must be a valid number.");
+        }
+    }
+
+    private LocalDateTime parseDateTimeBoundary(Object raw, boolean endOfDay, LocalDateTime fallback) {
+        String s = str(raw);
+        if (s == null || s.isBlank()) {
+            return fallback;
+        }
+        try {
+            if (s.length() == 10) {
+                LocalDate d = LocalDate.parse(s, DATE_FMT);
+                return endOfDay ? d.atTime(23, 59, 59) : d.atStartOfDay();
+            }
+            return LocalDateTime.parse(s);
+        } catch (Exception ex) {
+            throw new IllegalArgumentException("Invalid date format '" + s + "'. Expected YYYY-MM-DD.");
         }
     }
 }

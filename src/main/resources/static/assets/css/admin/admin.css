@@ -1029,8 +1029,22 @@
 }
 
 @media print {
-  main, .admin-main, .header, .topbar, .footer, .toast-notification, .no-print {
+  main, .admin-main, .admin-sidebar, .admin-nav-toggle, .header, .topbar, .footer, .toast-notification, .no-print {
     display: none !important;
+  }
+  .admin-layout {
+    display: none !important;
+  }
+  .bill-modal-backdrop {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+  .bill-modal-card {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
   }
 }
 

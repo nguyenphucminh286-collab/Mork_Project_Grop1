@@ -69,6 +69,15 @@ public class SavoraAiChatbotService {
     @Value("${ai.gemini.enabled:true}")
     private boolean defaultEnabled = true;
 
+    @Value("${savora.payment.vietqr.bank-name:MB Bank}")
+    private String vietQrBankName = "MB Bank";
+
+    @Value("${savora.payment.vietqr.account-no:68686888686888}")
+    private String vietQrAccountNo = "68686888686888";
+
+    @Value("${savora.payment.vietqr.account-name:NGUYEN THANH LONG}")
+    private String vietQrAccountName = "NGUYEN THANH LONG";
+
     public record ResolvedSettings(
             boolean aiEnabled,
             String apiToken,
@@ -107,10 +116,11 @@ public class SavoraAiChatbotService {
         if (msg.isEmpty()) {
             return buildReply(
                     false,
-                    "Hello! I am the **Savora Website AI Assistant**. Please ask me anything about **Savora Restaurant** (signature menu dishes, live table availability, reservations, vouchers, QR ordering, or contact/feedback).",
+                    "Hello! I am the **Savora Website AI Assistant**. Please ask me anything about **Savora Restaurant** (signature menu dishes, live table availability, reservations & pre-order deposits, Savora Wallet VietQR top-up, vouchers, Table QR ordering & 1–5★ dish ratings, VietQR/Cash payments, or contact/feedback).",
                     List.of(
                             link("🪑 Book a Table", "/home#tables-section"),
                             link("🍽️ View Menu", "/home#menu"),
+                            link("💳 Savora Wallet", "/customer/wallet"),
                             link("✉️ Contact & Feedback", "/contact")
                     ),
                     "LOCAL",
@@ -466,20 +476,31 @@ public class SavoraAiChatbotService {
         StringBuilder sb = new StringBuilder();
         sb.append("You are the official AI Concierge for the Savora Fine Dining & Lounge website.\n");
         sb.append("STRICT DOMAIN POLICY (MANDATORY):\n");
-        sb.append("1. ONLY answer questions directly related to the Savora Fine Dining & Lounge website and restaurant services: menu dishes, ingredients, prices/discounts, live dining tables, floor zones, online table reservations, promotional vouchers, Table QR ordering (/qr/table/{tableCode}), kitchen & bill status, payment methods (VietQR/Cash), opening hours, address, concierge contact & feedback (/contact), and member accounts/portals (Login, Google Sign-In, My Bookings, Profile).\n");
+        sb.append("1. ONLY answer questions directly related to the Savora Fine Dining & Lounge website and restaurant services: menu dishes, ingredients, prices/discounts, live dining tables, floor zones, online table reservations, pre-order dish selection & booking deposits (200k VIP/6+ guests, 50% dish deposit, 2h refund policy), Savora Wallet & VietQR top-up (/customer/wallet), promotional vouchers, Table QR ordering (/qr/table/{tableCode}?token=...), instant 1–5 star QR dish ratings on SERVED dishes, kitchen & bill status, payment methods (strictly VietQR Bank Transfer and Cash ONLY — NO Card/VNPay), early check-in rules, opening hours, address, concierge contact & feedback (/contact), password reset via Email OTP (/forgot-password), and member accounts/portals (Login, Google Sign-In, My Bookings, Wallet, Profile).\n");
         sb.append("2. Simple greetings or introductions (e.g., 'hello', 'xin chào', 'tôi là Long bạn là ai') are allowed: greet the guest warmly as Savora AI Assistant and briefly mention how you can help on the Savora website.\n");
         sb.append("3. STRICTLY REFUSE any question unrelated to Savora Restaurant or this website (such as programming, math, homework, weather, politics, sports, crypto, celebrities, general trivia, other restaurants, or writing stories/poems).\n");
         sb.append("4. Whenever you refuse an off-topic question, start your response with the exact marker ").append(OUT_OF_SCOPE_MARKER)
                 .append(" followed by a polite explanation in the same language the user used, stating that you only support questions about the Savora Restaurant website.\n");
         sb.append("5. Always reply in the same language the user writes in (Vietnamese or English).\n");
-        sb.append("6. Base every Savora fact strictly on the LIVE DATABASE SNAPSHOT below — never invent prices, vouchers, dishes, or table codes.\n\n");
+        sb.append("6. Base every Savora fact strictly on the LIVE DATABASE SNAPSHOT and SAVORA POLICIES below — never invent prices, vouchers, dishes, or table codes.\n\n");
 
         sb.append("=== SAVORA RESTAURANT LIVE INFO ===\n");
         sb.append("Name: Savora Fine Dining & Lounge\n");
         sb.append("Address: Hoa Lac Hi-Tech Park, Thach That, Hanoi\n");
         sb.append("Opening Hours: 10:00 AM - 10:30 PM Daily (Online table booking slots: 10:30 - 21:00; 120 mins dining + 10 mins cleaning turnaround)\n");
         sb.append("Hotline: 1900 6868 | Email: concierge@savora.vn\n");
-        sb.append("Website sections: Home (/home), Deals (/home#deals), Floor Map (/home#tables-section), Menu (/home#menu), Contact & Feedback (/contact), My Bookings (/customer/reservations), QR Table Ordering (/qr/table/{tableCode}).\n\n");
+        sb.append("Website sections: Home (/home), Deals (/home#deals), Floor Map (/home#tables-section), Menu (/home#menu), Savora Wallet (/customer/wallet), My Bookings (/customer/reservations), Profile (/customer/profile), Forgot Password OTP (/forgot-password), Contact & Feedback (/contact), QR Table Ordering (/qr/table/{tableCode}?token=...).\n\n");
+
+        sb.append("=== SAVORA WALLET, DEPOSITS, PRE-ORDER, QR RATING & PAYMENT POLICIES ===\n");
+        sb.append("- Savora Prepaid Wallet (/customer/wallet): Signed-in customers can top up from 50,000 to 50,000,000 VND per request via a 15-minute "
+                + vietQrBankName + " VietQR transfer (Account: " + vietQrAccountNo + " - " + vietQrAccountName
+                + "). When SePay webhook integration is active, transfers with the exact reference code (NAP-SAV-..., SAV-..., or ORD-SAV-...) are automatically verified & credited within 1-5 seconds (or verified manually by Admin in Wallet & Deposits as fallback; unconfirmed requests expire after 15 minutes). Wallet balance pays booking/pre-order deposits instantly and receives 100% automatic refunds on timely cancellations.\n");
+        sb.append("- Booking Deposit & Pre-Order Visual Menu (/home): VIP Zone bookings or parties of >= 6 guests require a 200,000 VND hold deposit. Standard tables (< 6 guests, 1st/2nd Floor) have 0 VND hold unless pre-ordering dishes. Under \"Pre-Order Signature Dishes (Optional)\", guests click \"Browse & Select Dishes from Menu\" to open the visual menu modal with dish images, category tabs, search, + Add / - + controls, and confirm via a 2nd confirmation dialog (\"Confirm Pre-Order Dishes & Deposit\"). Pre-ordered dishes require a 50% dish deposit.\n");
+        sb.append("- Deposit Payment & Refund Rules: Pay booking deposits via Savora Wallet (instant PAID & CONFIRMED) or VietQR Code (15-minute hold while Admin verifies; auto-cancels if unpaid after 15 mins). Cancelled >= 2 hours prior to arrival -> 100% of PAID deposit refunded automatically to Savora Wallet. Cancelled < 2 hours or NO_SHOW -> deposit forfeited. Paid deposit is deducted from the final dine-in bill.\n");
+        sb.append("- Early Check-In & Seating Window: Guests with bookings may check in up to 120 minutes (2 hours) early (staff confirms if > 30 mins early). Walk-in seating is blocked within 60 minutes prior to an upcoming reservation.\n");
+        sb.append("- Table QR Ordering & Instant 1-5 Star Dish Rating (/qr/table/{tableCode}?token=...): Physical table QR links include a security ?token= parameter (Staff/Admin opening /qr/table/{tableCode} auto-redirect with token; Waiter UI also has \"Open Table QR\"). Live kitchen tracker shows PENDING -> COOKING -> READY -> SERVED. Once a dish is SERVED, guests at the table can submit a 1-5 star rating directly on Table QR without logging in, immediately updating menu & QR average ratings.\n");
+        sb.append("- Payment Methods (STRICT): Final dine-in bill checkout supports ONLY VietQR Bank Transfer (15-minute QR) and Cash Payment. Card Payment (Visa/Mastercard/ATM) and VNPay are NOT supported anywhere at Savora.\n");
+        sb.append("- Password Reset via Email OTP (/forgot-password): 3-step recovery sends a 6-digit OTP to the member's email (90s expiry, 20s resend cooldown; reaching 4 OTP cycles triggers a daily lock).\n\n");
 
         sb.append("Available Menu Dishes (" + dishes.size() + "):\n");
         for (Dish d : dishes) {
@@ -545,18 +566,31 @@ public class SavoraAiChatbotService {
         String combined = ((userMsg != null ? userMsg : "") + " " + (aiReply != null ? aiReply : "")).toLowerCase(Locale.ROOT);
         boolean mentionsDish = (dishes != null && dishes.stream()
                 .anyMatch(d -> d.getDishName() != null && combined.contains(d.getDishName().toLowerCase(Locale.ROOT))))
-                || containsAny(combined, "menu", "dish", "món", "thực đơn", "steak", "wagyu", "tenderloin",
-                        "lobster", "salmon", "hotpot", "lẩu", "bít tết", "cá hồi", "tôm hùm", "ribs", "sườn", "dessert", "mocktail", "vnd");
-        boolean mentionsTable = containsAny(combined, "table", "bàn", "đặt bàn", "book", "reserve", "reservation", "floor", "vip", "terrace", "qr");
+                || containsAny(combined, "menu", "dish", "món", "thực đơn", "steak", "wagyu", "kobe", "miyazaki", "tenderloin",
+                        "pho", "phở", "caviar", "trứng cá tầm", "foie gras", "gan ngỗng", "otoro", "tuna", "king crab", "cua hoàng đế",
+                        "lamb", "cừu", "abalone", "bào ngư", "mille-feuille", "valrhona", "bordeaux", "champagne", "rượu vang",
+                        "mineral water", "nước khoáng", "pellegrino", "lobster", "salmon", "hotpot", "lẩu", "bít tết",
+                        "cá hồi", "tôm hùm", "ribs", "sườn", "dessert", "mocktail", "đánh giá", "rating", "star", "sao", "vnd");
+        boolean mentionsWallet = containsAny(combined, "wallet", "ví savora", "nạp ví", "nạp tiền", "top up", "top-up", "topup",
+                "số dư", "deposit", "đặt cọc", "tiền cọc", "hoàn tiền", "hoàn cọc", "refund")
+                || (containsStandaloneWord(combined, "ví") && !combined.contains("ví dụ"))
+                || containsStandaloneWord(combined, "cọc");
+        boolean mentionsTable = containsAny(combined, "table", "bàn", "đặt bàn", "book", "reserve", "reservation",
+                "pre-order", "preorder", "đặt món trước", "floor", "vip", "terrace", "qr", "check-in");
         boolean mentionsVoucher = containsAny(combined, "voucher", "deal", "giảm giá", "khuyến mãi", "promo", "savora10", "welcome50", "vipparty20");
         boolean mentionsContact = containsAny(combined, "contact", "feedback", "liên hệ", "góp ý", "hotline", "1900 6868", "hoa lac", "hòa lạc");
+        boolean mentionsForgotPwd = containsAny(combined, "quên mật khẩu", "forgot password", "reset password", "otp", "lấy lại mật khẩu");
         boolean mentionsAccount = containsAny(combined, "login", "sign in", "register", "đăng nhập", "đăng ký", "tài khoản", "profile", "my bookings");
         boolean mentionsSavora = containsAny(combined, "savora", "nhà hàng", "restaurant");
 
-        if (!mentionsDish && !mentionsTable && !mentionsVoucher && !mentionsContact && !mentionsAccount && !mentionsSavora) {
+        if (!mentionsDish && !mentionsWallet && !mentionsTable && !mentionsVoucher && !mentionsContact
+                && !mentionsForgotPwd && !mentionsAccount && !mentionsSavora) {
             return List.of();
         }
         List<Map<String, String>> links = new ArrayList<>();
+        if (mentionsWallet) {
+            links.add(link("💳 Savora Wallet & Top Up", "/customer/wallet"));
+        }
         if (mentionsDish) {
             links.add(link("🍽️ View Menu", "/home#menu"));
         }
@@ -565,6 +599,9 @@ public class SavoraAiChatbotService {
         }
         if (mentionsVoucher) {
             links.add(link("🎁 Voucher Deals", "/home#deals"));
+        }
+        if (mentionsForgotPwd) {
+            links.add(link("🔑 Reset Password (OTP)", "/forgot-password"));
         }
         if (mentionsContact) {
             links.add(link("✉️ Contact & Feedback", "/contact"));
@@ -586,8 +623,152 @@ public class SavoraAiChatbotService {
             List<Voucher> vouchers
     ) {
         String lower = msg.toLowerCase(Locale.ROOT);
+        boolean isVi = looksVietnamese(msg);
 
-        // 1. Specific dish in database
+        // 1. Savora Wallet & 15-minute VietQR Top-Up (/customer/wallet)
+        boolean asksRefundOnly = containsAny(lower, "hoàn cọc", "hoàn tiền", "hủy bàn", "hủy đặt", "refund");
+        boolean mentionsWalletTopUp = containsAny(lower,
+                "wallet", "savora wallet", "top up", "top-up", "topup",
+                "nạp ví", "nạp tiền", "nạp vào ví", "nạp vào", "vào ví", "trong ví",
+                "ví savora", "ví người dùng", "tiền ví", "số dư", "duyệt nạp")
+                || (containsStandaloneWord(lower, "ví") && !lower.contains("ví dụ"))
+                || (containsStandaloneWord(lower, "nạp") && !lower.contains("nạp năng lượng"));
+        if (mentionsWalletTopUp && !asksRefundOnly) {
+            String reply = isVi
+                    ? "💳 **Cách Nạp Tiền & Sử Dụng Ví Savora (`/customer/wallet`):**\n"
+                    + "1. **Đăng nhập** tài khoản khách hàng → mở mục **Ví Savora** (`/customer/wallet`) hoặc bấm nhanh **Top Up QR →** ngay trong form đặt bàn.\n"
+                    + "2. Nhập số tiền cần nạp (**50,000 – 50,000,000 VND** mỗi lần) để tạo mã **VietQR " + vietQrBankName + "** (`" + vietQrAccountNo + "` – **" + vietQrAccountName + "**, mã QR có hiệu lực **15 phút**).\n"
+                    + "3. Quét QR chuyển khoản đúng số tiền & nội dung `NAP-SAV-...` *(chỉ hỗ trợ VietQR — không hỗ trợ thẻ/VNPay)*.\n"
+                    + "4. Nếu đã bật **SePay Webhook**, hệ thống **tự động nhận tiền & cộng vào Ví sau 1–5 giây** (màn hình tự cập nhật không cần F5; hoặc Admin duyệt tay dự phòng trong *Wallet & Deposits*, quá 15 phút tự hủy).\n"
+                    + "5. Số dư Ví dùng để thanh toán **tiền cọc đặt bàn / đặt món trước** tức thì (`PAID • CONFIRMED`) và nhận **hoàn cọc 100%** khi hủy trước giờ đến `≥ 2 tiếng`."
+                    : "💳 **How to Top Up & Use Your Savora Wallet (`/customer/wallet`):**\n"
+                    + "1. **Sign in** to your member account and open **Savora Wallet** (`/customer/wallet`), or click **Top Up QR →** inside the booking form.\n"
+                    + "2. Enter an amount (**50,000 – 50,000,000 VND**) to generate a **15-minute " + vietQrBankName + " VietQR** (`" + vietQrAccountNo + "` – **" + vietQrAccountName + "**).\n"
+                    + "3. Transfer with the exact `NAP-SAV-...` code *(VietQR bank transfer only — Card/VNPay are not supported)*.\n"
+                    + "4. When **SePay Webhook** is connected, transfers are **auto-verified & credited within 1–5 seconds** (UI refreshes automatically; Admin approval in *Wallet & Deposits* remains available as fallback, and unconfirmed codes expire after 15 minutes).\n"
+                    + "5. Use Wallet balance for **instant PAID booking & pre-order deposits** and automatic **100% refunds** when cancelling `≥ 2 hours` prior.";
+            return buildReply(
+                    false,
+                    reply,
+                    List.of(
+                            link("💳 Savora Wallet & Top Up", "/customer/wallet"),
+                            link("🪑 Book a Table", "/home#tables-section"),
+                            link("🔐 Sign In", "/login")
+                    ),
+                    "FALLBACK",
+                    "Local Assistant",
+                    null
+            );
+        }
+
+        // 2. Booking Deposit, Visual Pre-Order Menu Picker, 2h Refund & Early Check-In
+        if (containsAny(lower, "đặt cọc", "tiền cọc", "deposit", "pre-order", "preorder",
+                "đặt món trước", "chọn món trước", "hoàn cọc", "hoàn tiền", "refund",
+                "hủy bàn", "hủy đặt", "cancel booking", "cancel reservation",
+                "đến sớm", "tới sớm", "check-in sớm", "early check-in", "early arrival", "no-show", "walk-in")
+                || containsStandaloneWord(lower, "cọc")) {
+            String reply = isVi
+                    ? "🧾 **Chính Sách Đặt Cọc, Đặt Món Trước & Hoàn Tiền Savora:**\n"
+                    + "• **Cọc giữ bàn:** Bàn **VIP Zone** hoặc đoàn **≥ 6 khách** cần cọc giữ chỗ **200,000 VND** *(bàn thường tầng 1–2 dưới 6 khách là 0 VND nếu không đặt món trước)*.\n"
+                    + "• **Đặt món trước (Visual Menu Picker):** Tại mục *Pre-Order Signature Dishes (Optional)* trên `/home`, bấm **Browse & Select Dishes from Menu** để xem thực đơn kèm hình ảnh, tìm/lọc món, bấm **+ Add** và xác nhận qua hộp thoại **Confirm Pre-Order Dishes & Deposit** (**cọc 50%** tiền món đặt trước).\n"
+                    + "• **Thanh toán tiền cọc:** Chọn **Savora Wallet** *(xác nhận `PAID • CONFIRMED` tức thì)* hoặc **VietQR Code (giữ chỗ 15 phút)** chờ Admin duyệt. Tiền cọc đã thanh toán sẽ được **trừ vào hóa đơn cuối bữa**.\n"
+                    + "• **Hoàn cọc & Check-in sớm:** Hủy bàn **trước giờ hẹn ≥ 2 giờ** được **hoàn 100% về Ví Savora** *(hủy `< 2 giờ` hoặc `NO_SHOW` mất cọc)*. Khách đã đặt bàn có thể **check-in sớm tối đa 120 phút (2 tiếng)**."
+                    : "🧾 **Savora Booking Deposit, Pre-Order & Refund Policy:**\n"
+                    + "• **Table Hold Deposit:** **200,000 VND** for **VIP Zone** tables or parties of **≥ 6 guests** *(`0 VND` hold for regular `< 6`-guest tables unless pre-ordering dishes)*.\n"
+                    + "• **Visual Pre-Order Menu (`/home`):** Click **Browse & Select Dishes from Menu** under *Pre-Order Signature Dishes (Optional)* to browse dish photos, filter/search, add quantities (**50% dish deposit**), and confirm via the **Confirm Pre-Order Dishes & Deposit** modal.\n"
+                    + "• **Deposit Payment:** Pay via **Savora Wallet** *(instant `PAID • CONFIRMED`)* or **VietQR Code (15m Hold)** for Admin verification. Paid deposits are **deducted from your final dine-in bill**.\n"
+                    + "• **Refund & Early Arrival:** Cancellations **≥ 2 hours** prior receive a **100% automatic refund to Savora Wallet** *(`< 2 hours` or `NO_SHOW` forfeits the deposit)*. Reserved guests can **check in up to 120 minutes early** (Walk-in locks 60 mins prior).";
+            return buildReply(
+                    false,
+                    reply,
+                    List.of(
+                            link("🪑 Book & Pre-Order Dishes", "/home#tables-section"),
+                            link("💳 My Savora Wallet", "/customer/wallet"),
+                            link("📅 My Bookings", "/customer/reservations")
+                    ),
+                    "FALLBACK",
+                    "Local Assistant",
+                    null
+            );
+        }
+
+        // 3. Instant 1-5 Star Dish Rating on Table QR & Menu Sync
+        if (containsAny(lower, "đánh giá món", "đánh giá", "chấm sao", "mấy sao", "số sao", "5 sao", "1-5 sao",
+                "vote sao", "rate dish", "rate food", "dish rating", "star rating", "rating", "review")) {
+            String reply = isVi
+                    ? "⭐ **Đánh Giá Món Ăn 1–5 Sao Ngay Trên Table QR:**\n"
+                    + "• Khi quét mã QR tại bàn (`/qr/table/{tableCode}?token=...`), món ăn nào chuyển trạng thái **SERVED (Đã lên món)** sẽ hiển thị nút chấm **1–5★**.\n"
+                    + "• Khách ngồi tại bàn có thể **gửi đánh giá trực tiếp không cần đăng nhập**.\n"
+                    + "• Điểm sao trung bình và số lượt đánh giá được **đồng bộ ngay lập tức** lên Thực đơn trang chủ (`/home#menu`) và trang Digital Table Menu."
+                    : "⭐ **Instant 1–5★ Dish Rating on Table QR:**\n"
+                    + "• When ordering via **Table QR** (`/qr/table/{tableCode}?token=...`), once a dish updates to **SERVED**, a **1–5★ rating** button appears directly on that item.\n"
+                    + "• Guests at the table can submit ratings **without signing in**.\n"
+                    + "• Average scores and review counts update immediately on `/home#menu` and the Digital Table Menu.";
+            return buildReply(
+                    false,
+                    reply,
+                    List.of(
+                            link("🍽️ View Menu & Ratings", "/home#menu"),
+                            link("🪑 Book a Table", "/home#tables-section")
+                    ),
+                    "FALLBACK",
+                    "Local Assistant",
+                    null
+            );
+        }
+
+        // 4. Table QR Ordering & Accepted Payment Methods (VietQR & Cash ONLY — No Card/VNPay)
+        if (containsAny(lower, "card", "thẻ", "visa", "mastercard", "credit", "debit", "vnpay", "momo", "zalopay",
+                "qr", "token", "order", "kitchen", "pay", "payment", "bill", "invoice",
+                "vietqr", "mbbank", "cash", "tiền mặt", "chuyển khoản", "thanh toán", "hóa đơn", "bếp")) {
+            String reply = isVi
+                    ? "📱 **Gọi Món Table QR & Phương Thức Thanh Toán (Chỉ VietQR & Tiền Mặt):**\n"
+                    + "• **Thanh toán hóa đơn tại bàn:** Savora **CHỈ hỗ trợ Chuyển khoản VietQR " + vietQrBankName + "** (mã QR hiệu lực **15 phút**, `" + vietQrAccountNo + "` – **" + vietQrAccountName + "**) và **Tiền mặt (Cash)** — **không hỗ trợ Thẻ (Card) hay VNPay**. *(Đặt cọc online hỗ trợ Ví Savora và VietQR).* \n"
+                    + "• **Gọi món QR tại bàn:** Quét mã QR vật lý đặt trên bàn (`/qr/table/{tableCode}?token=...`) để gọi món thẳng xuống bếp không cần đăng nhập *(nhân viên dùng nút Open Table QR kèm token bảo mật)*.\n"
+                    + "• **Theo dõi bếp & Chấm sao:** Xem tiến độ món trực tiếp **PENDING → COOKING → READY → SERVED** và chấm **1–5★** sau khi món được phục vụ."
+                    : "📱 **Table QR Ordering & Accepted Payment Methods (VietQR & Cash ONLY):**\n"
+                    + "• **Final Bill Settlement:** Savora accepts **ONLY VietQR Bank Transfer** (15-min " + vietQrBankName + " QR: `" + vietQrAccountNo + "` – **" + vietQrAccountName + "**) and **Cash Payment** — **Card Payment** and **VNPay** are **NOT accepted**. *(Online booking deposits accept Savora Wallet & VietQR).* \n"
+                    + "• **At-Table QR Ordering:** Scan your physical table QR (`/qr/table/{tableCode}?token=...`) to send orders straight to the Chef Kitchen Display without logging in.\n"
+                    + "• **Live Kitchen & Rating:** Track dishes live from **PENDING → COOKING → READY → SERVED**, then submit **1–5★ ratings** directly on served items.";
+            return buildReply(
+                    false,
+                    reply,
+                    List.of(
+                            link("🍽️ View Signature Menu", "/home#menu"),
+                            link("🪑 Book a Dining Table", "/home#tables-section"),
+                            link("💳 Savora Wallet", "/customer/wallet")
+                    ),
+                    "FALLBACK",
+                    "Local Assistant",
+                    null
+            );
+        }
+
+        // 5. Forgot Password via 3-Step Email OTP (/forgot-password)
+        if (containsAny(lower, "quên mật khẩu", "forgot password", "reset password", "lấy lại mật khẩu", "khôi phục mật khẩu", "otp")) {
+            String reply = isVi
+                    ? "🔑 **Khôi Phục Mật Khẩu Bằng Email OTP (`/forgot-password`):**\n"
+                    + "1. Truy cập trang **Quên mật khẩu** (`/forgot-password`) và nhập email tài khoản Savora đã đăng ký.\n"
+                    + "2. Hệ thống gửi **mã OTP 6 chữ số** về email *(hiệu lực **90 giây**, chờ gửi lại **20 giây**, giới hạn cảnh báo 3 lần và khóa ngày ở chu kỳ OTP thứ 4)*.\n"
+                    + "3. Xác thực mã OTP và đặt mật khẩu mới để đăng nhập lại."
+                    : "🔑 **Password Reset via 3-Step Email OTP (`/forgot-password`):**\n"
+                    + "1. Open the **Forgot Password** page (`/forgot-password`) and enter your registered Savora email.\n"
+                    + "2. Enter the **6-digit OTP** sent to your inbox *(valid for **90 seconds**, **20s** resend cooldown; excessive requests lock on the 4th OTP cycle/day)*.\n"
+                    + "3. Verify the OTP and set your new password.";
+            return buildReply(
+                    false,
+                    reply,
+                    List.of(
+                            link("🔑 Reset Password (OTP)", "/forgot-password"),
+                            link("🔐 Sign In", "/login")
+                    ),
+                    "FALLBACK",
+                    "Local Assistant",
+                    null
+            );
+        }
+
+        // 6. Specific dish in database
         for (Dish d : dishes) {
             if (matchesDishQuery(lower, d)) {
                 BigDecimal effPrice = d.getDiscountPrice() != null ? d.getDiscountPrice() : d.getPrice();
@@ -612,7 +793,7 @@ public class SavoraAiChatbotService {
             }
         }
 
-        // 2. Vouchers / Promotions / Discounts
+        // 7. Vouchers / Promotions / Discounts
         if (containsAny(lower, "voucher", "deal", "discount", "promo", "offer", "coupon", "sale", "khuyến mãi", "giảm giá", "mã")) {
             String voucherLines = vouchers.isEmpty()
                     ? "Currently no active promotional vouchers."
@@ -634,7 +815,7 @@ public class SavoraAiChatbotService {
             );
         }
 
-        // 3. Table Availability / Floor Map / VIP / Zones
+        // 8. Table Availability / Floor Map / VIP / Zones
         if (containsAny(lower, "table", "seat", "available", "floor", "vip", "terrace", "garden", "zone", "capacity", "room", "bàn", "chỗ")) {
             List<DiningTable> availTables = tables.stream()
                     .filter(t -> t.getStatus() == TableStatus.AVAILABLE)
@@ -648,13 +829,14 @@ public class SavoraAiChatbotService {
             String reply = "🪑 **Live Dining Table Status (" + availTables.size() + "/" + tables.size() + " Currently Available):**\n"
                     + "• **Available Right Now:** " + availSummary + "\n"
                     + "• **Zones:** 1st Floor (Main Hall, 2–8 seats), 2nd Floor (Garden Terrace, 6–8 seats), and VIP Private Suites (12–16 seats).\n"
-                    + "• **Turnaround Rule:** Each booking holds a table for **120 minutes dining + 10 minutes sanitizing (130 mins total)**.";
+                    + "• **Turnaround & Deposit Rule:** 120 mins dining + 10 mins sanitizing (130 mins total). VIP Zone or `≥ 6` guests require a **200,000 VND** deposit.";
             return buildReply(
                     false,
                     reply,
                     List.of(
                             link("🪑 View Live Floor Map", "/home#tables-section"),
-                            link("📅 My Table Bookings", "/customer/reservations")
+                            link("📅 My Table Bookings", "/customer/reservations"),
+                            link("💳 Savora Wallet", "/customer/wallet")
                     ),
                     "FALLBACK",
                     "Local Assistant",
@@ -662,19 +844,24 @@ public class SavoraAiChatbotService {
             );
         }
 
-        // 4. How to Book / Reservation Policy
+        // 9. How to Book / Reservation Policy
         if (containsAny(lower, "book", "reserve", "reservation", "slot", "cancel", "party size", "đặt bàn", "đặt chỗ")) {
-            String reply = "📅 **How to Reserve a Table Online at Savora:**\n"
-                    + "1. Go to our **Book a Table** form on the Home page and select **Adults**, **Children** (total guests must fit table seat capacity), **Arrival Date**, and **Time Slot (10:30 – 21:00)**.\n"
-                    + "2. Pick an **Available Table** on the Floor Map and attach a **Promotional Voucher** (up to 20% OFF).\n"
-                    + "3. Sign in and click **Reserve Table Now (Free)**. You can view or cancel your booking anytime in **My Bookings**.";
+            String reply = isVi
+                    ? "📅 **Hướng Dẫn Đặt Bàn & Đặt Món Trước Tại Savora (`/home`):**\n"
+                    + "1. Chọn số khách (**Adults / Children**), **Ngày** & **Khung giờ (10:30 – 21:00)** rồi chọn bàn **Available** trên Floor Map.\n"
+                    + "2. *(Tùy chọn)* Bấm **Browse & Select Dishes from Menu** để chọn món đặt trước kèm ảnh (**cọc 50%**) và xác nhận thêm 1 bước.\n"
+                    + "3. Đính kèm **Voucher** và thanh toán tiền cọc *(nếu bàn VIP / ≥ 6 khách cần cọc 200,000 VND hoặc có đặt món)* qua **Ví Savora** (duyệt ngay) hoặc **VietQR (15 phút)**. Hủy trước `≥ 2 giờ` được hoàn 100% về Ví."
+                    : "📅 **How to Reserve a Table & Pre-Order at Savora (`/home`):**\n"
+                    + "1. Select **Adults**, **Children**, **Date**, and **Time Slot (10:30 – 21:00)**, then pick an **Available Table** on the Floor Map.\n"
+                    + "2. *(Optional)* Click **Browse & Select Dishes from Menu** to pre-order dishes with photos (**50% dish deposit**) and confirm in the review modal.\n"
+                    + "3. Attach a **Voucher** and pay any required deposit (**200,000 VND** for VIP Zone / `≥ 6` guests, plus 50% pre-order) via **Savora Wallet** *(instant)* or **VietQR (15m Hold)**. Cancel `≥ 2h` prior for a 100% Wallet refund.";
             return buildReply(
                     false,
                     reply,
                     List.of(
                             link("🪑 Book a Table Now", "/home#tables-section"),
-                            link("📅 My Bookings History", "/customer/reservations"),
-                            link("🔐 Sign In", "/login")
+                            link("💳 Savora Wallet", "/customer/wallet"),
+                            link("📅 My Bookings History", "/customer/reservations")
                     ),
                     "FALLBACK",
                     "Local Assistant",
@@ -682,7 +869,7 @@ public class SavoraAiChatbotService {
             );
         }
 
-        // 5. Menu / Dishes / Food / Drinks
+        // 10. Menu / Dishes / Food / Drinks
         if (containsAny(lower, "menu", "dish", "food", "eat", "drink", "steak", "seafood", "salad", "dessert", "hotpot", "signature", "price", "món", "thực đơn", "ăn", "uống", "giá")) {
             String topDishes = dishes.stream().limit(5)
                     .map(d -> "• **" + d.getDishName() + "** — " + fmtVnd(d.getDiscountPrice() != null ? d.getDiscountPrice() : d.getPrice())
@@ -690,13 +877,13 @@ public class SavoraAiChatbotService {
                     .collect(Collectors.joining("\n"));
             String reply = "🍽️ **Savora Chef’s Signature Menu (" + dishes.size() + " Available Dishes):**\n"
                     + topDishes + "\n\n"
-                    + "Our menu spans *Starters & Salads*, *Prime Steaks & Seafood*, *Hotpot & Grill*, *Artisan Desserts*, and *Wines & Cocktails*.";
+                    + "Our menu spans *Starters & Salads*, *Prime Steaks & Seafood*, *Hotpot & Grill*, *Artisan Desserts*, and *Wines & Cocktails*. You can also pre-order dishes with photos right from the booking form!";
             return buildReply(
                     false,
                     reply,
                     List.of(
                             link("🍽️ Browse Full Menu", "/home#menu"),
-                            link("🪑 Reserve a Table", "/home#tables-section")
+                            link("🪑 Reserve & Pre-Order", "/home#tables-section")
                     ),
                     "FALLBACK",
                     "Local Assistant",
@@ -704,26 +891,7 @@ public class SavoraAiChatbotService {
             );
         }
 
-        // 6. Table QR Ordering / Payment
-        if (containsAny(lower, "qr", "order", "kitchen", "pay", "payment", "bill", "invoice", "vietqr", "mbbank", "cash", "thanh toán", "hóa đơn")) {
-            String reply = "📱 **Table QR Ordering & Checkout Workflow:**\n"
-                    + "• **At the Table:** Scan your table's unique QR code (`/qr/table/{tableCode}`) to order dishes directly to the Chef Kitchen Display System without needing to sign in.\n"
-                    + "• **Live Kitchen Status:** Track every dish in real time from **PENDING → COOKING → READY → SERVED**.\n"
-                    + "• **Billing & Payment:** When finished dining, our Waiter generates your official tax invoice with **VietQR (MBBank)** or **Cash** payment.";
-            return buildReply(
-                    false,
-                    reply,
-                    List.of(
-                            link("🍽️ View Signature Menu", "/home#menu"),
-                            link("🪑 Book a Dining Table", "/home#tables-section")
-                    ),
-                    "FALLBACK",
-                    "Local Assistant",
-                    null
-            );
-        }
-
-        // 7. Contact / Feedback / Location / Hours
+        // 11. Contact / Feedback / Location / Hours
         if (containsAny(lower, "contact", "feedback", "email", "where", "location", "address", "hour", "open", "close", "phone", "hotline", "địa chỉ", "liên hệ", "mở cửa", "giờ", "góp ý")) {
             String reply = "📍 **Savora Fine Dining — Location, Hours & Guest Feedback:**\n"
                     + "• **Address:** Hoa Lac Hi-Tech Park, Thach That, Hanoi\n"
@@ -743,19 +911,23 @@ public class SavoraAiChatbotService {
             );
         }
 
-        // 8. Account / Profile / Sign In
-        if (containsAny(lower, "account", "profile", "login", "sign in", "register", "sign up", "password", "google", "đăng nhập", "đăng ký", "tài khoản")) {
-            String reply = "👤 **Savora Member Account & Profile:**\n"
-                    + "• You can sign in using your **Email & Password** or **Google** account to reserve tables online.\n"
-                    + "• Once signed in, use **My Bookings** to manage reservations and **Profile** to update your name, phone number, gender, and address.";
+        // 12. Account / Profile / Sign In
+        if (containsAny(lower, "account", "profile", "login", "sign in", "register", "sign up", "password", "google", "đăng nhập", "đăng ký", "tài khoản", "mật khẩu")) {
+            String reply = isVi
+                    ? "👤 **Tài Khoản Thành Viên, Ví Savora & Hồ Sơ Cá Nhân:**\n"
+                    + "• Đăng nhập bằng **Email & Mật khẩu** hoặc **Google** để đặt bàn, quản lý **My Bookings**, cập nhật **Profile** và nạp **Ví Savora** (`/customer/wallet`).\n"
+                    + "• Nếu quên mật khẩu, bạn có thể khôi phục bằng **Email OTP 3 bước** tại `/forgot-password`."
+                    : "👤 **Savora Member Account, Wallet & Profile:**\n"
+                    + "• Sign in with **Email & Password** or **Google** to book tables, manage **My Bookings**, update your **Profile**, and top up your **Savora Wallet** (`/customer/wallet`).\n"
+                    + "• Forgot your password? Reset it anytime via **3-Step Email OTP** at `/forgot-password`.";
             return buildReply(
                     false,
                     reply,
                     List.of(
+                            link("💳 Savora Wallet", "/customer/wallet"),
                             link("👤 My Account Profile", "/customer/profile"),
                             link("📅 My Bookings", "/customer/reservations"),
-                            link("🔐 Sign In", "/login"),
-                            link("📝 Sign Up", "/register")
+                            link("🔑 Reset Password (OTP)", "/forgot-password")
                     ),
                     "FALLBACK",
                     "Local Assistant",
@@ -763,22 +935,31 @@ public class SavoraAiChatbotService {
             );
         }
 
-        // 9. Greeting / Savora Overview
+        // 13. Greeting / Savora Overview
         if (containsAny(lower, "hi", "hello", "hey", "xin chào", "chào", "help", "savora", "restaurant", "nhà hàng")) {
-            String reply = "👋 Welcome to **Savora Fine Dining & Lounge AI Assistant**!\n"
+            String reply = isVi
+                    ? "👋 Chào mừng bạn đến với **Trợ lý AI Nhà hàng Savora**!\n"
+                    + "Tôi có thể hỗ trợ bạn về:\n"
+                    + "• 🍽️ **Thực đơn & Giá món** (" + dishes.size() + " món sẵn sàng)\n"
+                    + "• 🪑 **Bàn trống, Đặt bàn & Đặt món trước kèm ảnh** (" + tables.size() + " bàn tại 3 khu vực)\n"
+                    + "• 💳 **Ví Savora (Nạp VietQR 15p), Tiền cọc & Chính sách hoàn 100% trước 2h**\n"
+                    + "• ⭐ **Gọi món & Đánh giá 1–5★ QR tại bàn** • Thanh toán **VietQR / Tiền mặt**\n"
+                    + "• 🎁 **Voucher ưu đãi**, **Quên mật khẩu OTP** & **Liên hệ/Góp ý**"
+                    : "👋 Welcome to **Savora Fine Dining & Lounge AI Assistant**!\n"
                     + "I can help you with:\n"
                     + "• 🍽️ **Signature Menu & Dish Prices** (" + dishes.size() + " dishes available)\n"
-                    + "• 🪑 **Real-Time Table Availability & Online Booking** (" + tables.size() + " tables across 3 zones)\n"
-                    + "• 🎁 **Promotional Vouchers** (up to 20% OFF)\n"
-                    + "• 📍 **Location, Opening Hours & Guest Feedback**";
+                    + "• 🪑 **Live Tables, Reservations & Visual Pre-Order Menu** (" + tables.size() + " tables across 3 zones)\n"
+                    + "• 💳 **Savora Wallet (15m VietQR Top-Up), Deposits & 2h Refund Policy**\n"
+                    + "• ⭐ **Table QR Ordering & Instant 1–5★ Dish Ratings** • **VietQR / Cash** Checkout\n"
+                    + "• 🎁 **Promotional Vouchers**, **OTP Password Reset** & **Guest Feedback**";
             return buildReply(
                     false,
                     reply,
                     List.of(
                             link("🪑 Book a Table", "/home#tables-section"),
+                            link("💳 Savora Wallet", "/customer/wallet"),
                             link("🍽️ Signature Menu", "/home#menu"),
-                            link("🎁 Voucher Deals", "/home#deals"),
-                            link("✉️ Contact & Feedback", "/contact")
+                            link("🎁 Voucher Deals", "/home#deals")
                     ),
                     "FALLBACK",
                     "Local Assistant",
@@ -822,7 +1003,19 @@ public class SavoraAiChatbotService {
         boolean mentionsSavora = containsAny(lower,
                 "savora", "nhà hàng", "restaurant", "menu", "thực đơn", "món", "dish",
                 "bàn", "table", "đặt bàn", "book", "reserve", "voucher", "deal", "khuyến mãi",
-                "giảm giá", "qr", "thanh toán", "hóa đơn", "vietqr", "liên hệ", "contact", "feedback", "góp ý")
+                "giảm giá", "qr", "thanh toán", "hóa đơn", "vietqr", "mbbank", "tiền mặt", "cash",
+                "thẻ", "card", "vnpay", "wallet", "savora wallet", "nạp tiền", "nạp ví", "nạp vào ví",
+                "top up", "top-up", "topup", "số dư", "đặt cọc", "tiền cọc", "deposit",
+                "hoàn tiền", "hoàn cọc", "refund", "pre-order", "preorder", "đặt món trước",
+                "đánh giá", "chấm sao", "rating", "review", "mật khẩu", "password", "otp",
+                "check-in", "checkin", "đến sớm", "tới sớm", "hủy bàn", "hủy đặt",
+                "wagyu", "kobe", "miyazaki", "phở", "pho", "caviar", "foie gras",
+                "king crab", "cua hoàng đế", "bào ngư", "abalone", "champagne", "bordeaux",
+                "rượu vang", "nước khoáng", "mineral water",
+                "liên hệ", "contact", "feedback", "góp ý")
+                || (containsStandaloneWord(lower, "ví") && !lower.contains("ví dụ"))
+                || containsStandaloneWord(lower, "nạp")
+                || containsStandaloneWord(lower, "cọc")
                 || (dishes != null && dishes.stream()
                 .anyMatch(d -> d.getDishName() != null && lower.contains(d.getDishName().toLowerCase(Locale.ROOT))));
         if (mentionsSavora) {
@@ -852,10 +1045,10 @@ public class SavoraAiChatbotService {
         boolean isVietnamese = looksVietnamese(userMsg);
         String msg = isVietnamese
                 ? "🚫 **Câu hỏi ngoài phạm vi hỗ trợ**\n"
-                + "Tôi là **Trợ lý AI của Nhà hàng Savora** và chỉ được cấu hình để trả lời **các thông tin liên quan đến website Savora** (thực đơn, giá món, tình trạng bàn trống, đặt bàn trực tuyến, voucher ưu đãi, gọi món QR tại bàn, giờ mở cửa và liên hệ/góp ý).\n\n"
+                + "Tôi là **Trợ lý AI của Nhà hàng Savora** và chỉ được cấu hình để trả lời **các thông tin liên quan đến website Savora** (thực đơn, giá món, bàn trống, đặt bàn & đặt món trước, đặt cọc & hoàn tiền, Ví Savora/nạp VietQR, voucher ưu đãi, gọi món & đánh giá 1–5★ QR tại bàn, thanh toán VietQR/Tiền mặt, quên mật khẩu OTP, giờ mở cửa và liên hệ/góp ý).\n\n"
                 + "Tôi không trả lời các chủ đề bên ngoài nhà hàng. Anh/chị vui lòng chọn nhanh các mục của Savora bên dưới:"
                 : "🚫 **Out-of-Scope Question**\n"
-                + "I am the **Savora Fine Dining AI Assistant**, and I only answer questions related to the **Savora Restaurant website** (menu dishes, prices, live table availability, online reservations, vouchers, Table QR ordering, opening hours, and guest feedback).\n\n"
+                + "I am the **Savora Fine Dining AI Assistant**, and I only answer questions related to the **Savora Restaurant website** (menu dishes, prices, live table availability, online reservations & pre-order, booking deposits & 2h refunds, Savora Wallet & VietQR top-up, vouchers, Table QR ordering & 1–5★ dish ratings, VietQR/Cash payments, OTP password reset, opening hours, and guest feedback).\n\n"
                 + "I cannot answer unrelated questions. Please explore Savora using the links below:";
         return buildReply(true, msg, defaultSavoraLinks(), mode, model, usage);
     }
@@ -864,10 +1057,25 @@ public class SavoraAiChatbotService {
         if (d.getDishName() == null) return false;
         String nameLower = d.getDishName().toLowerCase(Locale.ROOT);
         if (lower.contains(nameLower)) return true;
+        if (nameLower.contains("kobe") && containsAny(lower, "kobe", "kobe a5", "bò kobe", "wagyu kobe")) return true;
+        if (nameLower.contains("pho") && containsAny(lower, "pho", "phở", "phở bò", "phở wagyu")) return true;
+        if (nameLower.contains("beluga") && containsAny(lower, "caviar", "beluga", "trứng cá tầm")) return true;
+        if (nameLower.contains("foie gras") && containsAny(lower, "foie gras", "gan ngỗng")) return true;
+        if (nameLower.contains("otoro") && containsAny(lower, "otoro", "cá ngừ", "tuna tartare")) return true;
+        if (nameLower.contains("king crab") && containsAny(lower, "king crab", "cua hoàng đế")) return true;
+        if (nameLower.contains("lamb") && containsAny(lower, "lamb", "sườn cừu", "cừu")) return true;
+        if (nameLower.contains("miyazaki") && containsAny(lower, "miyazaki", "bò miyazaki")) return true;
+        if (nameLower.contains("abalone") && containsAny(lower, "abalone", "bào ngư")) return true;
+        if (nameLower.contains("mille-feuille") && containsAny(lower, "mille-feuille", "mille feuille", "ngàn lớp", "valrhona", "vàng 24k")) return true;
+        if (nameLower.contains("bordeaux") && containsAny(lower, "bordeaux", "margaux", "rượu vang", "vang đỏ")) return true;
+        if (nameLower.contains("champagne") && containsAny(lower, "champagne", "dom pérignon", "dom perignon", "sâm banh")) return true;
+        if (nameLower.contains("mineral water") && containsAny(lower, "pellegrino", "mineral water", "nước khoáng")) return true;
         if (nameLower.contains("salmon") && containsAny(lower, "salmon", "cá hồi")) return true;
-        if (nameLower.contains("tenderloin") && containsAny(lower, "tenderloin", "steak", "beef", "bít tết", "bò")) return true;
+        if (nameLower.contains("tenderloin")
+                && !containsAny(lower, "kobe", "miyazaki", "phở", "pho")
+                && containsAny(lower, "tenderloin", "steak", "beef", "bít tết", "bò")) return true;
         if (nameLower.contains("lobster") && containsAny(lower, "lobster", "tôm hùm")) return true;
-        if (nameLower.contains("hotpot") && containsAny(lower, "hotpot", "hot pot", "lẩu")) return true;
+        if (nameLower.contains("hotpot") && !nameLower.contains("abalone") && containsAny(lower, "hotpot", "hot pot", "lẩu")) return true;
         if (nameLower.contains("pumpkin") && containsAny(lower, "pumpkin", "truffle soup", "bí đỏ")) return true;
         if (nameLower.contains("crème brûlée") && containsAny(lower, "crème brûlée", "creme brulee", "vanilla")) return true;
         if (nameLower.contains("mocktail") && containsAny(lower, "mocktail", "hibiscus")) return true;
@@ -880,6 +1088,13 @@ public class SavoraAiChatbotService {
             if (text.contains(kw)) return true;
         }
         return false;
+    }
+
+    private boolean containsStandaloneWord(String text, String word) {
+        if (text == null || word == null || word.isEmpty()) return false;
+        return Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(word) + "(?![\\p{L}\\p{N}])")
+                .matcher(text)
+                .find();
     }
 
     private boolean looksVietnamese(String text) {

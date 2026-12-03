@@ -15,6 +15,7 @@ import java.util.List;
 public class StaffTableCardResponse {
     private Integer tableId;
     private String tableCode;
+    private String qrToken;
     private String tableName;
     private String area;
     private Integer capacity;

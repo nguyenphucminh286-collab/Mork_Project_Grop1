@@ -12,6 +12,7 @@ import vn.edu.fpt.savora.entity.Dish;
 import vn.edu.fpt.savora.entity.OrderItem;
 import vn.edu.fpt.savora.entity.RestaurantOrder;
 import vn.edu.fpt.savora.enums.DishStatus;
+import vn.edu.fpt.savora.enums.OrderItemStatus;
 import vn.edu.fpt.savora.enums.OrderStatus;
 import vn.edu.fpt.savora.enums.OrderType;
 import vn.edu.fpt.savora.enums.TableStatus;
@@ -98,6 +99,7 @@ class QrOrderConcurrencyIntegrationTest {
 
                     QrOrderSubmitRequest req = new QrOrderSubmitRequest();
                     req.setTableCode("T-CONC-01");
+                    req.setQrToken(table.getQrToken());
                     req.setItems(List.of(item));
                     return qrOrderService.submitQrOrder(req, null, false);
                 } catch (Throwable t) {
@@ -132,5 +134,90 @@ class QrOrderConcurrencyIntegrationTest {
         BigDecimal expectedTotal = expectedUnitPrice.multiply(BigDecimal.valueOf(threadCount));
         assertEquals(0, expectedTotal.compareTo(singleOrder.getSubtotalAmount()));
         assertEquals(0, expectedTotal.compareTo(singleOrder.getTotalAmount()));
+    }
+
+    @Test
+    void concurrentChefAndWaiterStatusUpdatesOnSameOrderDoNotDeadlock() throws Exception {
+        DiningTable table = diningTableRepository.saveAndFlush(DiningTable.builder()
+                .tableCode("T-CONC-KDS")
+                .tableName("Concurrency Kitchen Table")
+                .area("1st Floor")
+                .capacity(8)
+                .status(TableStatus.AVAILABLE)
+                .build());
+
+        Dish dish = dishRepository.findAll().stream()
+                .filter(d -> d.getStatus() == DishStatus.AVAILABLE)
+                .findFirst()
+                .orElseThrow();
+
+        int itemCount = 8;
+        List<QrOrderSubmitRequest.QrCartItemRequest> cart = new ArrayList<>();
+        for (int i = 0; i < itemCount; i++) {
+            QrOrderSubmitRequest.QrCartItemRequest ci = new QrOrderSubmitRequest.QrCartItemRequest();
+            ci.setDishId(dish.getDishId());
+            ci.setQuantity(1);
+            ci.setNote("Dish #" + (i + 1));
+            cart.add(ci);
+        }
+        QrOrderSubmitRequest req = new QrOrderSubmitRequest();
+        req.setTableCode("T-CONC-KDS");
+        req.setQrToken(table.getQrToken());
+        req.setItems(cart);
+
+        QrTableSessionResponse created = qrOrderService.submitQrOrder(req, null, false);
+        assertEquals("OPEN", created.getOrderStatus());
+        List<Integer> itemIds = created.getPlacedItems().stream()
+                .map(QrTableSessionResponse.QrOrderedItemDto::getOrderItemId)
+                .toList();
+        assertEquals(itemCount, itemIds.size());
+
+        // 8 luồng song song cập nhật PENDING -> COOKING (tái hiện nút Start All gây deadlock cũ trên restaurant_orders)
+        runConcurrentlyOnItems(itemIds, id -> qrOrderService.updateKitchenItemStatusByChef(id, "COOKING"));
+        RestaurantOrder afterCookingOrder = restaurantOrderRepository.findById(created.getOrderId()).orElseThrow();
+        assertEquals(OrderStatus.PREPARING, afterCookingOrder.getStatus());
+        List<OrderItem> cookingItems = orderItemRepository.findByOrder_OrderIdOrderByCreatedAtDesc(created.getOrderId());
+        assertTrue(cookingItems.stream().allMatch(i -> i.getItemStatus() == OrderItemStatus.COOKING));
+
+        // 8 luồng song song cập nhật COOKING -> READY
+        runConcurrentlyOnItems(itemIds, id -> qrOrderService.updateKitchenItemStatusByChef(id, "READY"));
+        List<OrderItem> readyItems = orderItemRepository.findByOrder_OrderIdOrderByCreatedAtDesc(created.getOrderId());
+        assertTrue(readyItems.stream().allMatch(i -> i.getItemStatus() == OrderItemStatus.READY));
+
+        // 8 luồng song song phục vụ READY -> SERVED (tái hiện nút Serve All Ready của Waiter)
+        runConcurrentlyOnItems(itemIds, id -> qrOrderService.markOrderItemServed(id));
+        RestaurantOrder finalOrder = restaurantOrderRepository.findById(created.getOrderId()).orElseThrow();
+        assertEquals(OrderStatus.SERVED, finalOrder.getStatus());
+        List<OrderItem> servedItems = orderItemRepository.findByOrder_OrderIdOrderByCreatedAtDesc(created.getOrderId());
+        assertTrue(servedItems.stream().allMatch(i -> i.getItemStatus() == OrderItemStatus.SERVED));
+    }
+
+    private void runConcurrentlyOnItems(List<Integer> itemIds, java.util.function.Consumer<Integer> action) throws Exception {
+        int n = itemIds.size();
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        CountDownLatch ready = new CountDownLatch(n);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Throwable> errors = Collections.synchronizedList(new ArrayList<>());
+        List<Future<?>> futures = new ArrayList<>();
+        for (Integer id : itemIds) {
+            futures.add(pool.submit(() -> {
+                ready.countDown();
+                assertTrue(start.await(5, TimeUnit.SECONDS));
+                try {
+                    action.accept(id);
+                } catch (Throwable t) {
+                    errors.add(t);
+                }
+                return null;
+            }));
+        }
+        assertTrue(ready.await(10, TimeUnit.SECONDS));
+        start.countDown();
+        for (Future<?> f : futures) {
+            f.get(20, TimeUnit.SECONDS);
+        }
+        pool.shutdown();
+        assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+        assertTrue(errors.isEmpty(), () -> "Expected zero errors/deadlocks under concurrent status updates, got: " + errors);
     }
 }

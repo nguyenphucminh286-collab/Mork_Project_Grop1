@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import vn.edu.fpt.savora.enums.TableStatus;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(
@@ -30,6 +31,11 @@ public class DiningTable {
 
     @Column(name = "table_code", nullable = false, unique = true, length = 30)
     private String tableCode;
+
+    // Mã QR ngẫu nhiên chống khách hoặc kẻ xấu tự đoán URL bàn (/qr/table/{code}?token=...)
+    @Column(name = "qr_token", length = 64)
+    @Builder.Default
+    private String qrToken = UUID.randomUUID().toString().replace("-", "");
 
     @Column(name = "table_name", nullable = false, length = 100)
     private String tableName;
@@ -55,6 +61,9 @@ public class DiningTable {
     @PrePersist
     @PreUpdate
     protected void onUpdate() {
+        if (this.qrToken == null || this.qrToken.isBlank()) {
+            this.qrToken = UUID.randomUUID().toString().replace("-", "");
+        }
         this.updatedAt = LocalDateTime.now();
     }
 }

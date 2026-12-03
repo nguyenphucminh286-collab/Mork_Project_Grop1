@@ -134,6 +134,34 @@ class SavoraIntegrationTest {
         mockMvc.perform(get("/admin/dashboard").session(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"tab-ai\"")))
-                .andExpect(content().string(containsString("/assets/js/admin/admin.js?v=18")));
+                .andExpect(content().string(containsString("/assets/js/admin/admin.js?v=20")));
+    }
+
+    @Test
+    void luxuryWagyuDishesAndFineBeveragesAreSeededAndAccessibleInPublicMenu() throws Exception {
+        mockMvc.perform(get("/api/public/pasgo/menu"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(content().string(containsString("Japanese Kobe A5 Wagyu Striploin (250g)")))
+                .andExpect(content().string(containsString("Savora Royal Wagyu Beef Pho (Phở Bò Wagyu)")))
+                .andExpect(content().string(containsString("Imperial Beluga Caviar & Buckwheat Blini (30g)")))
+                .andExpect(content().string(containsString("Château Margaux Pavillon Rouge Bordeaux (750ml)")))
+                .andExpect(content().string(containsString("Dom Pérignon Vintage Brut Champagne (750ml)")))
+                .andExpect(content().string(containsString("San Pellegrino Sparkling Fine Mineral Water (750ml)")));
+
+        mockMvc.perform(get("/assets/images/dishes/kobe-a5-wagyu.jpg"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/assets/images/dishes/wagyu-pho.jpg"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/assets/images/dishes/bordeaux-wine.jpg"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/assets/images/dishes/sparkling-mineral-water.jpg"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/public/pasgo/wallet-status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bankId").value("MB"))
+                .andExpect(jsonPath("$.data.accountNo").value("68686888686888"))
+                .andExpect(jsonPath("$.data.accountName").value("NGUYEN THANH LONG"));
     }
 }

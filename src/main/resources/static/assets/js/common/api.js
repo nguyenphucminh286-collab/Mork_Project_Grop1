@@ -151,6 +151,129 @@ const SavoraApp = {
         return fallback;
     },
 
+    /**
+     * Render dòng tóm tắt đánh giá sao của món ăn dùng chung cho Menu (/home & /qr/table).
+     */
+    renderDishRatingBadge(dish, isSynced = false) {
+        const dishId = Number(dish?.dishId || 0);
+        const avg = Number(dish?.averageRating || 0);
+        const count = Number(dish?.reviewCount || 0);
+        const filled = count > 0 ? Math.round(avg) : 0;
+        const starsHtml = [1, 2, 3, 4, 5].map((n) =>
+            `<span class="dish-rating-star ${n <= filled ? 'is-filled' : ''}">${n <= filled ? '★' : '☆'}</span>`
+        ).join('');
+        const textHtml = count > 0
+            ? `<strong>${avg.toFixed(1)}/5</strong> <span>(${count} ${count === 1 ? 'review' : 'reviews'})</span>`
+            : `<span>0.0/5 (0 reviews)</span>`;
+        return `
+            <button type="button"
+                    class="dish-rating-pill${isSynced ? ' is-synced' : ''}"
+                    data-dish-reviews="${dishId}"
+                    title="Click to view rating breakdown">
+                <span class="dish-rating-pill__stars" aria-hidden="true">${starsHtml}</span>
+                <span class="dish-rating-pill__text">${textHtml}</span>
+            </button>
+        `;
+    },
+
+    /**
+     * Mở modal chi tiết phân bố đánh giá 5★ -> 1★ cho một món ăn (tự khởi tạo DOM nếu chưa có).
+     */
+    async openDishReviewModal(dishId) {
+        if (!dishId) return;
+        let modal = document.getElementById('savora-dish-reviews-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'savora-dish-reviews-modal';
+            modal.className = 'pasgo-modal-backdrop';
+            modal.innerHTML = `
+                <div class="pasgo-modal" style="max-width:460px;">
+                    <div class="pasgo-modal__header" style="background:linear-gradient(135deg,#181512 0%,#302820 100%);text-align:left;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+                        <div>
+                            <h3 id="savora-rev-modal-title" style="font-size:1.15rem;color:#f3c68f !important;margin-bottom:3px;">Dish Ratings</h3>
+                            <p id="savora-rev-modal-sub" style="font-size:0.8rem;opacity:0.9;">Loading ratings...</p>
+                        </div>
+                        <button type="button" id="btn-close-savora-rev-modal" aria-label="Close"
+                                style="border:1px solid rgba(255,255,255,0.28);background:transparent;color:#fff;border-radius:999px;width:30px;height:30px;cursor:pointer;font-weight:700;flex-shrink:0;">✕</button>
+                    </div>
+                    <div class="pasgo-modal__body" id="savora-rev-modal-body" style="max-height:60vh;overflow-y:auto;"></div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('#btn-close-savora-rev-modal')?.addEventListener('click', () => {
+                modal.style.display = 'none';
+            });
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.style.display = 'none';
+            });
+        }
+
+        const titleEl = document.getElementById('savora-rev-modal-title');
+        const subEl = document.getElementById('savora-rev-modal-sub');
+        const bodyEl = document.getElementById('savora-rev-modal-body');
+        if (titleEl) titleEl.textContent = 'Dish Ratings';
+        if (subEl) subEl.textContent = 'Loading ratings...';
+        if (bodyEl) bodyEl.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:18px 0;">Loading...</p>';
+        modal.style.display = 'flex';
+
+        try {
+            const res = await this.fetchApi(`/api/public/pasgo/dishes/${encodeURIComponent(dishId)}/reviews`);
+            const d = res.data || {};
+            const count = Number(d.reviewCount || 0);
+            const avg = Number(d.averageRating || 0);
+            if (titleEl) titleEl.textContent = d.dishName || 'Dish Ratings';
+            if (subEl) {
+                subEl.textContent = count > 0
+                    ? `★ ${avg.toFixed(1)} / 5 (${count} ${count === 1 ? 'review' : 'reviews'})`
+                    : 'No diner ratings yet';
+            }
+            if (!bodyEl) return;
+
+            if (count === 0) {
+                bodyEl.innerHTML = `<p style="text-align:center;color:var(--text-muted);padding:18px 0;">No ratings recorded yet. Order and enjoy this dish at your table to leave the first rating!</p>`;
+                return;
+            }
+
+            const dist = d.distribution || {};
+            const distHtml = [5, 4, 3, 2, 1].map((star) => {
+                const cnt = Number(dist[star] ?? dist[String(star)] ?? 0);
+                const pct = count > 0 ? Math.round((cnt / count) * 100) : 0;
+                return `
+                    <div class="dish-dist-row">
+                        <span class="dish-dist-label">${star} ★</span>
+                        <div class="dish-dist-track"><div class="dish-dist-fill" style="width:${pct}%"></div></div>
+                        <span class="dish-dist-count">${cnt}</span>
+                    </div>
+                `;
+            }).join('');
+
+            const reviewsHtml = (d.reviews || []).slice(0, 10).map((r) => {
+                const stars = [1, 2, 3, 4, 5].map((n) =>
+                    `<span class="dish-rating-star ${n <= Number(r.rating || 0) ? 'is-filled' : ''}">★</span>`
+                ).join('');
+                return `
+                    <div class="dish-review-item">
+                        <div class="dish-review-item__top">
+                            <strong>${this.escapeHtml(r.authorName || 'Savora Diner')}${r.tableCode ? ` <small style="color:var(--text-muted);font-weight:600;">• Table ${this.escapeHtml(r.tableCode)}</small>` : ''}</strong>
+                            <span>${this.escapeHtml(r.createdAt || '')}</span>
+                        </div>
+                        <div class="dish-review-item__stars">${stars} <strong>${Number(r.rating || 0)}/5</strong></div>
+                        ${r.comment ? `<div class="dish-review-item__comment">${this.escapeHtml(r.comment)}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            bodyEl.innerHTML = `
+                <div class="dish-dist-box">${distHtml}</div>
+                <div class="dish-reviews-list">${reviewsHtml}</div>
+            `;
+        } catch (err) {
+            if (bodyEl) {
+                bodyEl.innerHTML = `<p style="text-align:center;color:#c62828;padding:18px 0;">${this.escapeHtml(err.message || 'Unable to load dish reviews.')}</p>`;
+            }
+        }
+    },
+
     scrollToHomeHash(hash, smooth = true) {
         if (!hash) return false;
         const target = document.querySelector(hash);
@@ -170,6 +293,23 @@ const SavoraApp = {
             };
             window.addEventListener('scroll', syncHeaderShadow, { passive: true });
             syncHeaderShadow();
+        }
+
+        const mobileToggle = document.getElementById('mobile-nav-toggle');
+        const mobileNav = document.getElementById('site-mobile-nav');
+        const closeMobileNav = () => {
+            if (!mobileNav || !mobileToggle) return;
+            mobileNav.classList.remove('is-mobile-open');
+            mobileToggle.setAttribute('aria-expanded', 'false');
+        };
+        if (mobileToggle && mobileNav) {
+            mobileToggle.addEventListener('click', () => {
+                const open = mobileNav.classList.toggle('is-mobile-open');
+                mobileToggle.setAttribute('aria-expanded', String(open));
+            });
+            mobileNav.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeMobileNav));
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMobileNav(); });
+            window.addEventListener('resize', () => { if (window.innerWidth > 900) closeMobileNav(); });
         }
 
         const navLinks = [...document.querySelectorAll('.header__nav a')];

@@ -238,7 +238,8 @@ public class AuthService {
     /**
      * Step 1: Validate account, enforce daily lock & 1-resend cycle limit + 20s cooldown, and email a 90s 6-digit OTP.
      */
-    @Transactional(noRollbackFor = {ForgotPasswordException.class, IllegalArgumentException.class, AppException.class})
+    // Rollback OTP nếu gửi email thất bại; chỉ giữ trạng thái khi gặp ForgotPasswordException (cooldown/khóa)
+    @Transactional(noRollbackFor = {ForgotPasswordException.class})
     public Map<String, Object> sendPasswordResetOtp(String rawEmail) {
         LocalDateTime now = LocalDateTime.now(clock);
         String email = normalizeEmail(rawEmail);
@@ -387,7 +388,8 @@ public class AuthService {
     }
 
     private User requireRecoverableUser(String email, LocalDateTime now) {
-        User user = userRepository.findByEmailIgnoreCase(email)
+        // Khóa ghi (PESSIMISTIC_WRITE) để chống race condition tăng số lần nhập sai OTP / gửi OTP song song
+        User user = userRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new IllegalArgumentException("No Savora account found with this email address."));
         if (user.getStatus() == UserStatus.LOCKED) {
             throw new AppException(ErrorCode.ACCOUNT_LOCKED);

@@ -90,6 +90,12 @@ public class StaffTableApiController {
         return ApiResponse.ok(msg, updated);
     }
 
+    @PostMapping("/tables/{tableCode}/payment-qr")
+    public ApiResponse<QrTableSessionResponse> generateTablePaymentQr(@PathVariable String tableCode) {
+        QrTableSessionResponse updated = qrOrderService.generateTablePaymentQr(tableCode);
+        return ApiResponse.ok("Generated 15-minute VietQR payment code for Table " + tableCode + ".", updated);
+    }
+
     @PostMapping("/tables/{tableCode}/checkout")
     public ApiResponse<QrTableSessionResponse> checkoutTableBill(
             @PathVariable String tableCode,

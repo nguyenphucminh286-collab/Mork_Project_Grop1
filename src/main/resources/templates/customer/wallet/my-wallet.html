@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Savora Wallet — VietQR Top-Up &amp; Ledger</title>
+    <script src="/assets/js/common/theme.js"></script>
+    <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
+    <link rel="stylesheet" href="/assets/css/public/home.css?v=4">
+    <style>
+        .wallet-split {
+            display: grid;
+            grid-template-columns: minmax(320px, 430px) minmax(0, 1fr);
+            gap: 22px;
+            align-items: start;
+        }
+        @media (max-width: 960px) {
+            .wallet-split { grid-template-columns: 1fr; }
+        }
+        .wallet-hero-card {
+            background: linear-gradient(145deg, #1b1511 0%, #2d1f16 58%, #5e2c18 100%);
+            color: #fff8f0;
+            border-radius: 18px;
+            padding: 22px;
+            border: 1px solid rgba(212, 163, 115, 0.45);
+            box-shadow: var(--shadow-lg);
+            margin-bottom: 18px;
+        }
+        .wallet-hero-chip {
+            display: inline-block;
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(243, 198, 143, 0.16);
+            border: 1px solid rgba(243, 198, 143, 0.4);
+            color: #f3c68f;
+        }
+        .wallet-hero-balance {
+            font-size: 2rem;
+            font-weight: 800;
+            margin-top: 6px;
+            color: #ffffff;
+        }
+        .wallet-hero-stats {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.14);
+            font-size: 0.76rem;
+        }
+        .wallet-hero-stats small {
+            display: block;
+            color: rgba(255, 248, 240, 0.7);
+            font-size: 0.7rem;
+        }
+        .wallet-hero-stats strong {
+            color: #f3c68f;
+            font-size: 0.85rem;
+        }
+        .wallet-preset-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .wallet-preset-btn {
+            padding: 7px 12px;
+            border-radius: 9px;
+            border: 1px solid var(--border-color);
+            background: var(--subtle-surface);
+            color: var(--text-main);
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .wallet-preset-btn.active,
+        .wallet-preset-btn:hover {
+            border-color: var(--primary-color);
+            background: rgba(184, 92, 56, 0.12);
+            color: var(--primary-color);
+        }
+        .wallet-qr-box {
+            margin-top: 16px;
+            padding: 16px;
+            border-radius: 14px;
+            border: 1.5px dashed var(--primary-color);
+            background: var(--subtle-surface);
+            text-align: center;
+        }
+        .wallet-qr-img-wrap {
+            width: 210px;
+            height: 210px;
+            margin: 12px auto;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .wallet-qr-img-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .wallet-qr-meta {
+            background: var(--bg-white);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 10px 12px;
+            text-align: left;
+            font-size: 0.82rem;
+            display: grid;
+            gap: 6px;
+            margin-top: 10px;
+        }
+        .wallet-qr-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .wallet-copy-btn {
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: var(--subtle-surface);
+            color: var(--text-main);
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .wallet-filter-bar {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .wallet-filter-btn {
+            padding: 6px 11px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--subtle-surface);
+            color: var(--text-main);
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .wallet-filter-btn.active {
+            background: var(--primary-color);
+            color: #ffffff;
+            border-color: var(--primary-color);
+        }
+        .wallet-table-wrap { overflow-x: auto; }
+        .wallet-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.84rem;
+        }
+        .wallet-table th {
+            text-align: left;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            padding: 10px 8px;
+            border-bottom: 1.5px solid var(--border-color);
+        }
+        .wallet-table td {
+            padding: 11px 8px;
+            border-bottom: 1px solid var(--border-color);
+            vertical-align: middle;
+        }
+        .w-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .w-pill--PENDING { background: rgba(237, 108, 2, 0.14); color: #b45309; }
+        .w-pill--APPROVED { background: rgba(46, 125, 50, 0.14); color: #2e7d32; }
+        .w-pill--REJECTED, .w-pill--EXPIRED { background: rgba(198, 40, 40, 0.14); color: #c62828; }
+        .w-pill--CANCELLED { background: rgba(110, 101, 95, 0.14); color: var(--text-muted); }
+    </style>
+</head>
+<body>
+<div th:replace="~{fragments/header :: siteHeader}"></div>
+
+<main class="pasgo-page">
+    <div class="container">
+        <nav class="pasgo-breadcrumb">
+            <a href="/home">Home</a>
+            <span>›</span>
+            <a href="/customer/reservations">My Bookings</a>
+            <span>›</span>
+            <strong>My Wallet</strong>
+        </nav>
+
+        <div class="wallet-split">
+            <!-- LEFT COLUMN: Balance Card + 15-Minute VietQR Top-Up Form -->
+            <div>
+                <div class="wallet-hero-card">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                        <div>
+                            <span class="wallet-hero-chip">SAVORA MEMBER WALLET</span>
+                            <div style="font-size:0.8rem;opacity:0.78;margin-top:10px;">Available Balance</div>
+                            <div class="wallet-hero-balance" id="wallet-balance-val">0 VND</div>
+                        </div>
+                        <div style="text-align:right;font-size:0.78rem;opacity:0.82;">
+                            Holder<br>
+                            <strong style="color:#fff;" th:text="${walletUser != null ? walletUser.firstName + ' ' + walletUser.lastName : session.fullName}">Customer</strong>
+                        </div>
+                    </div>
+                    <div class="wallet-hero-stats">
+                        <div>
+                            <small>Pending Top-Up</small>
+                            <strong id="wallet-pending-sum">0 VND</strong>
+                        </div>
+                        <div>
+                            <small>Total Approved</small>
+                            <strong id="wallet-approved-sum">0 VND</strong>
+                        </div>
+                        <div>
+                            <small>Held Deposits</small>
+                            <strong id="wallet-held-sum">0 VND</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <section class="pasgo-card">
+                    <div class="pasgo-card__header" style="margin-bottom:14px;">
+                        <div>
+                            <h2 class="pasgo-card__title" style="font-size:1.25rem;">Top Up via VietQR</h2>
+                            <p class="pasgo-card__subtitle" style="font-size:0.8rem;">
+                                QR payment codes expire automatically after <strong>15 minutes</strong> and require Admin verification.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div id="wallet-alert" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(198,40,40,0.1);color:#c62828;font-size:0.82rem;font-weight:700;"></div>
+
+                    <div class="pasgo-field">
+                        <label>Quick Select Amount</label>
+                        <div class="wallet-preset-row" id="wallet-preset-btns">
+                            <button type="button" class="wallet-preset-btn" data-amt="200000">200,000 đ</button>
+                            <button type="button" class="wallet-preset-btn active" data-amt="500000">500,000 đ</button>
+                            <button type="button" class="wallet-preset-btn" data-amt="1000000">1,000,000 đ</button>
+                            <button type="button" class="wallet-preset-btn" data-amt="2000000">2,000,000 đ</button>
+                        </div>
+                    </div>
+
+                    <div class="pasgo-field">
+                        <label for="wallet-topup-amount">Custom Amount (Min 50,000 VND)</label>
+                        <input type="number" id="wallet-topup-amount" class="pasgo-control" value="500000" min="50000" max="50000000" step="10000">
+                    </div>
+
+                    <button type="button" class="btn-pasgo-submit" id="btn-create-topup-qr">
+                        Generate 15-Minute VietQR Top-Up
+                    </button>
+
+                    <!-- Active VietQR Box -->
+                    <div id="wallet-active-qr-box" class="wallet-qr-box" style="display:none;">
+                        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;align-items:center;">
+                            <span class="w-pill w-pill--PENDING" id="wallet-qr-status-badge">VALID FOR 15 MINUTES</span>
+                            <span class="w-pill w-pill--EXPIRED" id="wallet-qr-countdown" style="font-variant-numeric:tabular-nums;">⏱ 15:00</span>
+                        </div>
+                        <div class="wallet-qr-img-wrap" id="wallet-qr-img-wrap"></div>
+                        <div style="font-size:1.25rem;font-weight:800;color:var(--primary-color);" id="wallet-qr-amount-text">0 VND</div>
+                        <div class="wallet-qr-meta">
+                            <div class="wallet-qr-row"><span>Bank:</span><strong id="wallet-qr-bank">MB Bank — NGUYEN THANH LONG</strong></div>
+                            <div class="wallet-qr-row">
+                                <span>Account No:</span>
+                                <span><strong id="wallet-qr-acct">68686888686888</strong> <button type="button" class="wallet-copy-btn" data-copy-target="wallet-qr-acct">Copy</button></span>
+                            </div>
+                            <div class="wallet-qr-row">
+                                <span>Transfer Ref (*):</span>
+                                <span><strong id="wallet-qr-ref" style="color:#c62828;">NAP-SAV-000000</strong> <button type="button" class="wallet-copy-btn" data-copy-target="wallet-qr-ref">Copy</button></span>
+                            </div>
+                        </div>
+                        <p style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;">
+                            Your wallet balance increases only after Admin verifies the transfer on MB Bank before the 15-minute code expires.
+                        </p>
+                        <button type="button" class="btn btn-primary" id="btn-wallet-confirm-sent" style="width:100%;margin-top:10px;background:#2e7d32;border-color:#2e7d32;">
+                            ✓ I Have Transferred → Notify Admin
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- RIGHT COLUMN: Wallet Ledger History -->
+            <section class="pasgo-card">
+                <div class="pasgo-card__header" style="flex-wrap:wrap;gap:12px;">
+                    <div>
+                        <h1 class="pasgo-card__title" style="font-size:1.45rem;">💳 Wallet Transaction Ledger</h1>
+                        <p class="pasgo-card__subtitle" style="font-size:0.84rem;">
+                            Track VietQR top-ups, booking deposit deductions, and 100% refunds from early cancellations.
+                        </p>
+                    </div>
+                    <div class="wallet-filter-bar" id="wallet-filter-bar">
+                        <button type="button" class="wallet-filter-btn active" data-wfilter="ALL">All</button>
+                        <button type="button" class="wallet-filter-btn" data-wfilter="PENDING">Pending</button>
+                        <button type="button" class="wallet-filter-btn" data-wfilter="APPROVED">Approved</button>
+                        <button type="button" class="wallet-filter-btn" data-wfilter="EXPIRED">Expired</button>
+                        <button type="button" class="wallet-filter-btn" data-wfilter="REJECTED">Rejected</button>
+                    </div>
+                </div>
+
+                <div class="wallet-table-wrap">
+                    <table class="wallet-table">
+                        <thead>
+                            <tr>
+                                <th>Ref Code</th>
+                                <th>Type</th>
+                                <th>Amount</th>
+                                <th>Balance After</th>
+                                <th>Status</th>
+                                <th>Details / Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="wallet-ledger-tbody">
+                            <tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">Loading wallet history...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<div id="home-toast" class="toast-notification"></div>
+<div th:replace="~{fragments/footer :: siteFooter}"></div>
+
+<script src="/assets/js/common/api.js?v=4"></script>
+<script src="/assets/js/customer/wallet.js?v=1"></script>
+</body>
+</html>

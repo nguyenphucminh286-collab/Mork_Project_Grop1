@@ -5,9 +5,9 @@
 -- triggers, indexes, and sample seed data for the entire team.
 -- =====================================================================
 
-DROP DATABASE IF EXISTS savora_db;
-CREATE DATABASE savora_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE savora_db;
+DROP DATABASE IF EXISTS savora_db_test;
+CREATE DATABASE savora_db_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE savora_db_test;
 
 -- ---------------------------------------------------------------------
 -- 1. Table: ROLES (Role-based access control: ADMIN, CUSTOMER, STAFF, CHEF)
@@ -38,6 +38,7 @@ CREATE TABLE users (
     otp_locked_until DATETIME NULL,
     otp_cycle_started_at DATETIME NULL,
     otp_cycle_send_count INT NOT NULL DEFAULT 0,
+    wallet_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -116,6 +117,7 @@ CREATE TABLE dish_images (
 CREATE TABLE dining_tables (
     table_id INT AUTO_INCREMENT PRIMARY KEY,
     table_code VARCHAR(30) NOT NULL UNIQUE, -- e.g. T1-B01, T2-B01, VIP-01
+    qr_token VARCHAR(64),
     table_name VARCHAR(100) NOT NULL,
     area VARCHAR(100) NOT NULL,             -- e.g. 1st Floor, 2nd Floor, VIP Zone
     capacity INT NOT NULL DEFAULT 4,
@@ -166,8 +168,13 @@ CREATE TABLE reservations (
     guest_count INT NOT NULL DEFAULT 2,     -- Total guests = adult_count + child_count
     special_request VARCHAR(500),
     cancel_reason VARCHAR(255),
+    deposit_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
+    deposit_status ENUM('NOT_REQUIRED', 'PENDING', 'PAID', 'APPLIED', 'REFUNDED', 'FORFEITED', 'FAILED') NOT NULL DEFAULT 'NOT_REQUIRED',
+    pre_order_total DECIMAL(12, 2) NOT NULL DEFAULT 0,
+    pre_order_summary VARCHAR(1000),
     status ENUM('PENDING', 'CONFIRMED', 'SEATED', 'COMPLETED', 'CANCELLED', 'NO_SHOW') NOT NULL DEFAULT 'PENDING',
     pending_expires_at DATETIME NULL,
+    customer_notified BOOLEAN NOT NULL DEFAULT FALSE,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_reservations_customer FOREIGN KEY (customer_id) REFERENCES users(user_id) ON DELETE SET NULL,
@@ -237,6 +244,7 @@ CREATE TABLE restaurant_orders (
     table_id INT,                           -- Always NULL if order_type = 'TAKEAWAY'
     reservation_id INT,
     voucher_id INT,
+    voucher_detached BOOLEAN NOT NULL DEFAULT FALSE,
     order_type ENUM('DINE_IN', 'TAKEAWAY', 'PRE_ORDER') NOT NULL DEFAULT 'DINE_IN',
     subtotal_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
     discount_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
@@ -244,6 +252,8 @@ CREATE TABLE restaurant_orders (
     total_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
     status ENUM('OPEN', 'PREPARING', 'SERVED', 'PAID', 'CLOSED', 'CANCELLED') NOT NULL DEFAULT 'OPEN',
     note VARCHAR(500),
+    payment_qr_amount DECIMAL(12, 2) NULL,
+    payment_qr_expires_at DATETIME NULL,
     closed_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -285,6 +295,7 @@ CREATE TABLE order_items (
     order_item_id INT AUTO_INCREMENT PRIMARY KEY,
     order_id INT NOT NULL,
     dish_id INT NOT NULL,
+    dish_name_snapshot VARCHAR(200),
     quantity INT NOT NULL DEFAULT 1,
     unit_price DECIMAL(12, 2) NOT NULL,
     note VARCHAR(255),
@@ -300,31 +311,92 @@ CREATE TABLE order_items (
 -- ---------------------------------------------------------------------
 CREATE TABLE payments (
     payment_id INT AUTO_INCREMENT PRIMARY KEY,
-    order_id INT NOT NULL UNIQUE,
-    payment_method ENUM('CASH', 'BANK_TRANSFER', 'VN_PAY', 'CARD') NOT NULL DEFAULT 'CASH',
-    payment_status ENUM('UNPAID', 'PAID', 'REFUNDED') NOT NULL DEFAULT 'UNPAID',
+    order_id INT NULL,
+    reservation_id INT NULL,
+    payment_purpose ENUM('DEPOSIT', 'SETTLEMENT', 'REFUND') NOT NULL DEFAULT 'SETTLEMENT',
+    payment_method ENUM('CASH', 'BANK_TRANSFER', 'WALLET', 'VN_PAY', 'CARD') NOT NULL DEFAULT 'CASH',
+    payment_status ENUM('UNPAID', 'PAID', 'FAILED', 'REFUNDED') NOT NULL DEFAULT 'UNPAID',
     paid_amount DECIMAL(12, 2) NOT NULL,
     transaction_ref VARCHAR(100),
     paid_at DATETIME,
     cashier_id INT,
     CONSTRAINT fk_payments_order FOREIGN KEY (order_id) REFERENCES restaurant_orders(order_id) ON DELETE CASCADE,
-    CONSTRAINT fk_payments_cashier FOREIGN KEY (cashier_id) REFERENCES users(user_id) ON DELETE SET NULL
+    CONSTRAINT fk_payments_reservation FOREIGN KEY (reservation_id) REFERENCES reservations(reservation_id) ON DELETE SET NULL,
+    CONSTRAINT fk_payments_cashier FOREIGN KEY (cashier_id) REFERENCES users(user_id) ON DELETE SET NULL,
+    INDEX idx_payments_order (order_id),
+    INDEX idx_payments_reservation (reservation_id)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 14. Table: REVIEWS (Customer ratings & feedback)
+-- 13B. Table: WALLET_TRANSACTIONS (Customer Prepaid Wallet & 15m VietQR Top-Up Ledger)
+-- ---------------------------------------------------------------------
+CREATE TABLE wallet_transactions (
+    tx_id INT AUTO_INCREMENT PRIMARY KEY,
+    tx_code VARCHAR(50) NOT NULL UNIQUE,
+    user_id INT NOT NULL,
+    tx_type ENUM('TOPUP', 'DEPOSIT_HOLD', 'DEPOSIT_REFUND') NOT NULL,
+    payment_method ENUM('CASH', 'BANK_TRANSFER', 'WALLET', 'VN_PAY', 'CARD') NOT NULL DEFAULT 'BANK_TRANSFER',
+    amount DECIMAL(12, 2) NOT NULL,
+    balance_before DECIMAL(12, 2) NULL,
+    balance_after DECIMAL(12, 2) NULL,
+    status ENUM('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED') NOT NULL DEFAULT 'PENDING',
+    expires_at DATETIME NULL,
+    customer_notified BOOLEAN NOT NULL DEFAULT FALSE,
+    transfer_note VARCHAR(500),
+    reject_reason VARCHAR(255),
+    reservation_id INT NULL,
+    approved_by INT NULL,
+    approved_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_wallet_tx_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_wallet_tx_reservation FOREIGN KEY (reservation_id) REFERENCES reservations(reservation_id) ON DELETE SET NULL,
+    CONSTRAINT fk_wallet_tx_approver FOREIGN KEY (approved_by) REFERENCES users(user_id) ON DELETE SET NULL,
+    INDEX idx_wallet_tx_user (user_id, created_at),
+    INDEX idx_wallet_tx_status (status, expires_at)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 13C. Table: BANK_WEBHOOK_LOGS (SePay Auto-Reconciliation & Idempotency Audit)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS bank_webhook_logs (
+    log_id INT AUTO_INCREMENT PRIMARY KEY,
+    provider VARCHAR(32) NOT NULL DEFAULT 'SEPAY',
+    sepay_tx_id BIGINT NULL UNIQUE,
+    reference_code VARCHAR(120),
+    gateway VARCHAR(80),
+    account_number VARCHAR(64),
+    transfer_type VARCHAR(20),
+    transfer_amount DECIMAL(12, 2),
+    payment_code VARCHAR(80),
+    content TEXT,
+    match_status VARCHAR(40) NOT NULL,
+    note VARCHAR(500),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_bank_webhook_created (created_at),
+    INDEX idx_bank_webhook_code (payment_code)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 14. Table: REVIEWS (Customer & Table QR 1-tap dish ratings)
 -- ---------------------------------------------------------------------
 CREATE TABLE reviews (
     review_id INT AUTO_INCREMENT PRIMARY KEY,
-    customer_id INT NOT NULL,
+    customer_id INT NULL,
     dish_id INT,
     order_id INT,
+    order_item_id INT NULL,
+    table_code VARCHAR(30) NULL,
     rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
     comment TEXT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_reviews_customer FOREIGN KEY (customer_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT uk_reviews_order_item UNIQUE (order_item_id),
+    CONSTRAINT fk_reviews_customer FOREIGN KEY (customer_id) REFERENCES users(user_id) ON DELETE SET NULL,
     CONSTRAINT fk_reviews_dish FOREIGN KEY (dish_id) REFERENCES dishes(dish_id) ON DELETE SET NULL,
-    CONSTRAINT fk_reviews_order FOREIGN KEY (order_id) REFERENCES restaurant_orders(order_id) ON DELETE SET NULL
+    CONSTRAINT fk_reviews_order FOREIGN KEY (order_id) REFERENCES restaurant_orders(order_id) ON DELETE SET NULL,
+    CONSTRAINT fk_reviews_order_item FOREIGN KEY (order_item_id) REFERENCES order_items(order_item_id) ON DELETE SET NULL,
+    INDEX idx_reviews_dish (dish_id)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -367,6 +439,41 @@ CREATE TABLE guest_feedback (
     INDEX idx_feedback_status (status, submitted_at)
 ) ENGINE=InnoDB;
 
+-- ---------------------------------------------------------------------
+-- 17. Table: AI_CHAT_CONFIG (Dynamic Gemini API settings managed by Admin)
+-- ---------------------------------------------------------------------
+CREATE TABLE ai_chat_config (
+    config_id INT AUTO_INCREMENT PRIMARY KEY,
+    provider VARCHAR(30) NOT NULL DEFAULT 'GEMINI',
+    api_token VARCHAR(512),
+    model_name VARCHAR(100) NOT NULL DEFAULT 'gemini-3.8-flash',
+    ai_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    temperature DOUBLE NOT NULL DEFAULT 0.7,
+    max_output_tokens INT NOT NULL DEFAULT 2048,
+    custom_system_prompt TEXT,
+    updated_by VARCHAR(150),
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 18. Table: AI_CHAT_USAGE_LOGS (AI Concierge token & latency telemetry)
+-- ---------------------------------------------------------------------
+CREATE TABLE ai_chat_usage_logs (
+    log_id INT AUTO_INCREMENT PRIMARY KEY,
+    provider VARCHAR(30) NOT NULL,
+    model_name VARCHAR(100),
+    status VARCHAR(30) NOT NULL,
+    prompt_tokens INT NOT NULL DEFAULT 0,
+    output_tokens INT NOT NULL DEFAULT 0,
+    total_tokens INT NOT NULL DEFAULT 0,
+    latency_ms BIGINT,
+    user_message_preview VARCHAR(255),
+    error_message VARCHAR(500),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ai_usage_created (created_at),
+    INDEX idx_ai_usage_status (status, created_at)
+) ENGINE=InnoDB;
+
 -- SAMPLE SEED DATA (READY FOR IMMEDIATE TESTING BY ALL TEAM MEMBERS)
 -- =====================================================================
 
@@ -406,18 +513,31 @@ INSERT INTO dishes (dish_id, category_id, dish_name, description, price, discoun
 (4, 2, 'Oven-Baked Spiny Lobster with Mozzarella', 'Whole fresh spiny lobster baked with aged Parmigiano-Reggiano, melted mozzarella, and garlic herb butter.', 690000, 650000, 'https://images.unsplash.com/photo-1559737558-2f5a35f4523b?w=600', TRUE, 25, 'AVAILABLE'),
 (5, 3, 'Savora Royal Seafood Hotpot Set', 'Aromatic lemongrass broth accompanied by tiger prawns, squid, octopus, Manila clams, and wild mushrooms.', 450000, NULL, 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=600', TRUE, 15, 'AVAILABLE'),
 (6, 4, 'Belgian Molten Chocolate Lava Cake & Gelato', 'Warm 70% dark Belgian chocolate fondant with a liquid ganache center, paired with Madagascar vanilla gelato.', 89000, NULL, 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=600', FALSE, 12, 'AVAILABLE'),
-(7, 5, 'Savora Signature Peach, Orange & Lemongrass Brew', 'Cold-brewed artisanal black tea infused with crisp white peach slices, Valencia orange, and fresh lemongrass.', 65000, NULL, 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=600', FALSE, 5, 'AVAILABLE');
+(7, 5, 'Savora Signature Peach, Orange & Lemongrass Brew', 'Cold-brewed artisanal black tea infused with crisp white peach slices, Valencia orange, and fresh lemongrass.', 65000, NULL, 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=600', FALSE, 5, 'AVAILABLE'),
+(8, 2, 'Japanese Kobe A5 Wagyu Striploin (250g)', 'Authentic BMS-11 Hyogo Japanese Kobe A5 Wagyu striploin seared to perfection, served with 24K gold leaf accent, roasted bone marrow, and black truffle jus.', 3850000, 3490000, '/assets/images/dishes/kobe-a5-wagyu.jpg', TRUE, 20, 'AVAILABLE'),
+(9, 3, 'Savora Royal Wagyu Beef Pho (Phở Bò Wagyu)', '24-hour roasted Wagyu bone & star anise consommé poured table-side over silky artisanal pho noodles, torched Japanese A5 Wagyu ribeye slices, and poached organic egg yolk.', 680000, 590000, '/assets/images/dishes/wagyu-pho.jpg', TRUE, 15, 'AVAILABLE'),
+(10, 1, 'Imperial Beluga Caviar & Buckwheat Blini (30g)', '30g sustainably harvested Imperial Beluga caviar presented in a mother-of-pearl bowl over crushed ice with warm buckwheat blinis, crème fraîche, and gold-plated spoons.', 4200000, NULL, '/assets/images/dishes/beluga-caviar.jpg', TRUE, 10, 'AVAILABLE'),
+(11, 1, 'Pan-Seared French Rougié Foie Gras & Fig Compote', 'Caramelized French Rougié duck foie gras medallions served on toasted truffle brioche with caramelized black fig compote and aged Tawny Port glaze.', 790000, 720000, '/assets/images/dishes/foie-gras.jpg', TRUE, 12, 'AVAILABLE'),
+(12, 1, 'Bluefin Tuna Otoro Tartare & Périgord Black Truffle', 'Hand-diced Japanese Hon-Maguro Otoro belly dressed in aged yuzu ponzu and olive oil, finished with freshly shaved Périgord black truffle and crispy nori.', 950000, NULL, '/assets/images/dishes/otoro-tartare.jpg', TRUE, 12, 'AVAILABLE'),
+(13, 2, 'Steamed Alaskan Red King Crab Legs (800g)', 'Sweet wild-caught Alaskan Red King Crab legs steamed table-side and glazed with vintage Champagne saffron butter, charred Amalfi lemon, and tarragon.', 3200000, 2950000, '/assets/images/dishes/king-crab.jpg', TRUE, 25, 'AVAILABLE'),
+(14, 2, 'Herb-Crusted New Zealand Rack of Lamb', 'Pasture-raised Te Mana New Zealand lamb rack roasted with Dijon herb crust, served medium-rare alongside roasted garlic confit and rosemary veal demi-glace.', 880000, NULL, '/assets/images/dishes/lamb-rack.jpg', FALSE, 22, 'AVAILABLE'),
+(15, 3, 'Charcoal-Grilled Miyazaki A5 Wagyu Ribeye (300g)', 'Prize-winning Miyazaki A5 Wagyu ribeye grilled over Kishu Binchotan white charcoal, accompanied by Maldon sea salt flakes, fresh wasabi, and crispy garlic chips.', 3450000, 3150000, '/assets/images/dishes/miyazaki-ribeye.jpg', TRUE, 18, 'AVAILABLE'),
+(16, 3, 'Braised South African Abalone Imperial Hotpot', 'Whole South African abalone braised slowly with cordyceps, sea cucumber, dry matsutake mushrooms, and golden saffron collagen broth.', 2450000, 2200000, '/assets/images/dishes/abalone-hotpot.jpg', TRUE, 25, 'AVAILABLE'),
+(17, 4, '24K Gold Leaf Valrhona Chocolate Mille-Feuille', 'Crisp caramelized inverted puff pastry layered with Guanaja 70% dark Valrhona chocolate ganache, Piedmont hazelnut praline cream, and edible 24K gold leaf.', 390000, NULL, 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=900&q=80', TRUE, 10, 'AVAILABLE'),
+(18, 5, 'Château Margaux Pavillon Rouge Bordeaux (750ml)', 'Premier Grand Cru estate second wine from Margaux, Bordeaux featuring velvety blackcurrant, cedarwood, violet aromatics, and an opulent silky finish.', 6800000, 6200000, '/assets/images/dishes/bordeaux-wine.jpg', TRUE, 5, 'AVAILABLE'),
+(19, 5, 'Dom Pérignon Vintage Brut Champagne (750ml)', 'Iconic prestige cuvée vintage Champagne crafted in Hautvillers, bursting with brioche, white blossom, citrus zest, and remarkably fine persistent bubbles.', 7900000, NULL, '/assets/images/dishes/vintage-champagne.jpg', TRUE, 5, 'AVAILABLE'),
+(20, 5, 'San Pellegrino Sparkling Fine Mineral Water (750ml)', 'Imported Italian sparkling natural mineral water from the foothills of the Alps near Bergamo, prized by sommeliers for delicate effervescence alongside Wagyu and caviar.', 185000, NULL, '/assets/images/dishes/sparkling-mineral-water.jpg', FALSE, 3, 'AVAILABLE');
 
 -- 5. Dining Tables (8 tables covering all 5 operational statuses)
-INSERT INTO dining_tables (table_id, table_code, table_name, area, capacity, status, note) VALUES
-(1, 'T1-B01', 'Table 01 — Window Side', '1st Floor', 2, 'AVAILABLE', 'Romantic window-side table for two'),
-(2, 'T1-B02', 'Table 02 — Main Hall', '1st Floor', 4, 'AVAILABLE', 'Standard family booth (4 seats)'),
-(3, 'T1-B03', 'Table 03 — Main Hall', '1st Floor', 4, 'OCCUPIED', 'Active dine-in order in progress'),
-(4, 'T1-B04', 'Table 04 — Main Hall', '1st Floor', 4, 'CLEANING', 'Guests departed — staff sanitizing table'),
-(5, 'T2-B01', 'Table 01 — Garden Terrace', '2nd Floor', 6, 'RESERVED', 'Reserved for evening dining slot'),
-(6, 'T2-B02', 'Table 02 — Garden Terrace', '2nd Floor', 8, 'AVAILABLE', 'Spacious group dining table overlooking terrace'),
-(7, 'VIP-01', 'VIP Lotus Private Suite', 'VIP Zone', 12, 'AVAILABLE', 'Private suite with projector & sound system'),
-(8, 'VIP-02', 'VIP Royal Banquet Room', 'VIP Zone', 16, 'MAINTENANCE', 'Scheduled air-conditioning maintenance');
+INSERT INTO dining_tables (table_id, table_code, qr_token, table_name, area, capacity, status, note) VALUES
+(1, 'T1-B01', REPLACE(UUID(), '-', ''), 'Table 01 — Window Side', '1st Floor', 2, 'AVAILABLE', 'Romantic window-side table for two'),
+(2, 'T1-B02', REPLACE(UUID(), '-', ''), 'Table 02 — Main Hall', '1st Floor', 4, 'AVAILABLE', 'Standard family booth (4 seats)'),
+(3, 'T1-B03', REPLACE(UUID(), '-', ''), 'Table 03 — Main Hall', '1st Floor', 4, 'OCCUPIED', 'Active dine-in order in progress'),
+(4, 'T1-B04', REPLACE(UUID(), '-', ''), 'Table 04 — Main Hall', '1st Floor', 4, 'CLEANING', 'Guests departed — staff sanitizing table'),
+(5, 'T2-B01', REPLACE(UUID(), '-', ''), 'Table 01 — Garden Terrace', '2nd Floor', 6, 'RESERVED', 'Reserved for evening dining slot'),
+(6, 'T2-B02', REPLACE(UUID(), '-', ''), 'Table 02 — Garden Terrace', '2nd Floor', 8, 'AVAILABLE', 'Spacious group dining table overlooking terrace'),
+(7, 'VIP-01', REPLACE(UUID(), '-', ''), 'VIP Lotus Private Suite', 'VIP Zone', 12, 'AVAILABLE', 'Private suite with projector & sound system'),
+(8, 'VIP-02', REPLACE(UUID(), '-', ''), 'VIP Royal Banquet Room', 'VIP Zone', 16, 'MAINTENANCE', 'Scheduled air-conditioning maintenance');
 
 -- 6. Vouchers (PasGo-style booking & bill promotions)
 INSERT INTO vouchers (voucher_id, voucher_code, description, discount_percent, max_discount_amount, min_order_value, quantity, start_date, end_date, status) VALUES

@@ -108,9 +108,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const renderWelcomeMessage = () => {
         appendMessage(
             'bot',
-            '👋 Welcome to **Savora AI**!\nI am dedicated exclusively to **Savora Restaurant’s website** (signature menu, dish prices, live table availability, online reservations, vouchers, QR ordering, and contact/feedback).\n\nHow can I help you with Savora today?',
+            '👋 Welcome to **Savora AI**!\nI am dedicated exclusively to **Savora Restaurant’s website** (menu & prices, live tables, pre-order menu & booking deposits, Savora Wallet VietQR top-up, Table QR ordering & 1–5★ dish ratings, VietQR/Cash payments, vouchers, OTP password reset, and feedback).\n\nHow can I help you with Savora today?',
             [
                 { label: '🪑 Book a Table', url: '/home#tables-section' },
+                { label: '💳 Savora Wallet', url: '/customer/wallet' },
                 { label: '🍽️ Signature Menu', url: '/home#menu' },
                 { label: '🎁 Voucher Deals', url: '/home#deals' },
                 { label: '✉️ Contact & Feedback', url: '/contact' }
@@ -141,6 +142,73 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const clientFallbackReply = (question) => {
         const lower = question.toLowerCase();
+        const isVi = /[^\x00-\x7F]/.test(question) || /(anh|em|nạp|ví|cọc|món|bàn|thanh toán|đánh giá|quên mật khẩu)/i.test(lower);
+
+        if (/(wallet|savora wallet|top\s?-?up|topup|nạp ví|nạp tiền|nạp vào ví|vào ví|số dư)/i.test(lower)
+            && !/(hoàn tiền|hoàn cọc|hủy bàn|refund)/i.test(lower)) {
+            return {
+                blocked: false,
+                answer: isVi
+                    ? '💳 **Cách Nạp Ví Savora (`/customer/wallet`):**\n1. Đăng nhập → mở `/customer/wallet` hoặc bấm **Top Up QR →** trong form đặt bàn.\n2. Nhập **50,000 – 50,000,000 VND** để tạo **VietQR MBBank** (`68686888686888` – **NGUYEN THANH LONG**, hiệu lực **15 phút**).\n3. Chuyển khoản & bấm **"I\'ve Sent Transfer"** để Admin duyệt cộng số dư ngay.'
+                    : '💳 **Savora Wallet Top-Up (`/customer/wallet`):**\n1. Sign in → open `/customer/wallet` or click **Top Up QR →**.\n2. Enter **50,000 – 50,000,000 VND** for a 15-min **MBBank VietQR** (`68686888686888` – **NGUYEN THANH LONG**).\n3. Transfer & click **"I\'ve Sent Transfer"** for Admin verification.',
+                links: [
+                    { label: '💳 Savora Wallet & Top Up', url: '/customer/wallet' },
+                    { label: '🪑 Book a Table', url: '/home#tables-section' }
+                ]
+            };
+        }
+
+        if (/(đặt cọc|tiền cọc|\bcọc\b|deposit|pre-?order|đặt món trước|hoàn tiền|hoàn cọc|refund|hủy bàn|đến sớm|early check-?in)/i.test(lower)) {
+            return {
+                blocked: false,
+                answer: isVi
+                    ? '🧾 **Đặt Cọc, Đặt Món Trước & Hoàn Tiền:**\n• Bàn **VIP Zone** hoặc nhóm **≥ 6 khách** cọc **200,000 VND**; món đặt trước qua **Browse & Select Dishes from Menu** cọc **50%**.\n• Thanh toán qua **Savora Wallet** *(duyệt ngay)* hoặc **VietQR (15 phút)**.\n• Hủy **≥ 2 giờ** trước giờ hẹn được **hoàn 100% về Ví Savora**; có thể **check-in sớm tối đa 120 phút**.'
+                    : '🧾 **Deposits, Pre-Order Menu & Refunds:**\n• **200,000 VND** hold for VIP / `≥ 6` guests; **50% dish deposit** when selecting pre-order dishes via **Browse & Select Dishes from Menu**.\n• Pay via **Savora Wallet** *(instant)* or **VietQR (15m Hold)**.\n• Cancel **≥ 2 hours** prior for a **100% Wallet refund**; check in up to **120 mins early**.',
+                links: [
+                    { label: '🪑 Book & Pre-Order', url: '/home#tables-section' },
+                    { label: '💳 Savora Wallet', url: '/customer/wallet' }
+                ]
+            };
+        }
+
+        if (/(đánh giá|chấm sao|rating|rate dish|review|mấy sao|5 sao)/i.test(lower)) {
+            return {
+                blocked: false,
+                answer: isVi
+                    ? '⭐ **Đánh Giá Món 1–5★ Trên Table QR:**\nMón đã chuyển trạng thái **SERVED** trên `/qr/table/{tableCode}?token=...` sẽ mở nút **chấm 1–5★ không cần đăng nhập**, đồng bộ ngay lên thực đơn `/home#menu`.'
+                    : '⭐ **Instant 1–5★ Dish Rating on Table QR:**\nOnce a dish becomes **SERVED** on `/qr/table/{tableCode}?token=...`, guests can submit **1–5★ ratings without signing in**, synced live to `/home#menu`.',
+                links: [
+                    { label: '🍽️ View Menu & Ratings', url: '/home#menu' },
+                    { label: '🪑 Book a Table', url: '/home#tables-section' }
+                ]
+            };
+        }
+
+        if (/(card|thẻ|vnpay|vietqr|cash|tiền mặt|thanh toán|payment|qr|kitchen|bill|invoice)/i.test(lower)) {
+            return {
+                blocked: false,
+                answer: isVi
+                    ? '📱 **Table QR & Thanh Toán Tại Bàn:**\n• Hóa đơn tại bàn **CHỈ hỗ trợ VietQR MBBank (15 phút)** và **Tiền mặt (Cash)** — không hỗ trợ Thẻ hay VNPay.\n• Quét Table QR (`/qr/table/{tableCode}?token=...`) để gọi món thẳng xuống bếp & theo dõi **PENDING → COOKING → READY → SERVED**.'
+                    : '📱 **Table QR & Checkout Methods:**\n• Final dine-in bills accept **ONLY VietQR Bank Transfer (15m QR)** and **Cash Payment** — **Card / VNPay** are not accepted.\n• Scan physical Table QR (`/qr/table/{tableCode}?token=...`) to order live to Kitchen.',
+                links: [
+                    { label: '🍽️ Signature Menu', url: '/home#menu' },
+                    { label: '🪑 Book a Table', url: '/home#tables-section' }
+                ]
+            };
+        }
+
+        if (/(quên mật khẩu|forgot password|reset password|otp)/i.test(lower)) {
+            return {
+                blocked: false,
+                answer: isVi
+                    ? '🔑 **Khôi Phục Mật Khẩu OTP (`/forgot-password`):** Nhập email để nhận mã OTP 6 số (hiệu lực **90 giây**, gửi lại sau **20 giây**).'
+                    : '🔑 **Password Reset OTP (`/forgot-password`):** Enter your email to receive a 6-digit OTP (**90s** validity, **20s** cooldown).',
+                links: [
+                    { label: '🔑 Reset Password (OTP)', url: '/forgot-password' },
+                    { label: '🔐 Sign In', url: '/login' }
+                ]
+            };
+        }
 
         if (/(voucher|deal|discount|promo|offer|khuyến mãi|giảm giá)/i.test(lower)) {
             return {
@@ -156,9 +224,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (/(table|seat|available|floor|vip|terrace|zone|capacity|book|reserve|reservation|bàn|đặt bàn)/i.test(lower)) {
             return {
                 blocked: false,
-                answer: '🪑 **Savora Online Table Booking & Floor Map:**\n• **3 Dining Zones:** 1st Floor (Main Hall), 2nd Floor (Garden Terrace), and VIP Private Suites.\n• **Booking Hours:** 10:30 – 21:00 daily (120 mins dining + 10 mins cleaning turnaround).',
+                answer: '🪑 **Savora Online Table Booking & Floor Map:**\n• **3 Dining Zones:** 1st Floor (Main Hall), 2nd Floor (Garden Terrace), and VIP Private Suites.\n• **Booking Hours:** 10:30 – 21:00 daily (120 mins dining + 10 mins cleaning turnaround). Pre-order dishes & pay deposits via Wallet or VietQR.',
                 links: [
                     { label: '🪑 Live Floor Map & Booking', url: '/home#tables-section' },
+                    { label: '💳 Savora Wallet', url: '/customer/wallet' },
                     { label: '📅 My Table Bookings', url: '/customer/reservations' }
                 ]
             };
@@ -170,7 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 answer: '🍽️ **Savora Chef’s Signature Menu:**\n• **Pan-Seared Norwegian Salmon Salad** — 149,000 VND *(★ Signature)*\n• **Lava-Stone Grilled Australian Tenderloin (250g)** — 389,000 VND *(★ Signature)*\n• **Oven-Baked Spiny Lobster with Mozzarella** — 650,000 VND *(★ Signature)*\n• **Savora Royal Seafood Hotpot Set** — 450,000 VND *(★ Signature)*',
                 links: [
                     { label: '🍽️ Browse Full Menu', url: '/home#menu' },
-                    { label: '🪑 Reserve a Table', url: '/home#tables-section' }
+                    { label: '🪑 Reserve & Pre-Order', url: '/home#tables-section' }
                 ]
             };
         }
@@ -188,10 +257,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         return {
             blocked: true,
-            answer: '🚫 **Out-of-Scope Question**\nI only answer questions related to the **Savora Restaurant website** (menu, tables, reservations, vouchers, QR ordering, and contact/feedback).',
+            answer: '🚫 **Out-of-Scope Question**\nI only answer questions related to the **Savora Restaurant website** (menu, tables, reservations & pre-order deposits, Savora Wallet, vouchers, QR ordering & 1–5★ dish ratings, VietQR/Cash payments, and contact/feedback).',
             links: [
                 { label: '🍽️ Signature Menu', url: '/home#menu' },
                 { label: '🪑 Book a Table', url: '/home#tables-section' },
+                { label: '💳 Savora Wallet', url: '/customer/wallet' },
                 { label: '🎁 Voucher Deals', url: '/home#deals' },
                 { label: '✉️ Contact & Feedback', url: '/contact' }
             ]

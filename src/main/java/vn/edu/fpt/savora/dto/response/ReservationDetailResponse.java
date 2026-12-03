@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -32,5 +34,14 @@ public class ReservationDetailResponse {
     private String specialRequest;
     private String status;
     private String cancelReason;
+    private BigDecimal depositAmount;
+    private String depositStatus;
+    private BigDecimal preOrderTotal;
+    private String preOrderSummary;
+    private String depositPolicyNote;
+    private String depositPaymentMethod;
+    private String depositExpiresAt;
+    private Long depositExpiresInSeconds;
+    private Boolean customerNotified;
     private String createdAt;
 }

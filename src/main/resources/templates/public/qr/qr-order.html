@@ -6,12 +6,18 @@
     <title>Table QR Digital Menu &amp; Ordering — Savora Fine Dining</title>
     <script src="/assets/js/common/theme.js"></script>
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
-    <link rel="stylesheet" href="/assets/css/public/home.css?v=6">
-    <link rel="stylesheet" href="/assets/css/public/qr-order.css?v=4">
+    <link rel="stylesheet" href="/assets/css/public/home.css?v=8">
+    <link rel="stylesheet" href="/assets/css/public/qr-order.css?v=5">
 </head>
-<body th:data-initial-table="${initialTableCode != null ? initialTableCode : 'T1-B01'}">
+<body th:data-initial-table="${initialTableCode != null ? initialTableCode : 'T1-B01'}"
+      th:data-qr-token="${initialQrToken != null ? initialQrToken : ''}">
     <main class="qr-page">
         <div class="container">
+            <div th:if="${qrAccessError != null}"
+                 id="qr-access-error-banner"
+                 style="margin-bottom: 14px; padding: 12px 16px; border-radius: 10px; background: #fff1f0; border: 1px solid #ffa39e; color: #cf1322; font-size: 0.9rem; font-weight: 600;">
+                ⚠️ <span th:text="${qrAccessError}">Invalid or missing table QR token.</span>
+            </div>
             <!-- 1. Table QR Session Banner (Locked to Scanned Table) -->
             <section class="qr-banner">
                 <div class="qr-banner__left">
@@ -25,10 +31,11 @@
                                   th:text="${tableSession != null ? (tableSession.tableCode + ' — ' + tableSession.tableName) : initialTableCode}">
                                 T1-B01 — Table 01 Window Side
                             </span>
-                            <span class="table-status-badge badge-status-AVAILABLE"
+                            <span class="table-status-badge"
                                   id="qr-table-status"
-                                  th:text="${tableSession != null ? tableSession.tableStatus : 'AVAILABLE'}">
-                                AVAILABLE
+                                  th:classappend="${tableSession != null ? ' badge-status-' + tableSession.tableStatus : ' badge-status-MAINTENANCE'}"
+                                  th:text="${tableSession != null ? tableSession.tableStatus : 'QR LOCKED'}">
+                                QR LOCKED
                             </span>
                         </div>
                         <div class="qr-table-meta">
@@ -55,7 +62,7 @@
                             <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
                         </svg>
                     </button>
-                    <button type="button" class="btn btn-outline" id="btn-show-qr-modal" style="padding: 8px 14px; font-size: 0.82rem;">
+                    <button type="button" class="btn btn-outline" id="btn-show-qr-modal" th:if="${qrAccessError == null}" style="padding: 8px 14px; font-size: 0.82rem;">
                         📱 Show Table QR Code
                     </button>
                 </div>
@@ -168,7 +175,7 @@
     <!-- Shared Footer -->
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
-    <script src="/assets/js/common/api.js?v=4"></script>
-    <script src="/assets/js/public/qr-order.js?v=7"></script>
+    <script src="/assets/js/common/api.js?v=5"></script>
+    <script src="/assets/js/public/qr-order.js?v=9"></script>
 </body>
 </html>

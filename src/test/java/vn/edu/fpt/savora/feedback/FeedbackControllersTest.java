@@ -18,6 +18,8 @@ import vn.edu.fpt.savora.exception.GlobalExceptionHandler;
 import vn.edu.fpt.savora.service.AdminPortalService;
 import vn.edu.fpt.savora.service.CloudinaryUploadService;
 import vn.edu.fpt.savora.service.FeedbackService;
+import vn.edu.fpt.savora.service.ReservationService;
+import vn.edu.fpt.savora.service.WalletService;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,6 +40,10 @@ class FeedbackControllersTest {
     private AdminPortalService adminPortalService;
     @Mock
     private CloudinaryUploadService cloudinaryUploadService;
+    @Mock
+    private WalletService walletService;
+    @Mock
+    private ReservationService reservationService;
 
     private MockMvc mockMvc;
 
@@ -46,7 +52,7 @@ class FeedbackControllersTest {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(
                         new PublicFeedbackApiController(feedbackService),
-                        new AdminApiController(adminPortalService, cloudinaryUploadService, feedbackService),
+                        new AdminApiController(adminPortalService, cloudinaryUploadService, feedbackService, walletService, reservationService),
                         new CustomerFeedbackApiController(feedbackService)
                 )
                 .setControllerAdvice(new GlobalExceptionHandler())

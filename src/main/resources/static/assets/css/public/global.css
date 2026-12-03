@@ -215,6 +215,19 @@ img {
     gap: 14px;
 }
 
+.header__menu-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-white);
+    color: var(--text-main);
+    cursor: pointer;
+}
+
 .theme-toggle {
     display: inline-flex;
     align-items: center;
@@ -579,8 +592,27 @@ img {
         justify-content: center;
         text-align: center;
     }
+    .header__menu-btn {
+        display: inline-flex;
+    }
     .header__nav {
         display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: var(--bg-white);
+        border-bottom: 1px solid var(--border-color);
+        box-shadow: var(--shadow-lg);
+        padding: 14px 20px;
+        z-index: 2200;
+    }
+    .header__nav.is-mobile-open {
+        display: block;
+    }
+    .header__nav ul {
+        flex-direction: column;
+        gap: 12px;
     }
     .footer__inner {
         grid-template-columns: 1fr 1fr;
