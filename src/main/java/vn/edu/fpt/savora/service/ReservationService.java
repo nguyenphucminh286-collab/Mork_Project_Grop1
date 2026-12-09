@@ -44,6 +44,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -112,9 +113,19 @@ public class ReservationService {
 
     @Transactional(readOnly = true)
     public List<DishResponse> getAvailableDishesFromDb() {
+        return getPublicMenuDishes(false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DishResponse> getPublicMenuDishes(boolean includeSoldOut) {
         Map<Integer, DishReviewService.DishRatingStats> ratingMap = dishReviewService.getDishRatingMap();
-        return dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE)
-                .stream()
+        List<Dish> dishes = includeSoldOut
+                ? dishRepository.findByStatusInOrderByIsSignatureDescDishIdAsc(List.of(DishStatus.AVAILABLE, DishStatus.OUT_OF_STOCK))
+                        .stream()
+                        .sorted(Comparator.comparing((Dish d) -> d.getStatus() == DishStatus.OUT_OF_STOCK))
+                        .collect(Collectors.toList())
+                : dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE);
+        return dishes.stream()
                 .map(d -> toDishResponse(d, ratingMap.get(d.getDishId())))
                 .collect(Collectors.toList());
     }
@@ -140,6 +151,7 @@ public class ReservationService {
                 .discountPercent(discountPct)
                 .prepTime(d.getPreparationTimeMinutes())
                 .isSignature(d.getIsSignature())
+                .status(d.getStatus() != null ? d.getStatus().name() : DishStatus.AVAILABLE.name())
                 .thumbnailUrl(d.getThumbnailUrl())
                 .averageRating(ratingStats != null ? ratingStats.averageRating() : 0.0)
                 .reviewCount(ratingStats != null ? ratingStats.reviewCount() : 0L)
@@ -521,6 +533,8 @@ public class ReservationService {
 
         RestaurantOrder preOrder = null;
         if (!pendingPreOrderItems.isEmpty()) {
+            String canonicalEvent = EventDiscountPolicy.resolveCanonicalCode(req.getOccasion());
+            BigDecimal eventDiscountPreview = EventDiscountPolicy.calculateEventDiscount(preOrderTotal, canonicalEvent);
             preOrder = restaurantOrderRepository.saveAndFlush(RestaurantOrder.builder()
                     .orderCode("PRE-SAV-" + ThreadLocalRandom.current().nextInt(100000, 999999))
                     .customer(customer)
@@ -528,11 +542,12 @@ public class ReservationService {
                     .reservation(saved)
                     .voucher(voucher)
                     .voucherDetached(false)
+                    .eventOccasion(canonicalEvent)
                     .orderType(OrderType.PRE_ORDER)
                     .subtotalAmount(preOrderTotal)
-                    .discountAmount(BigDecimal.ZERO)
+                    .discountAmount(eventDiscountPreview)
                     .taxAmount(BigDecimal.ZERO)
-                    .totalAmount(preOrderTotal)
+                    .totalAmount(preOrderTotal.subtract(eventDiscountPreview).max(BigDecimal.ZERO))
                     .status(OrderStatus.OPEN)
                     .note("Pre-ordered dishes for booking " + reservationCode)
                     .build());
@@ -933,6 +948,8 @@ public class ReservationService {
                 .voucherCode(v != null ? v.getVoucherCode() : null)
                 .discountPercent(v != null ? v.getDiscountPercent() : null)
                 .occasion(r.getOccasion())
+                .eventDiscountPercent(EventDiscountPolicy.resolveDiscountPercent(r.getOccasion()))
+                .eventDiscountLabel(EventDiscountPolicy.formatLabel(r.getOccasion()))
                 .specialRequest(r.getSpecialRequest())
                 .status(r.getStatus() != null ? r.getStatus().name() : "PENDING")
                 .cancelReason(r.getCancelReason())

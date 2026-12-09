@@ -105,6 +105,11 @@ public class AdminPortalService {
                 guestName = o.getReservation().getCustomerName();
             }
 
+            String effectiveEvent = (o.getEventOccasion() != null && !o.getEventOccasion().isBlank())
+                    ? (EventDiscountPolicy.CLEARED_SENTINEL.equalsIgnoreCase(o.getEventOccasion()) ? null : EventDiscountPolicy.resolveCanonicalCode(o.getEventOccasion()))
+                    : (o.getReservation() != null ? EventDiscountPolicy.resolveCanonicalCode(o.getReservation().getOccasion()) : null);
+            int eventPct = EventDiscountPolicy.resolveDiscountPercent(effectiveEvent);
+
             Payment pay = paymentByOrderId.get(o.getOrderId());
             Map<String, Object> om = new LinkedHashMap<>();
             om.put("orderId", o.getOrderId());
@@ -116,6 +121,9 @@ public class AdminPortalService {
             om.put("reservationCode", o.getReservation() != null ? o.getReservation().getReservationCode() : null);
             om.put("voucherCode", o.getVoucher() != null ? o.getVoucher().getVoucherCode() : null);
             om.put("discountPercent", o.getVoucher() != null ? o.getVoucher().getDiscountPercent() : null);
+            om.put("eventOccasion", effectiveEvent);
+            om.put("eventDiscountPercent", eventPct);
+            om.put("eventDiscountLabel", EventDiscountPolicy.formatLabel(effectiveEvent));
             om.put("subtotalAmount", o.getSubtotalAmount());
             om.put("discountAmount", o.getDiscountAmount());
             om.put("totalAmount", o.getTotalAmount());
@@ -236,6 +244,8 @@ public class AdminPortalService {
             rm.put("childCount", r.getChildCount());
             rm.put("guestCount", r.getGuestCount());
             rm.put("occasion", r.getOccasion());
+            rm.put("eventDiscountPercent", EventDiscountPolicy.resolveDiscountPercent(r.getOccasion()));
+            rm.put("eventDiscountLabel", EventDiscountPolicy.formatLabel(r.getOccasion()));
             rm.put("specialRequest", r.getSpecialRequest());
             rm.put("voucherCode", v != null ? v.getVoucherCode() : null);
             rm.put("discountPercent", v != null ? v.getDiscountPercent() : null);

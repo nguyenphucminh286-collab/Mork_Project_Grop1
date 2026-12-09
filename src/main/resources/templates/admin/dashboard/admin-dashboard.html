@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
     <link rel="stylesheet" href="/assets/css/public/home.css?v=4">
     <link rel="stylesheet" href="/assets/css/staff/waiter.css?v=5">
-    <link rel="stylesheet" href="/assets/css/admin/admin.css?v=13">
+    <link rel="stylesheet" href="/assets/css/admin/admin.css?v=14">
 </head>
 <body class="admin-workspace">
 <div th:replace="~{fragments/header :: siteHeader}"></div>
@@ -28,8 +28,9 @@
                 <a href="#tab-orders" class="admin-tab-btn" data-tab="tab-orders">
                     <span class="adm-nav-label">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
-                        <span class="adm-nav-title">Invoices</span>
+                        <span class="adm-nav-title">Orders &amp; Bills</span>
                     </span>
+                    <span class="nav-count nav-count--badge" id="adm-nav-active-orders" hidden></span>
                 </a>
                 <a href="#tab-reservations" class="admin-tab-btn" data-tab="tab-reservations">
                     <span class="adm-nav-label">
@@ -162,10 +163,22 @@
     </section>
 
     <section class="admin-tab-pane" id="tab-orders">
+        <div class="admin-panel" style="margin-bottom:18px;">
+            <div class="admin-panel-title">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <span>Live Orders by Table Number</span>
+                    <span class="adm-live-badge-pulse">Auto-receiving · 2.5s sync</span>
+                    <span id="adm-live-orders-summary" class="adm-chart-pill" style="font-size:0.73rem;"></span>
+                </div>
+            </div>
+            <div id="adm-order-table-pills" class="adm-table-pills-bar"></div>
+            <div id="adm-live-orders-grid" class="adm-live-orders-grid"></div>
+        </div>
+
         <div class="admin-panel">
             <div class="admin-panel-title">
                 <div>
-                    <span>Billing history</span>
+                    <span>All Table Orders &amp; Billing History</span>
                     <span id="adm-order-filter-summary" class="adm-chart-pill" style="margin-left:10px;font-size:0.73rem;"></span>
                 </div>
                 <div class="adm-toolbar-controls">
@@ -1210,7 +1223,7 @@
 
 
 
-<script src="/assets/js/common/api.js?v=4"></script>
+<script src="/assets/js/common/api.js?v=7"></script>
 <script src="/assets/js/admin/admin.js?v=20"></script>
 </body>
 </html>

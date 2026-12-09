@@ -90,14 +90,18 @@ public class QrOrderService {
             String timeSlot = formatSlot(linkedRes);
             String nextSlot = formatSlot(walkin.nextBooking);
 
-            BigDecimal effectiveTotal = activeOrder != null ? activeOrder.getTotalAmount() : BigDecimal.ZERO;
-            if (activeOrder != null && activeOrder.getVoucher() == null
-                    && !Boolean.TRUE.equals(activeOrder.getVoucherDetached())
-                    && linkedRes != null && linkedRes.getVoucher() != null && isVoucherUsable(linkedRes.getVoucher())) {
-                BigDecimal sub = activeOrder.getSubtotalAmount() != null ? activeOrder.getSubtotalAmount() : BigDecimal.ZERO;
-                BigDecimal disc = calculateVoucherDiscount(sub, linkedRes.getVoucher());
-                effectiveTotal = sub.subtract(disc).max(BigDecimal.ZERO);
-            }
+            String effectiveEvent = resolveEffectiveEventOccasion(activeOrder, linkedRes);
+            int eventPct = EventDiscountPolicy.resolveDiscountPercent(effectiveEvent);
+            Voucher cardVoucher = activeOrder != null
+                    ? (activeOrder.getVoucher() != null
+                            ? activeOrder.getVoucher()
+                            : (!Boolean.TRUE.equals(activeOrder.getVoucherDetached()) && linkedRes != null && isVoucherUsable(linkedRes.getVoucher())
+                                    ? linkedRes.getVoucher()
+                                    : null))
+                    : null;
+            BigDecimal sub = activeOrder != null && activeOrder.getSubtotalAmount() != null ? activeOrder.getSubtotalAmount() : BigDecimal.ZERO;
+            OrderDiscountBreakdown breakdown = computeDiscountBreakdown(sub, cardVoucher, effectiveEvent);
+            BigDecimal effectiveTotal = activeOrder != null ? breakdown.totalAmount() : BigDecimal.ZERO;
 
             return StaffTableCardResponse.builder()
                     .tableId(table.getTableId())
@@ -129,6 +133,10 @@ public class QrOrderService {
                     .tableReservations(allTableRes)
                     .orderId(activeOrder != null ? activeOrder.getOrderId() : null)
                     .orderCode(activeOrder != null ? activeOrder.getOrderCode() : null)
+                    .eventOccasion(effectiveEvent)
+                    .eventDiscountPercent(eventPct)
+                    .subtotalAmount(sub)
+                    .discountAmount(breakdown.totalDiscount())
                     .totalAmount(effectiveTotal)
                     .totalItemsCount(totalItems)
                     .pendingItemsCount(pendingCount)
@@ -238,6 +246,9 @@ public class QrOrderService {
             }
             if (linkedRes != null && order.getReservation() == null) {
                 order.setReservation(linkedRes);
+            }
+            if (linkedRes != null && order.getEventOccasion() == null) {
+                order.setEventOccasion(EventDiscountPolicy.resolveCanonicalCode(linkedRes.getOccasion()));
             }
             if (initiatedByStaff && req.getVoucherCode() != null && !req.getVoucherCode().isBlank()) {
                 order.setVoucher(voucher);
@@ -501,6 +512,9 @@ public class QrOrderService {
                                 && linkedPreOrder.getVoucher() == null) {
                             linkedPreOrder.setVoucher(bookingVoucher);
                         }
+                        if (linkedPreOrder.getEventOccasion() == null && target.getOccasion() != null) {
+                            linkedPreOrder.setEventOccasion(EventDiscountPolicy.resolveCanonicalCode(target.getOccasion()));
+                        }
                         recalculateOrderTotals(linkedPreOrder);
                         activeOrder = restaurantOrderRepository.saveAndFlush(linkedPreOrder);
                     } else {
@@ -517,6 +531,9 @@ public class QrOrderService {
                     }
                     if (bookingVoucher != null && !Boolean.TRUE.equals(activeOrder.getVoucherDetached())) {
                         activeOrder.setVoucher(bookingVoucher);
+                    }
+                    if (activeOrder.getEventOccasion() == null && target.getOccasion() != null) {
+                        activeOrder.setEventOccasion(EventDiscountPolicy.resolveCanonicalCode(target.getOccasion()));
                     }
                     // Chuyển các món PRE_ORDER sang đơn bàn trống nếu đã tồn tại
                     RestaurantOrder linkedPreOrder = restaurantOrderRepository
@@ -688,6 +705,26 @@ public class QrOrderService {
     }
 
     /**
+     * Staff applies, updates, or clears an occasion/event discount (e.g., Birthday -15%, Anniversary -10%)
+     * on the active dine-in table order before/at checkout.
+     */
+    @Transactional
+    public QrTableSessionResponse applyEventOccasionToTableOrder(String tableCode, String rawOccasion) {
+        DiningTable table = lockTableByCode(tableCode, "Table " + tableCode + " not found.");
+        RestaurantOrder activeOrder = findActiveOrderForWrite(table.getTableId());
+        if (activeOrder == null) {
+            throw new IllegalArgumentException("No active order found on Table " + table.getTableCode() + ". Please add at least 1 dish first.");
+        }
+        if (!ACTIVE_ORDER_STATUSES.contains(activeOrder.getStatus())) {
+            throw new IllegalArgumentException("Cannot change event discount on an already closed or paid order.");
+        }
+        activeOrder.setEventOccasion(EventDiscountPolicy.normalizeSubmittedOccasion(rawOccasion));
+        recalculateOrderTotals(activeOrder);
+        RestaurantOrder saved = restaurantOrderRepository.saveAndFlush(activeOrder);
+        return buildSessionResponse(table, saved);
+    }
+
+    /**
      * Staff generates a 15-minute VietQR payment code for the active table order.
      */
     @Transactional
@@ -713,7 +750,7 @@ public class QrOrderService {
      */
     @Transactional
     public QrTableSessionResponse checkoutTableOrder(String tableCode, String paymentMethodStr, Integer cashierUserId) {
-        return checkoutTableOrder(tableCode, paymentMethodStr, null, false, cashierUserId);
+        return checkoutTableOrder(tableCode, paymentMethodStr, null, false, null, false, cashierUserId);
     }
 
     @Transactional
@@ -722,6 +759,19 @@ public class QrOrderService {
             String paymentMethodStr,
             String voucherCode,
             boolean updateVoucher,
+            Integer cashierUserId
+    ) {
+        return checkoutTableOrder(tableCode, paymentMethodStr, voucherCode, updateVoucher, null, false, cashierUserId);
+    }
+
+    @Transactional
+    public QrTableSessionResponse checkoutTableOrder(
+            String tableCode,
+            String paymentMethodStr,
+            String voucherCode,
+            boolean updateVoucher,
+            String eventOccasion,
+            boolean updateEventOccasion,
             Integer cashierUserId
     ) {
         DiningTable table = lockTableByCode(tableCode, "Table " + tableCode + " not found.");
@@ -765,6 +815,10 @@ public class QrOrderService {
                 && linkedRes != null
                 && linkedRes.getVoucher() != null && isVoucherUsable(linkedRes.getVoucher())) {
             activeOrder.setVoucher(linkedRes.getVoucher());
+        }
+
+        if (updateEventOccasion) {
+            activeOrder.setEventOccasion(EventDiscountPolicy.normalizeSubmittedOccasion(eventOccasion));
         }
 
         // Nếu voucher đã gắn trên đơn không còn hiệu lực hoặc đã hết lượt vào lúc thanh toán -> chặn để tránh âm lượt / sai tiền (VĐ-BIZ-04)
@@ -875,11 +929,10 @@ public class QrOrderService {
     ) {
         User cashier = cashierUserId != null ? userRepository.findById(cashierUserId).orElse(null) : null;
 
-        // Trừ lượt sử dụng voucher nguyên tử ở DB và chỉ trừ khi đơn thực sự được giảm giá (VĐ-BIZ-04)
+        // Trừ lượt sử dụng voucher nguyên tử ở DB và chỉ trừ khi voucher thực sự tạo giảm giá > 0 (VĐ-BIZ-04)
         Voucher usedVoucher = activeOrder.getVoucher();
-        if (usedVoucher != null
-                && activeOrder.getDiscountAmount() != null
-                && activeOrder.getDiscountAmount().compareTo(BigDecimal.ZERO) > 0) {
+        BigDecimal voucherDiscountApplied = calculateVoucherDiscount(activeOrder.getSubtotalAmount(), usedVoucher);
+        if (usedVoucher != null && voucherDiscountApplied.compareTo(BigDecimal.ZERO) > 0) {
             int decremented = voucherRepository.decrementQuantityIfAvailable(usedVoucher.getVoucherId());
             if (decremented <= 0) {
                 throw new IllegalArgumentException("Voucher '" + usedVoucher.getVoucherCode()
@@ -1143,11 +1196,42 @@ public class QrOrderService {
         return discount;
     }
 
+    private record OrderDiscountBreakdown(
+            BigDecimal voucherDiscount,
+            BigDecimal eventDiscount,
+            BigDecimal totalDiscount,
+            BigDecimal totalAmount
+    ) {}
+
+    private String resolveEffectiveEventOccasion(RestaurantOrder order, Reservation linkedRes) {
+        if (order != null && order.getEventOccasion() != null && !order.getEventOccasion().isBlank()) {
+            if (EventDiscountPolicy.CLEARED_SENTINEL.equalsIgnoreCase(order.getEventOccasion())) {
+                return null;
+            }
+            return EventDiscountPolicy.resolveCanonicalCode(order.getEventOccasion());
+        }
+        if (linkedRes != null && linkedRes.getOccasion() != null) {
+            return EventDiscountPolicy.resolveCanonicalCode(linkedRes.getOccasion());
+        }
+        return null;
+    }
+
+    private OrderDiscountBreakdown computeDiscountBreakdown(BigDecimal subtotal, Voucher voucher, String eventOccasion) {
+        BigDecimal safeSub = subtotal != null ? subtotal.max(BigDecimal.ZERO) : BigDecimal.ZERO;
+        BigDecimal voucherDisc = calculateVoucherDiscount(safeSub, voucher);
+        BigDecimal remaining = safeSub.subtract(voucherDisc).max(BigDecimal.ZERO);
+        BigDecimal eventDisc = EventDiscountPolicy.calculateEventDiscount(remaining, eventOccasion);
+        BigDecimal totalDisc = voucherDisc.add(eventDisc).min(safeSub);
+        BigDecimal finalTotal = safeSub.subtract(totalDisc).max(BigDecimal.ZERO);
+        return new OrderDiscountBreakdown(voucherDisc, eventDisc, totalDisc, finalTotal);
+    }
+
     private void recalculateOrderTotals(RestaurantOrder order) {
         BigDecimal subtotal = computeOrderSubtotal(order.getOrderId());
-        BigDecimal discount = calculateVoucherDiscount(subtotal, order.getVoucher());
+        String effectiveEvent = resolveEffectiveEventOccasion(order, order.getReservation());
+        OrderDiscountBreakdown breakdown = computeDiscountBreakdown(subtotal, order.getVoucher(), effectiveEvent);
 
-        BigDecimal afterDiscount = subtotal.subtract(discount).max(BigDecimal.ZERO);
+        BigDecimal afterDiscount = breakdown.totalAmount();
         if (order.getPaymentQrExpiresAt() != null
                 && order.getTotalAmount() != null
                 && order.getTotalAmount().compareTo(afterDiscount) != 0) {
@@ -1155,7 +1239,7 @@ public class QrOrderService {
             order.setPaymentQrExpiresAt(null);
         }
         order.setSubtotalAmount(subtotal);
-        order.setDiscountAmount(discount);
+        order.setDiscountAmount(breakdown.totalDiscount());
         order.setTaxAmount(BigDecimal.ZERO);
         order.setTotalAmount(afterDiscount);
     }
@@ -1217,6 +1301,7 @@ public class QrOrderService {
         User resolvedCustomer = explicitCustomer != null
                 ? explicitCustomer
                 : (reservation != null ? reservation.getCustomer() : null);
+        String initialEvent = reservation != null ? EventDiscountPolicy.resolveCanonicalCode(reservation.getOccasion()) : null;
         RestaurantOrder order = RestaurantOrder.builder()
                 .orderCode("ORD-SAV-" + ThreadLocalRandom.current().nextInt(100000, 999999))
                 .diningTable(table)
@@ -1225,6 +1310,7 @@ public class QrOrderService {
                 .staff(staffUser)
                 .voucher(voucher)
                 .voucherDetached(false)
+                .eventOccasion(initialEvent)
                 .orderType(OrderType.DINE_IN)
                 .subtotalAmount(BigDecimal.ZERO)
                 .discountAmount(BigDecimal.ZERO)
@@ -1539,13 +1625,15 @@ public class QrOrderService {
                 : resVoucher;
 
         BigDecimal effectiveSubtotal = activeOrder != null ? activeOrder.getSubtotalAmount() : BigDecimal.ZERO;
-        BigDecimal effectiveDiscount = activeOrder != null ? activeOrder.getDiscountAmount() : BigDecimal.ZERO;
-        BigDecimal effectiveTotal = activeOrder != null ? activeOrder.getTotalAmount() : BigDecimal.ZERO;
-        if (activeOrder != null && activeOrder.getVoucher() == null
-                && !Boolean.TRUE.equals(activeOrder.getVoucherDetached()) && orderVoucher != null) {
-            effectiveDiscount = calculateVoucherDiscount(effectiveSubtotal, orderVoucher);
-            effectiveTotal = effectiveSubtotal.subtract(effectiveDiscount).max(BigDecimal.ZERO);
-        }
+        String effectiveEventOccasion = resolveEffectiveEventOccasion(activeOrder, linkedRes);
+        int eventPct = EventDiscountPolicy.resolveDiscountPercent(effectiveEventOccasion);
+        String eventLabel = EventDiscountPolicy.formatLabel(effectiveEventOccasion);
+
+        OrderDiscountBreakdown breakdown = computeDiscountBreakdown(effectiveSubtotal, orderVoucher, effectiveEventOccasion);
+        BigDecimal effectiveDiscount = activeOrder != null ? breakdown.totalDiscount() : BigDecimal.ZERO;
+        BigDecimal effectiveTotal = activeOrder != null ? breakdown.totalAmount() : BigDecimal.ZERO;
+        BigDecimal voucherDiscountAmt = activeOrder != null ? breakdown.voucherDiscount() : BigDecimal.ZERO;
+        BigDecimal eventDiscountAmt = activeOrder != null ? breakdown.eventDiscount() : BigDecimal.ZERO;
 
         BigDecimal depositPaidAmount = resolveVerifiedDepositCredit(linkedRes);
         BigDecimal remainingBalanceDue = effectiveTotal.subtract(depositPaidAmount).max(BigDecimal.ZERO);
@@ -1594,6 +1682,11 @@ public class QrOrderService {
                 .appliedDiscountPercent(orderVoucher != null ? orderVoucher.getDiscountPercent() : null)
                 .voucherMinOrderValue(orderVoucher != null ? orderVoucher.getMinOrderValue() : null)
                 .voucherMaxDiscountAmount(orderVoucher != null ? orderVoucher.getMaxDiscountAmount() : null)
+                .voucherDiscountAmount(voucherDiscountAmt)
+                .eventOccasion(effectiveEventOccasion)
+                .eventDiscountPercent(eventPct)
+                .eventDiscountLabel(eventLabel)
+                .eventDiscountAmount(eventDiscountAmt)
                 .subtotalAmount(effectiveSubtotal)
                 .discountAmount(effectiveDiscount)
                 .taxAmount(activeOrder != null ? activeOrder.getTaxAmount() : BigDecimal.ZERO)

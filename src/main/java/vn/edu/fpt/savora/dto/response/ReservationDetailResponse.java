@@ -31,6 +31,8 @@ public class ReservationDetailResponse {
     private String voucherCode;
     private Integer discountPercent;
     private String occasion;
+    private Integer eventDiscountPercent;
+    private String eventDiscountLabel;
     private String specialRequest;
     private String status;
     private String cancelReason;

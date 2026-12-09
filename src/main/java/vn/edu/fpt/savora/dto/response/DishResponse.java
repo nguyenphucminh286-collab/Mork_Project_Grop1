@@ -22,6 +22,7 @@ public class DishResponse {
     private Integer discountPercent;
     private Integer prepTime;
     private Boolean isSignature;
+    private String status;
     private String thumbnailUrl;
     private Double averageRating;
     private Long reviewCount;

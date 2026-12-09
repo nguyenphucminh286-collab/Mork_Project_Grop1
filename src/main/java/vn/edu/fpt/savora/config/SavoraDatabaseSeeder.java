@@ -170,9 +170,9 @@ public class SavoraDatabaseSeeder implements CommandLineRunner {
         diningTableRepository.save(DiningTable.builder()
                 .tableCode("T1-B03").tableName("Table 03 — Main Hall").area("1st Floor").capacity(4)
                 .status(TableStatus.AVAILABLE).note("Cozy central dining table").build());
-        diningTableRepository.save(DiningTable.builder()
+        DiningTable t4 = diningTableRepository.save(DiningTable.builder()
                 .tableCode("T1-B04").tableName("Table 04 — Main Hall").area("1st Floor").capacity(4)
-                .status(TableStatus.AVAILABLE).note("Near live piano stage").build());
+                .status(TableStatus.OCCUPIED).note("Near live piano stage (Birthday party sample)").build());
         DiningTable t2 = diningTableRepository.save(DiningTable.builder()
                 .tableCode("T2-B01").tableName("Table 01 — Garden Terrace").area("2nd Floor").capacity(6)
                 .status(TableStatus.RESERVED).note("Reserved for evening dining slot").build());
@@ -268,6 +268,60 @@ public class SavoraDatabaseSeeder implements CommandLineRunner {
                 .cashier(staff)
                 .build());
 
+        // 8. Sample Live Birthday Table Order on T1-B04 (for Admin Live Table Orders & Checkout Event Discount demo)
+        Reservation birthdayRes = reservationRepository.save(Reservation.builder()
+                .reservationCode("SAV-BDAY88")
+                .customer(customer)
+                .customerName("Linh Tran")
+                .customerPhone("0902888999")
+                .customerEmail("customer@savora.vn")
+                .diningTable(t4)
+                .preferredArea("1st Floor")
+                .occasion("Birthday")
+                .reservationDate(LocalDate.now())
+                .reservationTime(LocalTime.now().withMinute(0).withSecond(0).withNano(0))
+                .durationMinutes(120)
+                .endTime(LocalTime.now().withMinute(0).withSecond(0).withNano(0).plusHours(2))
+                .adultCount(4).childCount(0).guestCount(4)
+                .specialRequest("Birthday cake dessert candle — 15% event discount active")
+                .status(ReservationStatus.SEATED)
+                .build());
+
+        RestaurantOrder activeBirthdayOrder = restaurantOrderRepository.save(RestaurantOrder.builder()
+                .orderCode("ORD-SAV-880104")
+                .customer(customer)
+                .staff(staff)
+                .diningTable(t4)
+                .reservation(birthdayRes)
+                .eventOccasion("Birthday")
+                .orderType(OrderType.DINE_IN)
+                .subtotalAmount(BigDecimal.valueOf(538000))
+                .discountAmount(BigDecimal.valueOf(80700))
+                .taxAmount(BigDecimal.ZERO)
+                .totalAmount(BigDecimal.valueOf(457300))
+                .status(OrderStatus.SERVED)
+                .note("Birthday Party at Table T1-B04 — 15% Event Discount")
+                .build());
+
+        orderItemRepository.saveAll(List.of(
+                OrderItem.builder()
+                        .order(activeBirthdayOrder)
+                        .dish(dSteak)
+                        .dishNameSnapshot(dSteak.getDishName())
+                        .quantity(1)
+                        .unitPrice(BigDecimal.valueOf(389000))
+                        .itemStatus(OrderItemStatus.SERVED)
+                        .build(),
+                OrderItem.builder()
+                        .order(activeBirthdayOrder)
+                        .dish(dSalmon)
+                        .dishNameSnapshot(dSalmon.getDishName())
+                        .quantity(1)
+                        .unitPrice(BigDecimal.valueOf(149000))
+                        .itemStatus(OrderItemStatus.SERVED)
+                        .build()
+        ));
+
         if (reviewRepository.count() == 0) {
             reviewRepository.saveAll(List.of(
                     Review.builder()
@@ -349,6 +403,11 @@ public class SavoraDatabaseSeeder implements CommandLineRunner {
                 "Imported Italian sparkling natural mineral water from the foothills of the Alps near Bergamo, prized by sommeliers for delicate effervescence alongside Wagyu and caviar.",
                 185000L, null, "/assets/images/dishes/sparkling-mineral-water.jpg", false, 3);
 
+        // Sample Sold-Out Dish for QR Scan UI demo (grayed out & non-selectable)
+        added += ensureDish(catSteaks, "Wild Hokkaido Uni & Black Truffle Capellini (Seasonal)",
+                "Limited daily allocation of Hokkaido Bafun sea urchin pasta with Périgord black truffle — currently sold out for tonight's seating.",
+                1450000L, null, "/assets/images/dishes/otoro-tartare.jpg", false, 16, DishStatus.OUT_OF_STOCK);
+
         if (added > 0) {
             log.info("[SavoraDatabaseSeeder] Added {} luxury menu dishes & fine beverages.", added);
         }
@@ -374,6 +433,20 @@ public class SavoraDatabaseSeeder implements CommandLineRunner {
             boolean isSignature,
             int prepMinutes
     ) {
+        return ensureDish(category, dishName, description, price, discountPrice, thumbnailUrl, isSignature, prepMinutes, DishStatus.AVAILABLE);
+    }
+
+    private int ensureDish(
+            Category category,
+            String dishName,
+            String description,
+            long price,
+            Long discountPrice,
+            String thumbnailUrl,
+            boolean isSignature,
+            int prepMinutes,
+            DishStatus status
+    ) {
         if (dishRepository.existsByDishNameIgnoreCase(dishName)) {
             return 0;
         }
@@ -386,7 +459,7 @@ public class SavoraDatabaseSeeder implements CommandLineRunner {
                 .thumbnailUrl(thumbnailUrl)
                 .isSignature(isSignature)
                 .preparationTimeMinutes(prepMinutes)
-                .status(DishStatus.AVAILABLE)
+                .status(status != null ? status : DishStatus.AVAILABLE)
                 .build());
         return 1;
     }

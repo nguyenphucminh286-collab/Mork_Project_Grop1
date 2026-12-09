@@ -263,6 +263,20 @@
 
             <div class="bill-totals-box" id="bill-modal-totals"></div>
 
+            <div class="bill-event-box no-print" id="bill-event-discount-box">
+                <label class="bill-payment-label" for="bill-event-occasion-select">🎉 Event / Occasion Discount (Applied at Checkout):</label>
+                <div class="bill-event-row">
+                    <select id="bill-event-occasion-select" class="pasgo-control">
+                        <option value="NONE">No Event Discount (0%)</option>
+                        <option value="Birthday">🎂 Birthday Celebration (-15% OFF)</option>
+                        <option value="Anniversary">💍 Anniversary Celebration (-10% OFF)</option>
+                        <option value="Business">💼 Corporate / Business Event (-10% OFF)</option>
+                        <option value="Dating">💐 Romantic Dating (-5% OFF)</option>
+                    </select>
+                    <span class="bill-event-pill" id="bill-event-active-badge" hidden>-15%</span>
+                </div>
+            </div>
+
             <div class="bill-payment-box no-print">
                 <label class="bill-payment-label">Select Payment Method:</label>
                 <div class="bill-method-grid" id="bill-method-options">
@@ -382,6 +396,6 @@
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
     <script src="/assets/js/common/api.js?v=7"></script>
-    <script src="/assets/js/staff/waiter.js?v=17"></script>
+    <script src="/assets/js/staff/waiter.js?v=18"></script>
 </body>
 </html>

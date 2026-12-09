@@ -90,6 +90,19 @@ public class StaffTableApiController {
         return ApiResponse.ok(msg, updated);
     }
 
+    @PostMapping("/tables/{tableCode}/event-discount")
+    public ApiResponse<QrTableSessionResponse> applyEventDiscountToTable(
+            @PathVariable String tableCode,
+            @RequestBody(required = false) Map<String, String> payload
+    ) {
+        String eventOccasion = payload != null ? payload.get("eventOccasion") : null;
+        QrTableSessionResponse updated = qrOrderService.applyEventOccasionToTableOrder(tableCode, eventOccasion);
+        String msg = updated.getEventDiscountPercent() != null && updated.getEventDiscountPercent() > 0
+                ? "Applied " + updated.getEventDiscountLabel() + " to Table " + tableCode + "!"
+                : "Cleared event discount from Table " + tableCode + ".";
+        return ApiResponse.ok(msg, updated);
+    }
+
     @PostMapping("/tables/{tableCode}/payment-qr")
     public ApiResponse<QrTableSessionResponse> generateTablePaymentQr(@PathVariable String tableCode) {
         QrTableSessionResponse updated = qrOrderService.generateTablePaymentQr(tableCode);
@@ -105,10 +118,11 @@ public class StaffTableApiController {
         String paymentMethod = payload != null ? payload.get("paymentMethod") : "CASH";
         boolean hasVoucherKey = payload != null && payload.containsKey("voucherCode");
         String voucherCode = hasVoucherKey ? payload.get("voucherCode") : null;
+        boolean hasEventKey = payload != null && payload.containsKey("eventOccasion");
+        String eventOccasion = hasEventKey ? payload.get("eventOccasion") : null;
         Integer cashierId = session != null ? (Integer) session.getAttribute("userId") : null;
-        QrTableSessionResponse updated = hasVoucherKey
-                ? qrOrderService.checkoutTableOrder(tableCode, paymentMethod, voucherCode, true, cashierId)
-                : qrOrderService.checkoutTableOrder(tableCode, paymentMethod, null, false, cashierId);
+        QrTableSessionResponse updated = qrOrderService.checkoutTableOrder(
+                tableCode, paymentMethod, voucherCode, hasVoucherKey, eventOccasion, hasEventKey, cashierId);
         return ApiResponse.ok("Bill paid & closed for Table " + tableCode + "!", updated);
     }
 

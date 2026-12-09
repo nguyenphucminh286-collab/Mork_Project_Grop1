@@ -67,6 +67,10 @@ public class RestaurantOrder {
     @Builder.Default
     private Boolean voucherDetached = false;
 
+    // Dịp sự kiện áp dụng giảm giá trên đơn (vd: Birthday, Anniversary; "NONE" nếu thu ngân đã gỡ)
+    @Column(name = "event_occasion", length = 100)
+    private String eventOccasion;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "order_type", nullable = false)
     @Builder.Default

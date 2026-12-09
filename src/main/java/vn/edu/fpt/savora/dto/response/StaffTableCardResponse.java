@@ -48,6 +48,10 @@ public class StaffTableCardResponse {
     // Active order summary (if any)
     private Integer orderId;
     private String orderCode;
+    private String eventOccasion;
+    private Integer eventDiscountPercent;
+    private BigDecimal subtotalAmount;
+    private BigDecimal discountAmount;
     private BigDecimal totalAmount;
     private int totalItemsCount;
     private int pendingItemsCount;

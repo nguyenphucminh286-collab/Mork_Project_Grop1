@@ -69,8 +69,10 @@ public class CustomerReservationApiController {
     }
 
     @GetMapping("/api/public/pasgo/menu")
-    public ApiResponse<List<DishResponse>> getPublicMenu() {
-        return ApiResponse.ok(reservationService.getAvailableDishesFromDb());
+    public ApiResponse<List<DishResponse>> getPublicMenu(
+            @RequestParam(defaultValue = "false") boolean includeSoldOut
+    ) {
+        return ApiResponse.ok(reservationService.getPublicMenuDishes(includeSoldOut));
     }
 
     @GetMapping("/api/public/pasgo/menu/rating-summary")

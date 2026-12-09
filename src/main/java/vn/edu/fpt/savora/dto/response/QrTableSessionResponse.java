@@ -55,6 +55,11 @@ public class QrTableSessionResponse {
     private Integer appliedDiscountPercent;
     private BigDecimal voucherMinOrderValue;
     private BigDecimal voucherMaxDiscountAmount;
+    private BigDecimal voucherDiscountAmount;
+    private String eventOccasion;
+    private Integer eventDiscountPercent;
+    private String eventDiscountLabel;
+    private BigDecimal eventDiscountAmount;
     private BigDecimal subtotalAmount;
     private BigDecimal discountAmount;
     private BigDecimal taxAmount;

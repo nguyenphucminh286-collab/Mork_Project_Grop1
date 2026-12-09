@@ -1025,6 +1025,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="pasgo-ticket-row"><span>Party Size:</span><strong>${Number(t.guestCount)} Guests (${Number(t.adultCount)} Adults, ${Number(t.childCount)} Children)</strong></div>
                 <div class="pasgo-ticket-row"><span>Table:</span><strong>${esc(t.tableCode)} — ${esc(t.tableName)}</strong></div>
                 <div class="pasgo-ticket-row"><span>Offer:</span><strong style="color:#2e7d32;">${t.voucherCode ? `${esc(t.voucherCode)} (-${Number(t.discountPercent)}%)` : 'Standard'}</strong></div>
+                ${Number(t.eventDiscountPercent || 0) > 0 ? `<div class="pasgo-ticket-row"><span>Event Discount:</span><strong style="color:#059669;">${esc(t.eventDiscountLabel || t.occasion)} (Applied at checkout)</strong></div>` : ''}
                 ${depositHtml}
                 ${preOrderHtml}
                 <div style="display:flex;gap:12px;margin-top:20px;">

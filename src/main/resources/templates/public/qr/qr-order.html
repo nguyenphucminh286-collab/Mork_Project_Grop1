@@ -7,7 +7,7 @@
     <script src="/assets/js/common/theme.js"></script>
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
     <link rel="stylesheet" href="/assets/css/public/home.css?v=8">
-    <link rel="stylesheet" href="/assets/css/public/qr-order.css?v=5">
+    <link rel="stylesheet" href="/assets/css/public/qr-order.css?v=6">
 </head>
 <body th:data-initial-table="${initialTableCode != null ? initialTableCode : 'T1-B01'}"
       th:data-qr-token="${initialQrToken != null ? initialQrToken : ''}">
@@ -112,6 +112,7 @@
 
                             <!-- Read-only pre-booked voucher card & min-order progress reminder (hidden for Walk-in guests) -->
                             <div id="qr-booking-deal-box" class="qr-booking-deal-box" style="display: none;"></div>
+                            <div id="qr-event-deal-box" class="qr-event-deal-box" style="display: none;"></div>
 
                             <div class="pasgo-field" style="margin-top: 10px;">
                                 <label for="qr-general-note">📝 General Table Note for Waiter / Chef</label>
@@ -126,6 +127,10 @@
                                 <div class="qr-bill-row" id="qr-cart-discount-row" style="display: none; color: #2e7d32;">
                                     <span id="qr-cart-discount-label">Booking Deal Discount:</span>
                                     <strong id="qr-cart-discount-amount">-0 VND</strong>
+                                </div>
+                                <div class="qr-bill-row" id="qr-cart-event-row" style="display: none; color: #059669;">
+                                    <span id="qr-cart-event-label">Event Discount:</span>
+                                    <strong id="qr-cart-event-amount">-0 VND</strong>
                                 </div>
                                 <div class="qr-bill-row qr-bill-row--total">
                                     <span id="qr-cart-final-total-label">Total:</span>
@@ -176,6 +181,6 @@
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
     <script src="/assets/js/common/api.js?v=7"></script>
-    <script src="/assets/js/public/qr-order.js?v=10"></script>
+    <script src="/assets/js/public/qr-order.js?v=11"></script>
 </body>
 </html>

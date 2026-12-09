@@ -245,6 +245,7 @@ CREATE TABLE restaurant_orders (
     reservation_id INT,
     voucher_id INT,
     voucher_detached BOOLEAN NOT NULL DEFAULT FALSE,
+    event_occasion VARCHAR(100) NULL,
     order_type ENUM('DINE_IN', 'TAKEAWAY', 'PRE_ORDER') NOT NULL DEFAULT 'DINE_IN',
     subtotal_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
     discount_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,

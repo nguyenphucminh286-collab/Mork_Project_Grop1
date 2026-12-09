@@ -1123,3 +1123,105 @@
   border-color: #e57373;
   background: rgba(198, 40, 40, 0.1);
 }
+
+/* Live Incoming Orders by Table Number (#tab-orders) */
+.adm-live-badge-pulse {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.adm-live-badge-pulse::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+}
+.adm-table-pills-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.adm-table-filter-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--subtle-surface);
+  color: var(--text-main);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+.adm-table-filter-pill.has-live {
+  border-color: rgba(217, 119, 6, 0.45);
+}
+.adm-table-filter-pill.active {
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: #ffffff;
+}
+.adm-table-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
+}
+.adm-live-orders-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+.adm-live-order-card {
+  border: 1.5px solid var(--border-color);
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: var(--subtle-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.adm-live-order-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.adm-live-table-num {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--primary-color);
+}
+.adm-live-items-list {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--bg-white);
+  border: 1px solid var(--border-color);
+  font-size: 0.78rem;
+}
+.adm-live-item-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.adm-live-order-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-color);
+}
