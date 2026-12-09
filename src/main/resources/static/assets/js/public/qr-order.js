@@ -98,7 +98,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 statusBadge.className = 'table-status-badge badge-status-MAINTENANCE';
                 statusBadge.textContent = 'QR LOCKED';
             }
-            if ($('btn-show-qr-modal')) $('btn-show-qr-modal').style.display = 'none';
             const alertBox = $('qr-order-alert');
             if (alertBox) {
                 alertBox.textContent = $('qr-access-error-banner')
@@ -686,21 +685,6 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btn-refresh-kitchen')?.addEventListener('click', () => {
         loadTableSession();
         showToast('Refreshed live kitchen status!');
-    });
-
-    $('btn-show-qr-modal')?.addEventListener('click', () => {
-        const tokenQuery = currentQrToken ? `?token=${encodeURIComponent(currentQrToken)}` : '';
-        const qrUrl = `${window.location.origin}/qr/table/${encodeURIComponent(currentTableCode)}${tokenQuery}`;
-        if ($('qr-modal-title')) $('qr-modal-title').textContent = `QR Code — Table ${currentTableCode}`;
-        if ($('qr-modal-url')) $('qr-modal-url').textContent = qrUrl;
-        if ($('qr-modal-img')) {
-            $('qr-modal-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrUrl)}`;
-        }
-        if ($('qr-preview-modal')) $('qr-preview-modal').style.display = 'flex';
-    });
-
-    $('btn-close-qr-modal')?.addEventListener('click', () => {
-        if ($('qr-preview-modal')) $('qr-preview-modal').style.display = 'none';
     });
 
     renderCart();

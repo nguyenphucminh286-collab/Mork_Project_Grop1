@@ -113,8 +113,11 @@ class G1RequirementsIntegrationTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message", containsString("currently unavailable")));
 
+        String qrOrderHtml = Files.readString(resolveAsset("src/main/resources/templates/public/qr/qr-order.html"));
         String qrOrderJs = Files.readString(resolveAsset("src/main/resources/static/assets/js/public/qr-order.js"));
         String qrOrderCss = Files.readString(resolveAsset("src/main/resources/static/assets/css/public/qr-order.css"));
+        assertFalse(qrOrderHtml.contains("btn-show-qr-modal"));
+        assertFalse(qrOrderHtml.contains("Show Table QR Code"));
         assertTrue(qrOrderJs.contains("includeSoldOut=true"));
         assertTrue(qrOrderJs.contains("qr-dish-card--sold-out"));
         assertTrue(qrOrderJs.contains("Sold Out"));
