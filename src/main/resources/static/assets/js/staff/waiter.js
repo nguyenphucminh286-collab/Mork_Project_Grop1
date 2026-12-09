@@ -497,9 +497,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? `<div class="w-serving-tag w-serving-tag--walkin">${W_SVG.users}<span>SERVING: WALK-IN GUEST</span></div>`
                 : (t.servingMode === 'BOOKING'
                     ? `<div class="w-serving-tag w-serving-tag--booking">${W_SVG.calendar}<span>SERVING: ${escapeHtml(t.reservationCode)} • ${escapeHtml(t.reservedCustomerName)}</span></div>`
-                    : (t.status === 'CLEANING' || t.status === 'MAINTENANCE'
-                        ? ''
-                        : `<div class="w-serving-tag ${t.walkInAllowed ? 'w-serving-tag--idle' : 'w-serving-tag--locked'}">${W_SVG.clock}<span>${t.walkInAllowed ? 'Walk-in Open (&ge;60m)' : 'Walk-in Locked (&lt;60m)'}</span></div>`));
+                    : '');
 
             const previewBooking = t.servingMode === 'BOOKING' && t.reservationCode
                 ? {
