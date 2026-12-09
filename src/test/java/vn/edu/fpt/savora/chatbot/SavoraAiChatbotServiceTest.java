@@ -475,4 +475,59 @@ class SavoraAiChatbotServiceTest {
         assertEquals(false, phoReply.get("blocked"));
         assertTrue(String.valueOf(phoReply.get("answer")).contains("Wagyu Beef Pho"));
     }
+
+    @Test
+    void processCustomerMessage_knowsEventDiscountsSoldOutQrAndAdminUpdates() {
+        Dish uniPasta = Dish.builder()
+                .dishId(22)
+                .dishName("Wild Hokkaido Uni & Black Truffle Capellini (Seasonal)")
+                .price(BigDecimal.valueOf(1450000))
+                .status(DishStatus.OUT_OF_STOCK)
+                .build();
+
+        when(dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE)).thenReturn(List.of());
+        when(dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.OUT_OF_STOCK)).thenReturn(List.of(uniPasta));
+        when(diningTableRepository.findAllByOrderByTableCodeAsc()).thenReturn(List.of());
+        when(voucherRepository.findByStatusOrderByDiscountPercentDesc(VoucherStatus.ACTIVE)).thenReturn(List.of());
+
+        Map<String, Object> eventReply = chatbotService.processCustomerMessage("Quán có giảm giá sinh nhật hay sự kiện không?");
+        assertEquals(false, eventReply.get("blocked"));
+        String eventText = String.valueOf(eventReply.get("answer"));
+        assertTrue(eventText.contains("Birthday"));
+        assertTrue(eventText.contains("15%"));
+
+        Map<String, Object> soldOutReply = chatbotService.processCustomerMessage("Hokkaido Uni Capellini còn món không?");
+        assertEquals(false, soldOutReply.get("blocked"));
+        String soldOutText = String.valueOf(soldOutReply.get("answer"));
+        assertTrue(soldOutText.contains("SOLD OUT"));
+        assertTrue(soldOutText.contains("Wild Hokkaido Uni"));
+
+        AiChatConfig config = AiChatConfig.builder()
+                .configId(1)
+                .provider("GEMINI")
+                .apiToken("AIzaSyTestSecretToken1234")
+                .modelName("gemini-3.8-flash")
+                .aiEnabled(true)
+                .build();
+        when(aiChatConfigRepository.findFirstByOrderByConfigIdAsc()).thenReturn(Optional.of(config));
+
+        ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
+        when(geminiApiClient.generateContent(
+                eq("AIzaSyTestSecretToken1234"),
+                eq("gemini-3.8-flash"),
+                promptCaptor.capture(),
+                anyList(),
+                anyDouble(),
+                anyInt()
+        )).thenReturn(new GeminiApiClient.GeminiResult(
+                true, "Birthday celebrations receive -15% off and sold-out items appear grayed out on Table QR.", 120, 20, 140, 150L, null, 200
+        ));
+
+        chatbotService.processCustomerMessage("What are Savora's latest QR and event discount updates?");
+        String prompt = promptCaptor.getValue();
+        assertTrue(prompt.contains("Birthday (-15%)"));
+        assertTrue(prompt.contains("[SOLD OUT / OUT_OF_STOCK] Wild Hokkaido Uni & Black Truffle Capellini (Seasonal)"));
+        assertTrue(prompt.contains("Show Table QR Code"));
+        assertTrue(prompt.contains("/admin/dashboard"));
+    }
 }

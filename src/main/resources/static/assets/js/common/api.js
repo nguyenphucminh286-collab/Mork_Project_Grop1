@@ -590,11 +590,11 @@ const SavoraApp = {
         if (!overlay || !card) return;
 
         const badge = options.badge || 'Auto-Verified • VietQR Instant Confirmation';
-        const title = options.title || 'Thanh Toán Thành Công!';
+        const title = options.title || 'Payment Successful!';
         const amountText = options.amountText || '';
-        const subtitle = options.subtitle || 'Giao dịch đã được hệ thống xác nhận tự động.';
+        const subtitle = options.subtitle || 'Transaction has been confirmed automatically.';
         const rows = Array.isArray(options.rows) ? options.rows : [];
-        const primaryLabel = options.primaryLabel || 'Tuyệt vời • Đóng';
+        const primaryLabel = options.primaryLabel || 'Great • Close';
         const secondaryHref = options.secondaryHref || '';
         const secondaryLabel = options.secondaryLabel || '';
 

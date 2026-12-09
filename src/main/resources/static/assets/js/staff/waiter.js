@@ -328,22 +328,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const showVietQrBillCelebration = (paidCode, paidTable, paidAmt, isAuto = true) => {
         const msg = isAuto
             ? `🎉 VietQR payment received automatically for ${paidCode}! Table ${paidTable} is now CLEANING.`
-            : `🎉 Thanh toán VietQR thành công cho ${paidCode}! Bàn ${paidTable} chuyển sang CLEANING.`;
+            : `🎉 VietQR payment confirmed for ${paidCode}! Table ${paidTable} moved to CLEANING.`;
         showToast(msg);
         if (window.SavoraApp && typeof SavoraApp.showPaymentSuccess === 'function') {
             SavoraApp.showPaymentSuccess({
                 badge: isAuto ? 'Auto-Verified • VietQR Bill Settlement' : 'Confirmed • VietQR Bill Settlement',
-                title: 'Thanh Toán Hóa Đơn Thành Công!',
+                title: 'Bill Payment Successful!',
                 amountText: SavoraApp.formatCurrency(paidAmt || 0),
                 subtitle: isAuto
-                    ? `Hệ thống đã tự động nhận tiền chuyển khoản VietQR cho bàn ${paidTable}.`
-                    : `Hóa đơn VietQR của bàn ${paidTable} đã được xác nhận thanh toán.`,
+                    ? `VietQR bank transfer received automatically for table ${paidTable}.`
+                    : `VietQR invoice for table ${paidTable} has been confirmed as paid.`,
                 rows: [
-                    { label: 'Mã hóa đơn:', value: paidCode || '—' },
-                    { label: 'Bàn phục vụ:', value: paidTable || '—' },
-                    { label: 'Trạng thái bàn:', value: 'CLEANING', color: '#1b5e20' }
+                    { label: 'Order Code:', value: paidCode || '—' },
+                    { label: 'Table:', value: paidTable || '—' },
+                    { label: 'Table Status:', value: 'CLEANING', color: '#1b5e20' }
                 ],
-                primaryLabel: 'Tuyệt vời • Đóng'
+                primaryLabel: 'Great • Close'
             });
         }
     };

@@ -135,7 +135,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const submitBtn = $('btn-pasgo-submit');
         const method = methodEl ? methodEl.value : 'WALLET';
 
-        if (amtEl) amtEl.textContent = totalDeposit > 0 ? SavoraApp.formatCurrency(totalDeposit) : 'Free (0 đ)';
+        if (amtEl) amtEl.textContent = totalDeposit > 0 ? SavoraApp.formatCurrency(totalDeposit) : 'Free (0 VND)';
         if (noteEl) {
             const parts = [];
             if (baseHold > 0) parts.push(`${isVip ? 'VIP Zone' : 'Party ≥ 6 guests'} hold: ${SavoraApp.formatCurrency(baseHold)}`);
@@ -248,18 +248,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.SavoraApp && typeof SavoraApp.showPaymentSuccess === 'function') {
             SavoraApp.showPaymentSuccess({
                 badge: 'Auto-Verified • VietQR Booking Deposit',
-                title: 'Đặt Cọc Giữ Bàn Thành Công!',
+                title: 'Table Deposit Confirmed!',
                 amountText: SavoraApp.formatCurrency(paidAmt),
-                subtitle: 'Hệ thống đã tự động nhận tiền cọc VietQR và xác nhận giữ bàn cho bạn.',
+                subtitle: 'Your VietQR deposit has been received and your table booking is confirmed.',
                 rows: [
-                    { label: 'Mã đặt bàn:', value: paidCode },
-                    { label: 'Bàn / Khu vực:', value: `${matched.tableCode || ''} (${matched.preferredArea || ''})` },
-                    { label: 'Thời gian:', value: `${matched.reservationDate || ''} • ${matched.reservationTime || ''}` },
-                    { label: 'Trạng thái:', value: `${matched.status || 'CONFIRMED'} • ${matched.depositStatus || 'PAID'}`, color: '#1b5e20' }
+                    { label: 'Booking Code:', value: paidCode },
+                    { label: 'Table / Area:', value: `${matched.tableCode || ''} (${matched.preferredArea || ''})` },
+                    { label: 'Date & Time:', value: `${matched.reservationDate || ''} • ${matched.reservationTime || ''}` },
+                    { label: 'Status:', value: `${matched.status || 'CONFIRMED'} • ${matched.depositStatus || 'PAID'}`, color: '#1b5e20' }
                 ],
                 secondaryHref: '/customer/reservations',
-                secondaryLabel: 'Xem đặt bàn',
-                primaryLabel: 'Tuyệt vời • Đóng'
+                secondaryLabel: 'View Bookings',
+                primaryLabel: 'Great • Close'
             });
         }
 
@@ -809,7 +809,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if ($('preorder-confirm-base-label')) $('preorder-confirm-base-label').textContent = `${baseLabel}:`;
         if ($('preorder-confirm-base-dep')) $('preorder-confirm-base-dep').textContent = SavoraApp.formatCurrency(baseHold);
         if ($('preorder-confirm-total-dep')) {
-            $('preorder-confirm-total-dep').textContent = totalDeposit > 0 ? SavoraApp.formatCurrency(totalDeposit) : 'Free (0 đ)';
+            $('preorder-confirm-total-dep').textContent = totalDeposit > 0 ? SavoraApp.formatCurrency(totalDeposit) : 'Free (0 VND)';
         }
 
         if ($('pasgo-preorder-confirm-modal')) $('pasgo-preorder-confirm-modal').style.display = 'flex';
