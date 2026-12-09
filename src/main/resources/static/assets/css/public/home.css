@@ -930,6 +930,679 @@ select.pasgo-control {
     line-height: 1.45;
 }
 
+/* ===== 6B. Pre-Order Visual Menu Trigger & Modal Picker ===== */
+.pasgo-preorder-trigger {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1.5px dashed rgba(184, 92, 56, 0.72);
+    background: rgba(184, 92, 56, 0.08);
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.pasgo-preorder-trigger:hover {
+    background: rgba(184, 92, 56, 0.15);
+    border-color: var(--primary-color);
+}
+
+.pasgo-preorder-trigger__icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: var(--primary-color);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.pasgo-preorder-trigger__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.pasgo-preorder-trigger__text strong {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pasgo-preorder-trigger__text small {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pasgo-preorder-trigger__badge {
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: var(--primary-color);
+    color: #ffffff;
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.pasgo-preorder-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    color: var(--text-main);
+    margin-bottom: 2px;
+}
+
+.pasgo-preorder-clear-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #d32f2f;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.pasgo-preorder-clear-btn:hover {
+    text-decoration: underline;
+}
+
+.pasgo-chosen-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-white);
+}
+
+.pasgo-chosen-item__info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.pasgo-chosen-item__thumb {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--border-color);
+    flex-shrink: 0;
+    background: var(--subtle-surface);
+}
+
+.pasgo-chosen-item__meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.pasgo-chosen-item__name {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pasgo-chosen-item__sub {
+    font-size: 0.71rem;
+    color: var(--text-muted);
+}
+
+.pasgo-chosen-item__ctrl {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.pasgo-chosen-step-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-body);
+    color: var(--text-main);
+    font-size: 0.78rem;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.pasgo-chosen-step-btn:hover {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.pasgo-chosen-qty {
+    min-width: 18px;
+    text-align: center;
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.pasgo-chosen-rm-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: #d32f2f;
+    font-size: 0.82rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.pasgo-chosen-rm-btn:hover {
+    background: rgba(211, 47, 47, 0.1);
+}
+
+.pasgo-preorder-subtotal-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    padding-top: 4px;
+}
+
+.preorder-modal {
+    background: var(--bg-white);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    box-shadow: var(--shadow-lg);
+    width: 100%;
+    max-width: 1040px;
+    height: min(90vh, 840px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.preorder-modal__header {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-white);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-shrink: 0;
+}
+
+.preorder-modal__title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.preorder-modal__title-row h3 {
+    margin: 0;
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.preorder-modal__pill {
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    background: rgba(184, 92, 56, 0.14);
+    color: var(--primary-color);
+}
+
+.preorder-modal__sub {
+    margin: 4px 0 0;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.preorder-modal__close {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-body);
+    color: var(--text-main);
+    font-size: 1rem;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.preorder-modal__close:hover {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.preorder-modal__toolbar {
+    padding: 12px 22px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-white);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.preorder-modal__cats {
+    margin-bottom: 0;
+}
+
+.preorder-modal__search-wrap {
+    position: relative;
+    width: 260px;
+    max-width: 100%;
+}
+
+.preorder-modal__search-wrap svg {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+.preorder-modal__search-wrap input {
+    padding-left: 32px;
+    font-size: 0.8rem;
+}
+
+.preorder-modal__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--bg-body);
+    padding: 18px 22px;
+}
+
+.preorder-modal__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+
+.preorder-dish-card {
+    background: var(--bg-white);
+    border: 1.5px solid var(--border-color);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.preorder-dish-card.is-selected {
+    border: 2px solid var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(184, 92, 56, 0.14);
+}
+
+.preorder-dish-card__media {
+    position: relative;
+    height: 142px;
+    min-height: 142px;
+    flex-shrink: 0;
+    overflow: hidden;
+    background: var(--subtle-surface);
+}
+
+.preorder-dish-card__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.preorder-dish-card__prep {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(18, 15, 12, 0.78);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.preorder-dish-card__body {
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.preorder-dish-card__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.71rem;
+}
+
+.preorder-dish-card__cat {
+    font-weight: 800;
+    color: var(--primary-color);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.preorder-dish-card__rate {
+    font-weight: 700;
+    color: #d97706;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.preorder-dish-card__title {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.35;
+    min-height: 2.4em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.preorder-dish-card__desc {
+    margin: 0;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+    min-height: 2.8em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.preorder-dish-card__footer {
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.preorder-dish-card__price {
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: var(--primary-color);
+    display: block;
+}
+
+.preorder-dish-card__old {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.preorder-btn-add {
+    padding: 7px 14px;
+    border-radius: 10px;
+    border: none;
+    background: var(--primary-color);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.preorder-btn-add:hover {
+    filter: brightness(0.92);
+}
+
+.preorder-qty-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 6px;
+    border-radius: 10px;
+    border: 1.5px solid var(--primary-color);
+    background: var(--bg-body);
+    flex-shrink: 0;
+}
+
+.preorder-qty-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    border: none;
+    background: var(--bg-white);
+    color: var(--text-main);
+    font-size: 0.86rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.preorder-qty-btn.is-plus {
+    background: var(--primary-color);
+    color: #ffffff;
+}
+
+.preorder-qty-val {
+    min-width: 18px;
+    text-align: center;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--primary-color);
+}
+
+.preorder-modal__footer {
+    padding: 14px 22px;
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-white);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.preorder-modal__stats {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.preorder-modal__stats strong {
+    color: var(--text-main);
+}
+
+.preorder-modal__reset {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #d32f2f;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.preorder-modal__reset:hover {
+    text-decoration: underline;
+}
+
+.preorder-modal__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.preorder-confirm-modal {
+    max-width: 490px;
+    background: var(--bg-white);
+}
+
+.preorder-confirm-modal__head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--subtle-surface);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.preorder-confirm-modal__icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(184, 92, 56, 0.14);
+    color: var(--primary-color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+.preorder-confirm-modal__head h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.preorder-confirm-modal__head p {
+    margin: 2px 0 0;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+}
+
+.preorder-confirm-modal__body {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    font-size: 0.8rem;
+}
+
+.preorder-confirm-modal__items {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.preorder-confirm-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-body);
+}
+
+.preorder-confirm-modal__summary {
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-body);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.preorder-confirm-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--text-muted);
+}
+
+.preorder-confirm-row strong {
+    color: var(--text-main);
+}
+
+.preorder-confirm-row--total {
+    padding-top: 8px;
+    border-top: 1px dashed var(--border-color);
+    font-size: 0.92rem;
+    color: var(--text-main);
+    font-weight: 800;
+}
+
+.preorder-confirm-modal__note {
+    margin: 0;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+}
+
+.preorder-confirm-modal__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+    .preorder-modal__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 580px) {
+    .preorder-modal__grid {
+        grid-template-columns: 1fr;
+    }
+    .preorder-modal {
+        height: 92vh;
+    }
+    .preorder-modal__search-wrap {
+        width: 100%;
+    }
+}
+
 /* ===== 7. PasGo Booking Confirmation Modal ===== */
 .pasgo-modal-backdrop {
     position: fixed;
@@ -977,8 +1650,10 @@ select.pasgo-control {
 
 .toast-notification {
     position: fixed;
-    bottom: 84px;
-    right: 26px;
+    top: 94px;
+    right: 24px;
+    bottom: auto;
+    max-width: min(380px, calc(100vw - 32px));
     background: #1e1b18;
     color: #ffffff;
     padding: 14px 22px;
@@ -987,7 +1662,7 @@ select.pasgo-control {
     box-shadow: var(--shadow-lg);
     font-size: 0.9rem;
     font-weight: 500;
-    z-index: 2500;
+    z-index: 2950;
     display: none;
 }
 

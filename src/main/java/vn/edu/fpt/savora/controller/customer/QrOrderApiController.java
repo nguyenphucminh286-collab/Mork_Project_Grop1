@@ -24,9 +24,10 @@ public class QrOrderApiController {
 
     @GetMapping("/session")
     public ApiResponse<QrTableSessionResponse> getTableSession(
-            @RequestParam(name = "table", defaultValue = "T1-B01") String tableCode
+            @RequestParam(name = "table", defaultValue = "T1-B01") String tableCode,
+            @RequestParam(name = "token", required = false) String qrToken
     ) {
-        return ApiResponse.ok(qrOrderService.getTableSession(tableCode));
+        return ApiResponse.ok(qrOrderService.getPublicTableSession(tableCode, qrToken));
     }
 
     @PostMapping("/order")
@@ -44,9 +45,10 @@ public class QrOrderApiController {
             @Valid @RequestBody QrDishRatingRequest request,
             HttpSession session
     ) {
+        qrOrderService.verifyPublicQrAccess(request.getTableCode(), request.getQrToken());
         Integer userId = session != null ? (Integer) session.getAttribute("userId") : null;
         Map<String, Object> ratingInfo = dishReviewService.rateServedDish(request, userId);
-        QrTableSessionResponse updatedSession = qrOrderService.getTableSession(request.getTableCode());
+        QrTableSessionResponse updatedSession = qrOrderService.getPublicTableSession(request.getTableCode(), request.getQrToken());
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("rating", ratingInfo);
         payload.put("session", updatedSession);

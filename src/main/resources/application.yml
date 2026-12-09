@@ -33,5 +33,15 @@ ai:
     base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
     vertex-base-url: ${GEMINI_VERTEX_BASE_URL:https://aiplatform.googleapis.com/v1/publishers/google}
     enabled: ${GEMINI_ENABLED:true}
+savora:
+  payment:
+    vietqr:
+      bank-id: ${SAVORA_VIETQR_BANK_ID:MB}
+      bank-name: ${SAVORA_VIETQR_BANK_NAME:MB Bank}
+      account-no: ${SAVORA_VIETQR_ACCOUNT_NO:68686888686888}
+      account-name: ${SAVORA_VIETQR_ACCOUNT_NAME:NGUYEN THANH LONG}
+    sepay:
+      webhook-api-key: ${SAVORA_SEPAY_WEBHOOK_API_KEY:}
+      strict-account-check: ${SAVORA_SEPAY_STRICT_ACCOUNT_CHECK:true}
 server:
   port: ${PORT:${SERVER_PORT:8080}}

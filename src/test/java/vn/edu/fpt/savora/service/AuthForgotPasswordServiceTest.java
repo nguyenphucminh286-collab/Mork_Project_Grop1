@@ -89,6 +89,13 @@ class AuthForgotPasswordServiceTest {
             }
             return Optional.empty();
         });
+        lenient().when(userRepository.findByEmailForUpdate(anyString())).thenAnswer(inv -> {
+            String email = inv.getArgument(0);
+            if (email != null && email.trim().equalsIgnoreCase(activeUser.getEmail())) {
+                return Optional.of(activeUser);
+            }
+            return Optional.empty();
+        });
 
         lenient().when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 

@@ -17,6 +17,7 @@ public class QrTableSessionResponse {
     // 1. Dining Table Details
     private Integer tableId;
     private String tableCode;
+    private String qrToken;
     private String tableName;
     private String area;
     private Integer capacity;
@@ -54,10 +55,19 @@ public class QrTableSessionResponse {
     private Integer appliedDiscountPercent;
     private BigDecimal voucherMinOrderValue;
     private BigDecimal voucherMaxDiscountAmount;
+    private BigDecimal voucherDiscountAmount;
+    private String eventOccasion;
+    private Integer eventDiscountPercent;
+    private String eventDiscountLabel;
+    private BigDecimal eventDiscountAmount;
     private BigDecimal subtotalAmount;
     private BigDecimal discountAmount;
     private BigDecimal taxAmount;
     private BigDecimal totalAmount;
+    private BigDecimal depositPaidAmount;
+    private BigDecimal remainingBalanceDue;
+    private String paymentQrExpiresAt;
+    private Long paymentQrExpiresInSeconds;
     private List<QrOrderedItemDto> placedItems;
 
     @Data

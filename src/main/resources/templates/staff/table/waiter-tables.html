@@ -263,6 +263,20 @@
 
             <div class="bill-totals-box" id="bill-modal-totals"></div>
 
+            <div class="bill-event-box no-print" id="bill-event-discount-box">
+                <label class="bill-payment-label" for="bill-event-occasion-select">🎉 Event / Occasion Discount (Applied at Checkout):</label>
+                <div class="bill-event-row">
+                    <select id="bill-event-occasion-select" class="pasgo-control">
+                        <option value="NONE">No Event Discount (0%)</option>
+                        <option value="Birthday">🎂 Birthday Celebration (-15% OFF)</option>
+                        <option value="Anniversary">💍 Anniversary Celebration (-10% OFF)</option>
+                        <option value="Business">💼 Corporate / Business Event (-10% OFF)</option>
+                        <option value="Dating">💐 Romantic Dating (-5% OFF)</option>
+                    </select>
+                    <span class="bill-event-pill" id="bill-event-active-badge" hidden>-15%</span>
+                </div>
+            </div>
+
             <div class="bill-payment-box no-print">
                 <label class="bill-payment-label">Select Payment Method:</label>
                 <div class="bill-method-grid" id="bill-method-options">
@@ -290,7 +304,7 @@
             <div id="bill-vietqr-prompt" class="bill-qr-prompt no-print" style="display: none;">
                 <div class="bill-qr-prompt__title">VietQR Bank Transfer Selected</div>
                 <p class="bill-qr-prompt__desc">
-                    Click <strong>Generate QR Code</strong> below to create the payment QR code for <strong id="bill-qr-prompt-amount">0 VND</strong> (MBBank • 0332280605).
+                    Click <strong>Generate QR Code</strong> below to create the payment QR code for <strong id="bill-qr-prompt-amount">0 VND</strong> (MBBank • 68686888686888).
                 </p>
                 <button type="button" class="btn btn-primary bill-btn-generate-qr" id="btn-generate-vietqr">
                     <svg class="w-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -302,9 +316,10 @@
 
             <!-- Dynamic VietQR Payment Card (Rendered only after Generate QR Code is clicked) -->
             <div id="bill-vietqr-box" class="bill-vietqr-card" style="display: none;">
-                <div class="bill-vietqr-badge">SCAN VIETQR TO PAY</div>
+                <div class="bill-vietqr-badge">SCAN VIETQR TO PAY (15M VALIDITY)</div>
+                <div id="bill-vietqr-timer" style="font-size:0.78rem;font-weight:800;color:#c62828;margin:4px 0 8px;font-variant-numeric:tabular-nums;">⏱ QR expires in 15:00</div>
                 <div class="bill-vietqr-img-wrap">
-                    <img id="bill-vietqr-img" alt="VietQR MBBank 0332280605" class="bill-vietqr-img">
+                    <img id="bill-vietqr-img" alt="VietQR MBBank 68686888686888" class="bill-vietqr-img">
                 </div>
                 <div class="bill-vietqr-amount-label">AMOUNT (VND)</div>
                 <div class="bill-vietqr-amount-val" id="bill-vietqr-amount">0 VND</div>
@@ -316,9 +331,9 @@
                         <span class="vietqr-pill">VIET<strong>QR</strong></span>
                         <span class="mbbank-pill">MB Bank</span>
                     </div>
-                    <div>Account Holder: <strong>NGUYENMINH</strong></div>
-                    <div>Account No: <strong>0332280605</strong></div>
-                    <div style="font-size:0.73rem;color:#6e655f;">MBBank — Military Commercial Joint Stock Bank</div>
+                    <div>Account Holder: <strong>NGUYEN THANH LONG</strong></div>
+                    <div>Account No: <strong>68686888686888</strong></div>
+                    <div style="font-size:0.73rem;color:#6e655f;">MBBank — Auto-closes &amp; confirms within 1–2s via SePay</div>
                 </div>
             </div>
 
@@ -380,7 +395,7 @@
     <!-- Shared Footer -->
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
-    <script src="/assets/js/common/api.js?v=4"></script>
-    <script src="/assets/js/staff/waiter.js?v=14"></script>
+    <script src="/assets/js/common/api.js?v=7"></script>
+    <script src="/assets/js/staff/waiter.js?v=18"></script>
 </body>
 </html>

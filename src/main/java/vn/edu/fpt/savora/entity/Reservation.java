@@ -5,8 +5,10 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import vn.edu.fpt.savora.enums.DepositStatus;
 import vn.edu.fpt.savora.enums.ReservationStatus;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -96,6 +98,23 @@ public class Reservation {
     @Column(name = "cancel_reason", length = 255)
     private String cancelReason;
 
+    // Thông tin tiền cọc giữ bàn VIP / nhóm đông / đặt món trước (P1-DEPOSIT)
+    @Column(name = "deposit_amount", nullable = false, precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal depositAmount = BigDecimal.ZERO;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "deposit_status", nullable = false, length = 30)
+    @Builder.Default
+    private DepositStatus depositStatus = DepositStatus.NOT_REQUIRED;
+
+    @Column(name = "pre_order_total", nullable = false, precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal preOrderTotal = BigDecimal.ZERO;
+
+    @Column(name = "pre_order_summary", length = 1000)
+    private String preOrderSummary;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     @Builder.Default
@@ -103,6 +122,10 @@ public class Reservation {
 
     @Column(name = "pending_expires_at")
     private LocalDateTime pendingExpiresAt;
+
+    @Column(name = "customer_notified", nullable = false)
+    @Builder.Default
+    private Boolean customerNotified = false;
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

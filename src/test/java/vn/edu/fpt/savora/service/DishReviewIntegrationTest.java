@@ -77,7 +77,6 @@ class DishReviewIntegrationTest {
 
         reviewRepository.deleteAll();
 
-        // Pick an unreviewed available dish so averages are deterministic
         Dish targetDish = dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE)
                 .stream()
                 .filter(d -> d.getDishName().contains("Pumpkin") || d.getDishName().contains("Mocktail"))
@@ -143,18 +142,27 @@ class DishReviewIntegrationTest {
                 .itemStatus(OrderItemStatus.SERVED)
                 .build());
 
-        MvcResult qrPage = mockMvc.perform(get("/qr/table/T-REV-01"))
+        MvcResult qrPage = mockMvc.perform(get("/qr/table/T-REV-01").param("token", tableA.getQrToken()))
                 .andExpect(status().isOk())
                 .andReturn();
         Cookie xsrfCookie = qrPage.getResponse().getCookie("XSRF-TOKEN");
         assertNotNull(xsrfCookie, "GET /qr/table/* must issue XSRF-TOKEN cookie for instant QR rating");
+
+        // 0. Chống giả mạo bàn khi thiếu hoặc sai qrToken -> 403 FORBIDDEN
+        mockMvc.perform(post("/api/public/qr/rate")
+                        .cookie(xsrfCookie)
+                        .header("X-XSRF-TOKEN", xsrfCookie.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tableCode\":\"T-REV-01\",\"orderItemId\":" + servedItemA.getOrderItemId() + ",\"rating\":5}"))
+                .andExpect(status().isForbidden());
 
         // 1. Món đang COOKING chưa được phép đánh giá
         mockMvc.perform(post("/api/public/qr/rate")
                         .cookie(xsrfCookie)
                         .header("X-XSRF-TOKEN", xsrfCookie.getValue())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"tableCode\":\"T-REV-01\",\"orderItemId\":" + cookingItem.getOrderItemId() + ",\"rating\":5}"))
+                        .content("{\"tableCode\":\"T-REV-01\",\"qrToken\":\"" + tableA.getQrToken()
+                                + "\",\"orderItemId\":" + cookingItem.getOrderItemId() + ",\"rating\":5}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", containsString("SERVED")));
 
@@ -163,7 +171,8 @@ class DishReviewIntegrationTest {
                         .cookie(xsrfCookie)
                         .header("X-XSRF-TOKEN", xsrfCookie.getValue())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"tableCode\":\"T-REV-01\",\"orderItemId\":" + servedItemB.getOrderItemId() + ",\"rating\":5}"))
+                        .content("{\"tableCode\":\"T-REV-01\",\"qrToken\":\"" + tableA.getQrToken()
+                                + "\",\"orderItemId\":" + servedItemB.getOrderItemId() + ",\"rating\":5}"))
                 .andExpect(status().isBadRequest());
 
         // 3. Khách Walk-in (chưa login) chạm 4 sao cho món đã SERVED -> lưu thành công
@@ -171,7 +180,8 @@ class DishReviewIntegrationTest {
                         .cookie(xsrfCookie)
                         .header("X-XSRF-TOKEN", xsrfCookie.getValue())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"tableCode\":\"T-REV-01\",\"orderItemId\":" + servedItemA.getOrderItemId() + ",\"rating\":4}"))
+                        .content("{\"tableCode\":\"T-REV-01\",\"qrToken\":\"" + tableA.getQrToken()
+                                + "\",\"orderItemId\":" + servedItemA.getOrderItemId() + ",\"rating\":4}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.rating.myRating").value(4))
@@ -183,7 +193,8 @@ class DishReviewIntegrationTest {
                         .cookie(xsrfCookie)
                         .header("X-XSRF-TOKEN", xsrfCookie.getValue())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"tableCode\":\"T-REV-01\",\"orderItemId\":" + servedItemA.getOrderItemId() + ",\"rating\":5}"))
+                        .content("{\"tableCode\":\"T-REV-01\",\"qrToken\":\"" + tableA.getQrToken()
+                                + "\",\"orderItemId\":" + servedItemA.getOrderItemId() + ",\"rating\":5}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.rating.myRating").value(5))
                 .andExpect(jsonPath("$.data.rating.averageRating").value(5.0))
@@ -194,7 +205,8 @@ class DishReviewIntegrationTest {
                         .cookie(xsrfCookie)
                         .header("X-XSRF-TOKEN", xsrfCookie.getValue())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"tableCode\":\"T-REV-02\",\"orderItemId\":" + servedItemB.getOrderItemId() + ",\"rating\":3}"))
+                        .content("{\"tableCode\":\"T-REV-02\",\"qrToken\":\"" + tableB.getQrToken()
+                                + "\",\"orderItemId\":" + servedItemB.getOrderItemId() + ",\"rating\":3}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.rating.averageRating").value(4.0))
                 .andExpect(jsonPath("$.data.rating.reviewCount").value(2));
@@ -203,7 +215,9 @@ class DishReviewIntegrationTest {
         assertEquals(2, dishReviews.size());
 
         // 5. Kiểm tra phiên bàn QR trả về myRating tương ứng
-        mockMvc.perform(get("/api/public/qr/session").param("table", "T-REV-01"))
+        mockMvc.perform(get("/api/public/qr/session")
+                        .param("table", "T-REV-01")
+                        .param("token", tableA.getQrToken()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.placedItems[?(@.orderItemId==" + servedItemA.getOrderItemId() + ")].myRating").value(5));
 

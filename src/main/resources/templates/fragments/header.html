@@ -19,7 +19,7 @@
         </a>
 
         <!-- Customer Navigation Links (Only shown for Guests / Customers, completely hidden for Waiter & Chef) -->
-        <nav class="header__nav" th:if="${session.roleId == null or session.roleId == 2}">
+        <nav class="header__nav" id="site-mobile-nav" th:if="${session.roleId == null or session.roleId == 2}">
             <ul>
                 <li><a href="/home">Home</a></li>
                 <li><a href="/home#deals">Deals</a></li>
@@ -31,6 +31,17 @@
 
         <!-- Right Actions (Unified Pill for All Authenticated Roles + Compact Guest Bar) -->
         <div class="header__actions" id="header-auth-area">
+            <button type="button"
+                    class="header__menu-btn"
+                    id="mobile-nav-toggle"
+                    th:if="${session.roleId == null or session.roleId == 2}"
+                    aria-label="Toggle navigation menu"
+                    aria-expanded="false"
+                    aria-controls="site-mobile-nav">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+                </svg>
+            </button>
             <!-- Unauthenticated Guest -->
             <th:block th:if="${session.userId == null}">
                 <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Dark mode" aria-pressed="false">
@@ -84,6 +95,12 @@
                     </button>
 
                     <div class="header-user-dropdown" id="header-user-dropdown" role="menu" hidden>
+                        <a th:if="${session.roleId == 2}" href="/customer/wallet" class="header-user-dropdown__item" role="menuitem">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 12h4"/><circle cx="16" cy="12" r="1"/>
+                            </svg>
+                            <span>My Wallet</span>
+                        </a>
                         <a th:if="${session.roleId == 2}" href="/customer/reservations" class="header-user-dropdown__item" role="menuitem">
                             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>

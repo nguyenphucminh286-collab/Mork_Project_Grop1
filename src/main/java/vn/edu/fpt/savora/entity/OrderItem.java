@@ -35,6 +35,10 @@ public class OrderItem {
     @JoinColumn(name = "dish_id", nullable = false)
     private Dish dish;
 
+    // Lưu tên món tại thời điểm đặt để không mất lịch sử hóa đơn khi đổi tên/ẩn món (VĐ-DB-04)
+    @Column(name = "dish_name_snapshot", length = 200)
+    private String dishNameSnapshot;
+
     @Column(name = "quantity", nullable = false)
     @Builder.Default
     private Integer quantity = 1;
@@ -55,6 +59,9 @@ public class OrderItem {
 
     @PrePersist
     protected void onCreate() {
+        if ((this.dishNameSnapshot == null || this.dishNameSnapshot.isBlank()) && this.dish != null) {
+            this.dishNameSnapshot = this.dish.getDishName();
+        }
         this.createdAt = LocalDateTime.now();
     }
 }

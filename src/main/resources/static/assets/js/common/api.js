@@ -65,6 +65,7 @@ const SavoraApp = {
             await this.ensureCsrfToken(false);
         }
         const res = await fetch(this.getBaseUrl() + endpoint, {
+            cache: 'no-store',
             credentials: 'include',
             ...options,
             headers: {
@@ -295,6 +296,23 @@ const SavoraApp = {
             syncHeaderShadow();
         }
 
+        const mobileToggle = document.getElementById('mobile-nav-toggle');
+        const mobileNav = document.getElementById('site-mobile-nav');
+        const closeMobileNav = () => {
+            if (!mobileNav || !mobileToggle) return;
+            mobileNav.classList.remove('is-mobile-open');
+            mobileToggle.setAttribute('aria-expanded', 'false');
+        };
+        if (mobileToggle && mobileNav) {
+            mobileToggle.addEventListener('click', () => {
+                const open = mobileNav.classList.toggle('is-mobile-open');
+                mobileToggle.setAttribute('aria-expanded', String(open));
+            });
+            mobileNav.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeMobileNav));
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMobileNav(); });
+            window.addEventListener('resize', () => { if (window.innerWidth > 900) closeMobileNav(); });
+        }
+
         const navLinks = [...document.querySelectorAll('.header__nav a')];
         if (!navLinks.length) return;
 
@@ -363,6 +381,281 @@ const SavoraApp = {
 
         window.addEventListener('scroll', syncHomeNavActive, { passive: true });
         syncHomeNavActive();
+    },
+
+    _paymentSuccessOnClose: null,
+
+    ensurePaymentSuccessAssets() {
+        if (!document.getElementById('savora-pay-success-styles')) {
+            const style = document.createElement('style');
+            style.id = 'savora-pay-success-styles';
+            style.textContent = `
+                .savora-pay-overlay {
+                    position: fixed;
+                    inset: 0;
+                    z-index: 10050;
+                    display: none;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 20px;
+                    background: rgba(17, 13, 10, 0.72);
+                    backdrop-filter: blur(8px);
+                    animation: savoraPayFadeIn 0.24s ease-out;
+                }
+                .savora-pay-overlay.is-open { display: flex; }
+                .savora-confetti-stage {
+                    position: absolute;
+                    inset: 0;
+                    overflow: hidden;
+                    pointer-events: none;
+                }
+                .savora-confetti-piece {
+                    position: absolute;
+                    top: -16px;
+                    width: 9px;
+                    height: 14px;
+                    border-radius: 3px;
+                    opacity: 0;
+                    animation: savoraConfettiFall 2.2s cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+                }
+                @keyframes savoraConfettiFall {
+                    0% { transform: translateY(0) rotate(0deg) scale(0.8); opacity: 1; }
+                    85% { opacity: 1; }
+                    100% { transform: translateY(78vh) rotate(540deg) scale(1); opacity: 0; }
+                }
+                @keyframes savoraPayFadeIn {
+                    from { opacity: 0; }
+                    to { opacity: 1; }
+                }
+                .savora-pay-card {
+                    position: relative;
+                    z-index: 2;
+                    width: 100%;
+                    max-width: 440px;
+                    background: var(--bg-card, #ffffff);
+                    color: var(--text-main, #2c2420);
+                    border: 1px solid rgba(46, 125, 50, 0.28);
+                    border-radius: 22px;
+                    padding: 30px 26px 24px;
+                    text-align: center;
+                    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.35);
+                    animation: savoraPayCardSpring 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
+                }
+                @keyframes savoraPayCardSpring {
+                    0% { opacity: 0; transform: scale(0.82) translateY(24px); }
+                    100% { opacity: 1; transform: scale(1) translateY(0); }
+                }
+                .savora-pay-halo {
+                    position: relative;
+                    width: 84px;
+                    height: 84px;
+                    margin: 0 auto 16px;
+                    display: grid;
+                    place-items: center;
+                    border-radius: 50%;
+                    background: linear-gradient(135deg, #2e7d32 0%, #10b981 100%);
+                    box-shadow: 0 12px 30px rgba(16, 185, 129, 0.38);
+                }
+                .savora-pay-halo::before,
+                .savora-pay-halo::after {
+                    content: '';
+                    position: absolute;
+                    inset: -8px;
+                    border-radius: 50%;
+                    border: 2px solid rgba(16, 185, 129, 0.45);
+                    animation: savoraPayRipple 1.6s ease-out infinite;
+                }
+                .savora-pay-halo::after { animation-delay: 0.55s; }
+                @keyframes savoraPayRipple {
+                    0% { transform: scale(0.92); opacity: 0.9; }
+                    100% { transform: scale(1.42); opacity: 0; }
+                }
+                .savora-pay-svg { width: 44px; height: 44px; }
+                .savora-pay-check {
+                    stroke: #ffffff;
+                    stroke-width: 3.6;
+                    stroke-linecap: round;
+                    stroke-linejoin: round;
+                    fill: none;
+                    stroke-dasharray: 48;
+                    stroke-dashoffset: 48;
+                    animation: savoraPayDrawCheck 0.55s 0.15s ease-out forwards;
+                }
+                @keyframes savoraPayDrawCheck {
+                    to { stroke-dashoffset: 0; }
+                }
+                .savora-pay-badge {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 4px 12px;
+                    border-radius: 999px;
+                    background: rgba(16, 185, 129, 0.14);
+                    color: #059669;
+                    font-size: 0.72rem;
+                    font-weight: 800;
+                    letter-spacing: 0.05em;
+                    text-transform: uppercase;
+                    margin-bottom: 10px;
+                }
+                .savora-pay-amt {
+                    font-size: 2rem;
+                    font-weight: 900;
+                    color: #10b981;
+                    margin: 8px 0 4px;
+                    font-variant-numeric: tabular-nums;
+                }
+                .savora-pay-receipt {
+                    margin: 14px 0 18px;
+                    padding: 12px 14px;
+                    border-radius: 12px;
+                    background: var(--subtle-surface, rgba(16, 185, 129, 0.06));
+                    border: 1px dashed rgba(46, 125, 50, 0.35);
+                    display: grid;
+                    gap: 6px;
+                    font-size: 0.83rem;
+                    text-align: left;
+                }
+                .savora-pay-row {
+                    display: flex;
+                    justify-content: space-between;
+                    gap: 12px;
+                }
+                .savora-pay-actions {
+                    display: flex;
+                    gap: 10px;
+                    flex-wrap: wrap;
+                }
+                .savora-pay-btn-primary {
+                    flex: 1;
+                    min-width: 140px;
+                    padding: 11px 16px;
+                    border-radius: 10px;
+                    border: none;
+                    cursor: pointer;
+                    font-weight: 800;
+                    font-size: 0.92rem;
+                    color: #ffffff;
+                    background: linear-gradient(135deg, #2e7d32 0%, #10b981 100%);
+                    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.28);
+                }
+                .savora-pay-btn-secondary {
+                    flex: 1;
+                    min-width: 120px;
+                    padding: 11px 16px;
+                    border-radius: 10px;
+                    border: 1.5px solid var(--border-color, #d6cec7);
+                    background: transparent;
+                    color: var(--text-main, #2c2420);
+                    font-weight: 700;
+                    font-size: 0.88rem;
+                    text-decoration: none;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+                }
+            `;
+            document.head.appendChild(style);
+        }
+
+        let overlay = document.getElementById('savora-pay-success-overlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'savora-pay-success-overlay';
+            overlay.className = 'savora-pay-overlay';
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.innerHTML = `
+                <div id="savora-pay-confetti" class="savora-confetti-stage" aria-hidden="true"></div>
+                <div class="savora-pay-card" id="savora-pay-card"></div>
+            `;
+            document.body.appendChild(overlay);
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) this.closePaymentSuccess();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && overlay.classList.contains('is-open')) {
+                    this.closePaymentSuccess();
+                }
+            });
+        }
+        return overlay;
+    },
+
+    showPaymentSuccess(options = {}) {
+        const overlay = this.ensurePaymentSuccessAssets();
+        const stage = document.getElementById('savora-pay-confetti');
+        const card = document.getElementById('savora-pay-card');
+        if (!overlay || !card) return;
+
+        const badge = options.badge || 'Auto-Verified • VietQR Instant Confirmation';
+        const title = options.title || 'Thanh Toán Thành Công!';
+        const amountText = options.amountText || '';
+        const subtitle = options.subtitle || 'Giao dịch đã được hệ thống xác nhận tự động.';
+        const rows = Array.isArray(options.rows) ? options.rows : [];
+        const primaryLabel = options.primaryLabel || 'Tuyệt vời • Đóng';
+        const secondaryHref = options.secondaryHref || '';
+        const secondaryLabel = options.secondaryLabel || '';
+
+        this._paymentSuccessOnClose = typeof options.onClose === 'function' ? options.onClose : null;
+
+        const rowsHtml = rows.map((row) => `
+            <div class="savora-pay-row">
+                <span style="color:var(--text-muted, #6e655f);">${this.escapeHtml(row.label || '')}</span>
+                <strong style="${row.color ? `color:${this.escapeHtml(row.color)};` : ''}">${this.escapeHtml(row.value || '')}</strong>
+            </div>
+        `).join('');
+
+        // Rebuilding card innerHTML restarts the spring + SVG stroke-dashoffset check animation on every show.
+        card.innerHTML = `
+            <div class="savora-pay-halo" aria-hidden="true">
+                <svg class="savora-pay-svg" viewBox="0 0 40 40">
+                    <path class="savora-pay-check" d="M10 21 L17.5 28.5 L30.5 13"/>
+                </svg>
+            </div>
+            <span class="savora-pay-badge">${this.escapeHtml(badge)}</span>
+            <h2 style="font-family:var(--font-heading, Georgia, serif);font-size:1.45rem;margin:0;color:var(--text-main, #2c2420);">${this.escapeHtml(title)}</h2>
+            ${amountText ? `<div class="savora-pay-amt">${this.escapeHtml(amountText)}</div>` : ''}
+            <p style="font-size:0.85rem;color:var(--text-muted, #6e655f);margin:6px 0 0;">${this.escapeHtml(subtitle)}</p>
+            ${rowsHtml ? `<div class="savora-pay-receipt">${rowsHtml}</div>` : '<div style="height:16px;"></div>'}
+            <div class="savora-pay-actions">
+                ${secondaryHref && secondaryLabel ? `<a href="${this.escapeHtml(secondaryHref)}" class="savora-pay-btn-secondary">${this.escapeHtml(secondaryLabel)}</a>` : ''}
+                <button type="button" id="savora-pay-btn-close" class="savora-pay-btn-primary">${this.escapeHtml(primaryLabel)}</button>
+            </div>
+        `;
+
+        card.style.animation = 'none';
+        void card.offsetWidth;
+        card.style.animation = '';
+
+        document.getElementById('savora-pay-btn-close')?.addEventListener('click', () => this.closePaymentSuccess());
+
+        if (stage) {
+            stage.innerHTML = '';
+            const colors = ['#10b981', '#f59e0b', '#b85c38', '#34d399', '#fbbf24', '#38bdf8'];
+            for (let i = 0; i < 38; i++) {
+                const piece = document.createElement('span');
+                piece.className = 'savora-confetti-piece';
+                piece.style.left = `${Math.round(Math.random() * 100)}%`;
+                piece.style.backgroundColor = colors[i % colors.length];
+                piece.style.animationDelay = `${(Math.random() * 0.45).toFixed(2)}s`;
+                piece.style.animationDuration = `${(1.6 + Math.random() * 0.9).toFixed(2)}s`;
+                stage.appendChild(piece);
+            }
+        }
+
+        overlay.classList.add('is-open');
+    },
+
+    closePaymentSuccess() {
+        const overlay = document.getElementById('savora-pay-success-overlay');
+        if (overlay) overlay.classList.remove('is-open');
+        const stage = document.getElementById('savora-pay-confetti');
+        if (stage) stage.innerHTML = '';
+        const cb = this._paymentSuccessOnClose;
+        this._paymentSuccessOnClose = null;
+        if (typeof cb === 'function') cb();
     },
 
     loadLayout() {

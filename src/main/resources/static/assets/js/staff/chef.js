@@ -362,13 +362,18 @@ document.addEventListener('DOMContentLoaded', () => {
     btnEl.disabled = true;
     btnEl.textContent = 'Starting...';
     try {
-      const results = await Promise.allSettled(
-        items.map((it) => SavoraApp.fetchApi(`/api/staff/kitchen/items/${it.orderItemId}/status`, {
-          method: 'POST',
-          body: JSON.stringify({ status: 'COOKING' })
-        }))
-      );
-      const okCount = results.filter((r) => r.status === 'fulfilled').length;
+      let okCount = 0;
+      for (const it of items) {
+        try {
+          await SavoraApp.fetchApi(`/api/staff/kitchen/items/${it.orderItemId}/status`, {
+            method: 'POST',
+            body: JSON.stringify({ status: 'COOKING' })
+          });
+          okCount++;
+        } catch (_) {
+          // Continue updating remaining pending items cleanly
+        }
+      }
       if (okCount > 0) {
         showAlert(`Started cooking ${okCount} pending dish(es).`, 'success');
       } else {

@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
     const safeImgUrl = (url) => escapeHtml(window.SavoraApp?.safeMediaUrl ? window.SavoraApp.safeMediaUrl(url) : url);
     let overviewData = {
+        walletTopUps: [],
         kpis: {},
         orders: [],
         reservations: [],
@@ -106,13 +107,41 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     window.addEventListener('popstate', () => openSection(location.hash.slice(1), true));
 
-    const loadAdminOverview = async () => {
+    let adminOverviewPollInFlight = false;
+    let knownActiveOrdersMap = null;
+
+    const loadAdminOverview = async (silent = false) => {
+        if (silent && adminOverviewPollInFlight) return;
+        adminOverviewPollInFlight = true;
         try {
-            const res = await SavoraApp.fetchApi('/api/admin/overview');
-            overviewData = res.data || overviewData;
+            const res = await SavoraApp.fetchApi(`/api/admin/overview?_t=${Date.now()}`);
+            const fresh = res.data || overviewData;
+            const liveStatuses = new Set(['OPEN', 'PREPARING', 'SERVED']);
+            const activeOrders = (fresh.orders || []).filter((o) => liveStatuses.has(o.status));
+
+            if (knownActiveOrdersMap !== null) {
+                for (const o of activeOrders) {
+                    const prevQty = knownActiveOrdersMap.get(o.orderCode);
+                    const nextQty = Number(o.totalQty || 0);
+                    if (prevQty === undefined) {
+                        showToast(`🔔 New order received from Table ${o.tableCode}: ${o.orderCode} (${nextQty} dish(es))!`);
+                        break;
+                    }
+                    if (nextQty > prevQty) {
+                        showToast(`🔔 Table ${o.tableCode} updated order ${o.orderCode} (+${nextQty - prevQty} dish)!`);
+                        break;
+                    }
+                }
+            }
+            knownActiveOrdersMap = new Map(activeOrders.map((o) => [o.orderCode, Number(o.totalQty || 0)]));
+
+            overviewData = fresh;
+            overviewLoadedAtMs = Date.now();
             renderKpis();
+            renderWalletApprovalsTab();
             renderRevenueCharts();
             renderOrderTableFilterOptions();
+            renderLiveOrdersPanel();
             renderOrdersTable();
             renderReservationTableFilterOptions();
             renderReservationsTable();
@@ -123,7 +152,9 @@ document.addEventListener('DOMContentLoaded', () => {
             renderUsersTable();
             renderTrackingTables();
         } catch (err) {
-            showToast(err.message || 'Unable to load admin overview.');
+            if (!silent) showToast(err.message || 'Unable to load admin overview.');
+        } finally {
+            adminOverviewPollInFlight = false;
         }
     };
 
@@ -136,6 +167,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if ($('adm-kpi-bookings')) $('adm-kpi-bookings').textContent = String(k.totalReservationsCount || 0);
         if ($('adm-kpi-dishes-sub')) $('adm-kpi-dishes-sub').textContent = `${k.availableDishesCount || 0} available on menu`;
         if ($('adm-kpi-tables-sub')) $('adm-kpi-tables-sub').textContent = `${k.availableTablesCount || 0} available • ${k.occupiedTablesCount || 0} occupied`;
+        const navActiveOrdersBadge = $('adm-nav-active-orders');
+        if (navActiveOrdersBadge) {
+            const activeCnt = Number(k.activeOrdersCount || 0);
+            navActiveOrdersBadge.hidden = activeCnt <= 0;
+            navActiveOrdersBadge.textContent = String(activeCnt);
+        }
     };
 
     // 0. Interactive Daily Revenue & Payment Channel Charts
@@ -165,6 +202,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         let bankRevenue = 0;
         let cashRevenue = 0;
+        let otherRevenue = 0;
+        let olderHistoryRevenue = 0;
+        let olderHistoryBills = 0;
         const dishRevMap = {};
 
         paidOrders.forEach((o) => {
@@ -174,16 +214,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (daySlot) {
                 daySlot.revenue += amt;
                 daySlot.bills += 1;
-            } else if (days.length) {
-                // Group older orders into earliest visible bucket if needed
-                days[0].revenue += amt;
-                days[0].bills += 1;
+            } else {
+                // Không dồn đơn cũ hơn 7 ngày vào cột đầu tiên (VĐ-UI-04)
+                olderHistoryRevenue += amt;
+                olderHistoryBills += 1;
             }
 
-            if (o.paymentMethod === 'BANK_TRANSFER' || o.paymentMethod === 'VN_PAY') {
+            if (o.paymentMethod === 'BANK_TRANSFER') {
                 bankRevenue += amt;
-            } else {
+            } else if (o.paymentMethod === 'CASH') {
                 cashRevenue += amt;
+            } else {
+                otherRevenue += amt;
             }
 
             (o.items || []).forEach((it) => {
@@ -194,14 +236,16 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        const totalRev = Math.max(1, bankRevenue + cashRevenue);
+        const grandRevenue = bankRevenue + cashRevenue + otherRevenue;
+        const totalRev = Math.max(1, grandRevenue);
         const maxDayRev = Math.max(1, ...days.map((d) => d.revenue));
-        const avgBill = paidOrders.length ? Math.round((bankRevenue + cashRevenue) / paidOrders.length) : 0;
+        const avgBill = paidOrders.length ? Math.round(grandRevenue / paidOrders.length) : 0;
 
         if (chartKpis) {
             chartKpis.innerHTML = `
                 <span class="adm-chart-pill">Average invoice: <strong>${SavoraApp.formatCurrency(avgBill)}</strong></span>
-                <span class="adm-chart-pill">Peak day: <strong>${SavoraApp.formatCurrency(Math.max(...days.map(d => d.revenue)))}</strong></span>
+                <span class="adm-chart-pill">Peak day (7d): <strong>${SavoraApp.formatCurrency(Math.max(...days.map(d => d.revenue)))}</strong></span>
+                ${olderHistoryBills > 0 ? `<span class="adm-chart-pill">Earlier: <strong>${olderHistoryBills} bill(s)</strong> (${SavoraApp.formatCurrency(olderHistoryRevenue)})</span>` : ''}
             `;
         }
 
@@ -232,8 +276,9 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
         `;
 
-        const bankPct = paidOrders.length ? Math.round((bankRevenue / totalRev) * 100) : 0;
-        const cashPct = paidOrders.length ? (100 - bankPct) : 0;
+        const bankPct = grandRevenue > 0 ? Math.round((bankRevenue / totalRev) * 100) : 0;
+        const otherPct = grandRevenue > 0 ? Math.round((otherRevenue / totalRev) * 100) : 0;
+        const cashPct = (grandRevenue > 0 && cashRevenue > 0) ? Math.max(0, 100 - bankPct - otherPct) : 0;
 
         const topDishes = Object.entries(dishRevMap)
             .sort((a, b) => b[1].rev - a[1].rev)
@@ -260,6 +305,17 @@ document.addEventListener('DOMContentLoaded', () => {
                         <div class="adm-progress-fill" style="width:${cashPct}%;background:linear-gradient(90deg,#2e7d32,#66bb6a);"></div>
                     </div>
                 </div>
+
+                ${otherRevenue > 0 ? `
+                <div class="adm-breakdown-item">
+                    <div class="adm-breakdown-head">
+                        <span class="adm-inline-icon">${SVG_ICONS.clock} <span>Other / Legacy Settlement</span></span>
+                        <span style="color:#b45309;">${SavoraApp.formatCurrency(otherRevenue)} (${otherPct}%)</span>
+                    </div>
+                    <div class="adm-progress-track">
+                        <div class="adm-progress-fill" style="width:${otherPct}%;background:linear-gradient(90deg,#ed6c02,#ffb74d);"></div>
+                    </div>
+                </div>` : ''}
             </div>
 
             <div class="adm-top-dishes-box">
@@ -276,7 +332,101 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
     };
 
-    // 1. Orders & Revenue Invoices (with Filter by Table, Status, and Search)
+    // 1. Live Incoming Table Orders & Billing Invoices (with Filter by Table, Status, and Search)
+    const renderLiveOrdersPanel = () => {
+        const pillsEl = $('adm-order-table-pills');
+        const gridEl = $('adm-live-orders-grid');
+        const sumEl = $('adm-live-orders-summary');
+        const tbSel = $('adm-order-table-filter');
+        const selectedTable = tbSel?.value || 'ALL';
+
+        const liveStatuses = new Set(['OPEN', 'PREPARING', 'SERVED']);
+        const allLive = (overviewData.orders || []).filter((o) => liveStatuses.has(o.status));
+        const liveByTable = new Map();
+        allLive.forEach((o) => {
+            if (!liveByTable.has(o.tableCode)) liveByTable.set(o.tableCode, o);
+        });
+
+        if (sumEl) {
+            sumEl.innerHTML = `<strong>${allLive.length}</strong> active table order(s) across <strong>${liveByTable.size}</strong> table(s)`;
+        }
+
+        if (pillsEl) {
+            const tableCodes = (overviewData.tables || []).map((t) => t.tableCode).filter(Boolean);
+            const pills = [
+                `<button type="button" class="adm-table-filter-pill ${selectedTable === 'ALL' ? 'active' : ''}" data-adm-table="ALL">All Tables (${allLive.length} Live)</button>`,
+                ...tableCodes.map((code) => {
+                    const hasLive = liveByTable.has(code);
+                    return `
+                        <button type="button" class="adm-table-filter-pill ${hasLive ? 'has-live' : ''} ${selectedTable === code ? 'active' : ''}" data-adm-table="${escapeHtml(code)}">
+                            ${hasLive ? '<span class="adm-table-live-dot" aria-hidden="true"></span>' : ''}
+                            <span>${escapeHtml(code)}</span>
+                        </button>`;
+                })
+            ];
+            pillsEl.innerHTML = pills.join('');
+            pillsEl.querySelectorAll('[data-adm-table]').forEach((btn) => {
+                btn.onclick = () => {
+                    if (tbSel) tbSel.value = btn.dataset.admTable || 'ALL';
+                    ordersCurrentPage = 1;
+                    renderLiveOrdersPanel();
+                    renderOrdersTable();
+                };
+            });
+        }
+
+        if (!gridEl) return;
+        const visibleLive = selectedTable === 'ALL'
+            ? allLive
+            : allLive.filter((o) => o.tableCode === selectedTable);
+
+        if (!visibleLive.length) {
+            gridEl.innerHTML = `<div style="grid-column:1 / -1;text-align:center;padding:18px;font-size:0.84rem;color:var(--text-muted);background:var(--subtle-surface);border-radius:10px;border:1px dashed var(--border-color);">No active incoming orders${selectedTable === 'ALL' ? '' : ` on Table ${escapeHtml(selectedTable)}`} right now. New QR/Waiter table orders appear automatically.</div>`;
+            return;
+        }
+
+        gridEl.innerHTML = visibleLive.map((o) => {
+            const itemsHtml = (o.items || []).map((i) => `
+                <div class="adm-live-item-row">
+                    <span><strong>${Number(i.quantity)}x</strong> ${escapeHtml(i.dishName)}</span>
+                    <span class="adm-badge ${i.itemStatus === 'SERVED' ? 'adm-badge-green' : (i.itemStatus === 'READY' ? 'adm-badge-blue' : 'adm-badge-amber')}">${escapeHtml(i.itemStatus)}</span>
+                </div>
+            `).join('') || `<div style="color:var(--text-muted);">No dishes yet</div>`;
+            const stBadge = o.status === 'SERVED' ? 'adm-badge-green' : (o.status === 'PREPARING' ? 'adm-badge-amber' : 'adm-badge-blue');
+            return `
+                <article class="adm-live-order-card">
+                    <div class="adm-live-order-head">
+                        <div>
+                            <div class="adm-live-table-num">TABLE ${escapeHtml(o.tableCode)}</div>
+                            <div style="font-size:0.74rem;color:var(--text-muted);">${escapeHtml(o.tableName || '')} ${o.area ? `• ${escapeHtml(o.area)}` : ''}</div>
+                        </div>
+                        <span class="adm-badge ${stBadge}">${escapeHtml(o.status)}</span>
+                    </div>
+                    <div style="font-size:0.77rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                        <span><strong>${escapeHtml(o.orderCode)}</strong> • ${escapeHtml(o.guestName || 'Guest')}</span>
+                        <span style="color:var(--text-muted);">${escapeHtml(o.createdAt || '')}</span>
+                    </div>
+                    ${o.eventDiscountLabel ? `<div><span class="adm-badge adm-badge-green">🎉 ${escapeHtml(o.eventDiscountLabel)}</span></div>` : ''}
+                    <div class="adm-live-items-list">${itemsHtml}</div>
+                    <div class="adm-live-order-foot">
+                        <div>
+                            <div style="font-size:0.71rem;color:var(--text-muted);">Running Total ${Number(o.discountAmount || 0) > 0 ? `(-${SavoraApp.formatCurrency(o.discountAmount)})` : ''}</div>
+                            <strong style="color:var(--primary-color);font-size:0.95rem;">${SavoraApp.formatCurrency(o.totalAmount)}</strong>
+                        </div>
+                        <button type="button" class="adm-btn-xs btn-live-view-bill" data-id="${Number(o.orderId)}">${SVG_ICONS.receipt} <span>View Order</span></button>
+                    </div>
+                </article>
+            `;
+        }).join('');
+
+        gridEl.querySelectorAll('.btn-live-view-bill').forEach((btn) => {
+            btn.onclick = () => {
+                const order = (overviewData.orders || []).find((x) => String(x.orderId) === String(btn.dataset.id));
+                if (order) openAdminInvoiceModal(order);
+            };
+        });
+    };
+
     const renderOrderTableFilterOptions = () => {
         const sel = $('adm-order-table-filter');
         if (!sel) return;
@@ -312,18 +462,26 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    let ordersCurrentPage = 1;
+    const ORDERS_PAGE_SIZE = 10;
+
     const renderOrdersTable = () => {
         const tbody = $('adm-orders-tbody');
         if (!tbody) return;
         const q = ($('adm-order-search')?.value || '').trim().toLowerCase();
         const st = $('adm-order-status-filter')?.value || 'ALL';
         const tb = $('adm-order-table-filter')?.value || 'ALL';
+        const fromDate = $('adm-order-from')?.value || '';
+        const toDate = $('adm-order-to')?.value || '';
 
         const filtered = (overviewData.orders || []).filter((o) => {
             const matchSt = st === 'ALL' || o.status === st;
             const matchTb = tb === 'ALL' || o.tableCode === tb;
-            const matchQ = !q || [o.orderCode, o.tableCode, o.guestName, o.reservationCode].filter(Boolean).join(' ').toLowerCase().includes(q);
-            return matchSt && matchTb && matchQ;
+            const matchQ = !q || [o.orderCode, o.tableCode, o.guestName, o.reservationCode, o.eventOccasion].filter(Boolean).join(' ').toLowerCase().includes(q);
+            const orderDate = (o.closedAt || o.createdAt || '').slice(0, 10);
+            const matchFrom = !fromDate || (orderDate && orderDate >= fromDate);
+            const matchTo = !toDate || (orderDate && orderDate <= toDate);
+            return matchSt && matchTb && matchQ && matchFrom && matchTo;
         });
 
         const sumFiltered = filtered.reduce((acc, o) => acc + Number(o.totalAmount || 0), 0);
@@ -331,12 +489,18 @@ document.addEventListener('DOMContentLoaded', () => {
             $('adm-order-filter-summary').innerHTML = `${tb === 'ALL' ? 'All Tables' : `Table <strong>${escapeHtml(tb)}</strong>`}: <strong>${filtered.length}</strong> bill(s) • Total: <strong>${SavoraApp.formatCurrency(sumFiltered)}</strong>`;
         }
 
-        if (!filtered.length) {
+        const totalPages = Math.max(1, Math.ceil(filtered.length / ORDERS_PAGE_SIZE));
+        if (ordersCurrentPage > totalPages) ordersCurrentPage = totalPages;
+        if (ordersCurrentPage < 1) ordersCurrentPage = 1;
+        const pageSlice = filtered.slice((ordersCurrentPage - 1) * ORDERS_PAGE_SIZE, ordersCurrentPage * ORDERS_PAGE_SIZE);
+
+        if (!pageSlice.length) {
             tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--text-muted);">No invoices found for ${tb === 'ALL' ? 'the current filter' : `Table ${escapeHtml(tb)}`}.</td></tr>`;
+            if ($('adm-orders-pagination')) $('adm-orders-pagination').innerHTML = '';
             return;
         }
 
-        tbody.innerHTML = filtered.map((o) => {
+        tbody.innerHTML = pageSlice.map((o) => {
             const stBadge = o.status === 'PAID' ? 'adm-badge-green'
                 : (o.status === 'OPEN' || o.status === 'PREPARING' ? 'adm-badge-amber' : 'adm-badge-gray');
             const itemsSummary = (o.items || []).map((i) => `${Number(i.quantity)}x ${i.dishName || ''}`).join(', ') || 'No items';
@@ -347,13 +511,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td>
                         <strong>${escapeHtml(o.guestName)}</strong>
                         ${o.reservationCode ? `<div style="font-size:0.72rem;color:var(--text-muted);">Booking: ${escapeHtml(o.reservationCode)}</div>` : ''}
+                        ${o.eventDiscountLabel ? `<div style="font-size:0.7rem;color:#059669;font-weight:700;">🎉 ${escapeHtml(o.eventDiscountLabel)}</div>` : ''}
                     </td>
                     <td style="max-width:240px;">
                         <div style="font-weight:700;">${Number(o.totalQty || 0)} dish(es)</div>
                         <div style="font-size:0.73rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(itemsSummary)}">${escapeHtml(itemsSummary)}</div>
                     </td>
                     <td>${SavoraApp.formatCurrency(o.subtotalAmount)}</td>
-                    <td style="color:#2e7d32;">-${SavoraApp.formatCurrency(o.discountAmount)}</td>
+                    <td style="color:#2e7d32;">
+                        -${SavoraApp.formatCurrency(o.discountAmount)}
+                        ${o.voucherCode ? `<div style="font-size:0.68rem;">${escapeHtml(o.voucherCode)} (-${Number(o.discountPercent || 0)}%)</div>` : ''}
+                    </td>
                     <td><strong style="color:var(--primary-color);">${SavoraApp.formatCurrency(o.totalAmount)}</strong></td>
                     <td>
                         <span class="adm-badge adm-badge-purple">${escapeHtml(o.paymentMethod)}</span>
@@ -374,6 +542,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (order) openAdminInvoiceModal(order);
             };
         });
+
+        buildPaginationHtml('adm-orders-pagination', filtered.length, ordersCurrentPage, ORDERS_PAGE_SIZE, 'invoices', (newPage) => {
+            ordersCurrentPage = newPage;
+            renderOrdersTable();
+        });
     };
 
     const openAdminInvoiceModal = (o) => {
@@ -388,6 +561,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div><strong>Status:</strong> ${escapeHtml(o.status)} (${escapeHtml(o.paymentMethod)})</div>
                 <div><strong>Guest:</strong> ${escapeHtml(o.guestName)}</div>
                 <div><strong>Timestamp:</strong> ${escapeHtml(o.closedAt || o.createdAt)}</div>
+                ${o.eventDiscountLabel ? `<div style="grid-column:1 / -1;"><strong>Event Discount:</strong> <span style="color:#059669;font-weight:700;">🎉 ${escapeHtml(o.eventDiscountLabel)}</span></div>` : ''}
                 ${o.transactionRef ? `<div style="grid-column:1 / -1;"><strong>Transaction Ref:</strong> ${escapeHtml(o.transactionRef)}</div>` : ''}
             `;
         }
@@ -404,7 +578,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if ($('adm-bill-totals')) {
             $('adm-bill-totals').innerHTML = `
                 <div class="qr-bill-row"><span>Subtotal:</span><strong>${SavoraApp.formatCurrency(o.subtotalAmount)}</strong></div>
-                <div class="qr-bill-row"><span>Voucher Discount ${o.voucherCode ? `(${escapeHtml(o.voucherCode)} -${Number(o.discountPercent || 0)}%)` : ''}:</span><strong style="color:#2e7d32;">-${SavoraApp.formatCurrency(o.discountAmount)}</strong></div>
+                <div class="qr-bill-row"><span>Discount ${o.voucherCode ? `(${escapeHtml(o.voucherCode)} -${Number(o.discountPercent || 0)}%)` : ''}${o.eventDiscountLabel ? ` ${o.voucherCode ? '+ ' : '('}${escapeHtml(o.eventDiscountLabel)}${o.voucherCode ? '' : ')'}` : ''}:</span><strong style="color:#2e7d32;">-${SavoraApp.formatCurrency(o.discountAmount)}</strong></div>
                 <div class="qr-bill-row qr-bill-row--total" style="font-size:1.05rem;margin-top:6px;padding-top:8px;border-top:1.5px solid var(--border-color);">
                     <span>TOTAL BILL AMOUNT:</span>
                     <span style="color:#d32f2f;font-weight:800;">${SavoraApp.formatCurrency(o.totalAmount)}</span>
@@ -418,9 +592,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if ($('admin-bill-modal')) $('admin-bill-modal').style.display = 'none';
     });
     $('btn-adm-bill-print')?.addEventListener('click', () => window.print());
-    $('adm-order-search')?.addEventListener('input', renderOrdersTable);
-    $('adm-order-table-filter')?.addEventListener('change', renderOrdersTable);
-    $('adm-order-status-filter')?.addEventListener('change', renderOrdersTable);
+    $('adm-order-search')?.addEventListener('input', () => { ordersCurrentPage = 1; renderOrdersTable(); });
+    $('adm-order-from')?.addEventListener('change', () => { ordersCurrentPage = 1; renderOrdersTable(); });
+    $('adm-order-to')?.addEventListener('change', () => { ordersCurrentPage = 1; renderOrdersTable(); });
+    $('adm-order-table-filter')?.addEventListener('change', () => { ordersCurrentPage = 1; renderLiveOrdersPanel(); renderOrdersTable(); });
+    $('adm-order-status-filter')?.addEventListener('change', () => { ordersCurrentPage = 1; renderOrdersTable(); });
 
     // 1B. Online Table Reservations Filtered by Dining Table (with Pagination)
     let resCurrentPage = 1;
@@ -520,6 +696,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </td>
                     <td>
                         ${r.voucherCode ? `<span class="adm-badge adm-badge-amber adm-inline-icon">${SVG_ICONS.ticket}<span>${escapeHtml(r.voucherCode)} (-${Number(r.discountPercent || 0)}%)</span></span>` : `<span style="color:var(--text-muted);font-size:0.75rem;">None</span>`}
+                        ${Number(r.depositAmount || 0) > 0 ? `<div style="font-size:0.71rem;margin-top:3px;font-weight:700;color:#2e7d32;">Deposit: ${SavoraApp.formatCurrency(r.depositAmount)} (${escapeHtml(r.depositStatus)})</div>` : ''}
                     </td>
                     <td style="max-width:210px;">
                         <div class="adm-inline-icon" style="font-size:0.76rem;align-items:flex-start;max-width:210px;">${SVG_ICONS.note}<span>${r.specialRequest && r.specialRequest.trim() ? escapeHtml(r.specialRequest) : '<span style="color:var(--text-muted);">No special note</span>'}</span></div>
@@ -742,7 +919,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="adm-table-actions-grid">
                         <button type="button" class="adm-btn-xs adm-btn-info btn-view-table-bookings" data-code="${escapeHtml(t.tableCode)}">${SVG_ICONS.calendar} <span>Bookings</span></button>
                         <button type="button" class="adm-btn-xs btn-edit-table" data-id="${Number(t.tableId)}">${SVG_ICONS.edit} <span>Edit</span></button>
-                        <a href="/qr/table/${encodeURIComponent(t.tableCode || '')}" target="_blank" class="adm-btn-xs" style="text-decoration:none;">${SVG_ICONS.qr} <span>Table QR</span></a>
+                        <a href="/qr/table/${encodeURIComponent(t.tableCode || '')}?token=${encodeURIComponent(t.qrToken || '')}" target="_blank" class="adm-btn-xs" style="text-decoration:none;">${SVG_ICONS.qr} <span>Table QR</span></a>
                         <button type="button" class="adm-btn-xs adm-btn-danger btn-delete-table" data-id="${Number(t.tableId)}" data-code="${escapeHtml(t.tableCode)}">${SVG_ICONS.trash} <span>Delete</span></button>
                     </div>
                 </td>
@@ -783,8 +960,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const code = btn.dataset.code || 'this table';
                 if (!window.confirm(`Are you sure you want to delete Dining Table "${code}"?`)) return;
                 try {
-                    await SavoraApp.fetchApi(`/api/admin/tables/${btn.dataset.id}`, { method: 'DELETE' });
-                    showToast(`Deleted Dining Table "${code}"!`);
+                    const res = await SavoraApp.fetchApi(`/api/admin/tables/${btn.dataset.id}`, { method: 'DELETE' });
+                    showToast(res.message || `Deleted Dining Table "${code}"!`);
                     await loadAdminOverview();
                 } catch (err) {
                     showToast(err.message);
@@ -830,6 +1007,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr>
                 <td><strong>${escapeHtml(v.voucherCode)}</strong></td>
                 <td><span class="adm-badge adm-badge-amber">-${Number(v.discountPercent)}%</span></td>
+                <td><strong>${Number(v.quantity ?? 0)}</strong></td>
                 <td>${escapeHtml(v.description || '')}</td>
                 <td style="font-size:0.75rem;color:var(--text-muted);">${escapeHtml(v.startDate)} → ${escapeHtml(v.endDate)}</td>
                 <td><span class="adm-badge ${v.status === 'ACTIVE' ? 'adm-badge-green' : 'adm-badge-gray'}">${escapeHtml(v.status)}</span></td>
@@ -854,6 +1032,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 $('adm-voucher-pct').value = v.discountPercent;
                 $('adm-voucher-max').value = v.maxDiscountAmount ?? 300000;
                 $('adm-voucher-min').value = v.minOrderValue ?? 0;
+                if ($('adm-voucher-qty')) $('adm-voucher-qty').value = v.quantity ?? 100;
+                if ($('adm-voucher-status')) $('adm-voucher-status').value = v.status || 'ACTIVE';
+                if ($('adm-voucher-start')) $('adm-voucher-start').value = v.startDate || '';
+                if ($('adm-voucher-end')) $('adm-voucher-end').value = v.endDate || '';
                 $('adm-voucher-desc').value = v.description || '';
             };
         });
@@ -871,9 +1053,25 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
+    const setDefaultVoucherDates = () => {
+        const now = new Date();
+        const future = new Date(now);
+        future.setMonth(future.getMonth() + 6);
+        if ($('adm-voucher-start') && !$('adm-voucher-start').value) {
+            $('adm-voucher-start').value = now.toISOString().slice(0, 10);
+        }
+        if ($('adm-voucher-end') && !$('adm-voucher-end').value) {
+            $('adm-voucher-end').value = future.toISOString().slice(0, 10);
+        }
+    };
+    setDefaultVoucherDates();
+
     $('btn-adm-voucher-reset')?.addEventListener('click', () => {
         $('adm-voucher-form')?.reset();
         $('adm-voucher-id').value = '';
+        if ($('adm-voucher-qty')) $('adm-voucher-qty').value = 100;
+        if ($('adm-voucher-status')) $('adm-voucher-status').value = 'ACTIVE';
+        setDefaultVoucherDates();
     });
 
     $('adm-voucher-form')?.addEventListener('submit', async (e) => {
@@ -887,6 +1085,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     discountPercent: $('adm-voucher-pct').value,
                     maxDiscountAmount: $('adm-voucher-max').value,
                     minOrderValue: $('adm-voucher-min').value,
+                    quantity: $('adm-voucher-qty') ? $('adm-voucher-qty').value : 100,
+                    status: $('adm-voucher-status') ? $('adm-voucher-status').value : 'ACTIVE',
+                    startDate: $('adm-voucher-start') ? $('adm-voucher-start').value : null,
+                    endDate: $('adm-voucher-end') ? $('adm-voucher-end').value : null,
                     description: $('adm-voucher-desc').value
                 })
             });
@@ -1376,6 +1578,342 @@ document.addEventListener('DOMContentLoaded', () => {
     function getSelectedFeedback() {
         return feedbackItems.find((item) => String(item.id) === String(selectedFeedbackId)) || null;
     }
+
+    let overviewLoadedAtMs = Date.now();
+    let walletApprovalFilter = 'PENDING';
+    let selectedWalletApprovalKey = null;
+    let walletApprovalCountdownInterval = null;
+
+    const formatWalletCountdown = (sec) => {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    };
+
+    const getRemainingExpirySeconds = (item) => {
+        if (!item || item.baseStatus !== 'PENDING' || item.rawExpiresInSeconds == null) return null;
+        const elapsed = Math.floor((Date.now() - overviewLoadedAtMs) / 1000);
+        return Math.max(0, Number(item.rawExpiresInSeconds) - elapsed);
+    };
+
+    const getEffectiveApprovalStatus = (item) => {
+        if (item.baseStatus === 'PENDING') {
+            const rem = getRemainingExpirySeconds(item);
+            if (rem !== null && rem <= 0) return 'EXPIRED';
+        }
+        return item.baseStatus;
+    };
+
+    const getWalletApprovalItems = () => {
+        const items = [];
+        (overviewData.walletTopUps || []).forEach((tx) => {
+            items.push({
+                key: `TOPUP-${tx.txId}`,
+                kind: 'TOPUP',
+                id: tx.txId,
+                code: tx.txCode || `TX-${tx.txId}`,
+                customerName: tx.customerName || 'Customer',
+                customerPhone: tx.customerPhone || '',
+                customerEmail: tx.customerEmail || '',
+                amount: Number(tx.amount || 0),
+                baseStatus: tx.status || 'PENDING',
+                rawExpiresInSeconds: tx.expiresInSeconds != null ? Number(tx.expiresInSeconds) : null,
+                expiresAt: tx.expiresAt || '',
+                createdAt: tx.createdAt || '',
+                customerNotified: Boolean(tx.customerNotified),
+                rejectReason: tx.rejectReason || '',
+                summary: `Wallet Top-Up • Current customer wallet: ${SavoraApp.formatCurrency(tx.customerWalletBalance || 0)}${tx.transferNote ? ` • Note: ${tx.transferNote}` : ''}`
+            });
+        });
+
+        (overviewData.reservations || []).forEach((r) => {
+            const depAmt = Number(r.depositAmount || 0);
+            if (depAmt <= 0) return;
+            const depSt = r.depositStatus || 'NOT_REQUIRED';
+            if (depSt !== 'PENDING' && depSt !== 'PAID' && depSt !== 'FAILED') return;
+
+            let baseStatus = 'APPROVED';
+            if (r.status === 'PENDING' && depSt === 'PENDING') {
+                baseStatus = 'PENDING';
+            } else if (depSt === 'FAILED') {
+                const reasonLow = String(r.cancelReason || '').toLowerCase();
+                baseStatus = (reasonLow.includes('15 min') || reasonLow.includes('expired')) ? 'EXPIRED' : 'REJECTED';
+            }
+
+            items.push({
+                key: `QRRES-${r.reservationId}`,
+                kind: 'QRRES',
+                id: r.reservationId,
+                code: r.reservationCode || `RES-${r.reservationId}`,
+                customerName: r.customerName || 'Guest',
+                customerPhone: r.customerPhone || '',
+                customerEmail: r.customerEmail || '',
+                amount: depAmt,
+                baseStatus,
+                rawExpiresInSeconds: r.depositExpiresInSeconds != null ? Number(r.depositExpiresInSeconds) : null,
+                expiresAt: r.depositExpiresAt || '',
+                createdAt: r.createdAt || '',
+                customerNotified: Boolean(r.customerNotified),
+                rejectReason: r.cancelReason || '',
+                summary: `Table ${r.tableCode || 'TBD'} • ${r.reservationDate || ''} (${r.timeSlot || ''})${r.preOrderSummary ? ` • Pre-order: ${r.preOrderSummary}` : ''}`
+            });
+        });
+
+        items.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+        return items;
+    };
+
+    const getFilteredWalletApprovals = () => {
+        const q = ($('adm-w-search')?.value || '').trim().toLowerCase();
+        return getWalletApprovalItems().filter((item) => {
+            const effStatus = getEffectiveApprovalStatus(item);
+            if (walletApprovalFilter === 'PENDING' && effStatus !== 'PENDING') return false;
+            if (walletApprovalFilter === 'TOPUP' && item.kind !== 'TOPUP') return false;
+            if (walletApprovalFilter === 'QRRES' && item.kind !== 'QRRES') return false;
+            if (walletApprovalFilter === 'EXPIRED' && effStatus !== 'EXPIRED') return false;
+            if (q) {
+                const hay = `${item.code} ${item.customerName} ${item.customerPhone} ${item.customerEmail} ${item.summary}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+    };
+
+    const renderWalletApprovalDetail = (item) => {
+        const emptyBox = $('adm-w-detail-empty');
+        const detailBox = $('adm-w-detail-content');
+        const actionsCard = $('adm-w-actions-card');
+        const resCard = $('adm-w-resolution-card');
+        const resBody = $('adm-w-resolution-body');
+
+        if (!item) {
+            if (emptyBox) emptyBox.hidden = false;
+            if (detailBox) detailBox.hidden = true;
+            return;
+        }
+        if (emptyBox) emptyBox.hidden = true;
+        if (detailBox) detailBox.hidden = false;
+
+        const effStatus = getEffectiveApprovalStatus(item);
+        const remSec = getRemainingExpirySeconds(item);
+        const initials = (item.customerName || 'S').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'S';
+
+        if ($('adm-w-detail-avatar')) $('adm-w-detail-avatar').textContent = initials;
+        if ($('adm-w-detail-name')) $('adm-w-detail-name').textContent = item.customerName || 'Guest';
+        if ($('adm-w-detail-code')) $('adm-w-detail-code').textContent = item.code;
+
+        const badge = $('adm-w-detail-status-badge');
+        if (badge) {
+            const cls = effStatus === 'APPROVED'
+                ? 'adm-badge-green'
+                : (effStatus === 'PENDING' ? 'adm-badge-amber' : 'adm-badge-red');
+            badge.className = `adm-badge ${cls}`;
+            badge.textContent = `${item.kind === 'TOPUP' ? 'TOP-UP' : 'BOOKING QR'} • ${effStatus}`;
+        }
+
+        if ($('adm-w-detail-meta')) {
+            $('adm-w-detail-meta').textContent = `${item.customerPhone || 'No phone'} • ${item.customerEmail || ''} • Created ${item.createdAt || '-'}`;
+        }
+        if ($('adm-w-detail-kind-label')) {
+            $('adm-w-detail-kind-label').textContent = item.kind === 'TOPUP'
+                ? 'Wallet Top-Up VietQR (Credit Balance)'
+                : 'Booking Deposit VietQR (Confirm Reservation + Mark PAID)';
+        }
+        if ($('adm-w-detail-amount')) $('adm-w-detail-amount').textContent = SavoraApp.formatCurrency(item.amount);
+        if ($('adm-w-detail-ref')) $('adm-w-detail-ref').textContent = item.code;
+        if ($('adm-w-detail-notified')) {
+            $('adm-w-detail-notified').textContent = item.customerNotified ? 'Customer clicked "I\'ve Sent"' : 'Not yet clicked (verify statement anyway)';
+        }
+        if ($('adm-w-detail-summary')) $('adm-w-detail-summary').textContent = item.summary;
+
+        const timerEl = $('adm-w-detail-timer');
+        if (timerEl) {
+            if (effStatus === 'PENDING' && remSec !== null) {
+                timerEl.textContent = `⏱ Expires in ${formatWalletCountdown(remSec)} (15m hold)`;
+                timerEl.style.color = '#c62828';
+            } else if (effStatus === 'EXPIRED') {
+                timerEl.textContent = '⏱ Expired (> 15 minutes)';
+                timerEl.style.color = '#b91c1c';
+            } else if (effStatus === 'APPROVED') {
+                timerEl.textContent = '✓ Verified & Approved';
+                timerEl.style.color = '#1b5e20';
+            } else {
+                timerEl.textContent = `✕ ${effStatus}`;
+                timerEl.style.color = '#b91c1c';
+            }
+        }
+
+        if (actionsCard) actionsCard.hidden = effStatus !== 'PENDING';
+        if (resCard && resBody) {
+            if (effStatus === 'PENDING') {
+                resCard.hidden = true;
+            } else {
+                resCard.hidden = false;
+                resBody.textContent = effStatus === 'APPROVED'
+                    ? `${item.kind === 'TOPUP' ? 'Credited to customer Savora Wallet.' : 'Booking confirmed & deposit marked PAID.'}`
+                    : (item.rejectReason || `Marked as ${effStatus}.`);
+            }
+        }
+    };
+
+    const renderWalletApprovalsTab = () => {
+        const k = overviewData.kpis || {};
+        const items = getWalletApprovalItems();
+        const pendingTopUps = items.filter((i) => i.kind === 'TOPUP' && getEffectiveApprovalStatus(i) === 'PENDING').length;
+        const pendingQrRes = items.filter((i) => i.kind === 'QRRES' && getEffectiveApprovalStatus(i) === 'PENDING').length;
+        const totalPending = pendingTopUps + pendingQrRes;
+
+        if ($('adm-w-kpi-topup')) $('adm-w-kpi-topup').textContent = String(pendingTopUps);
+        if ($('adm-w-kpi-res')) $('adm-w-kpi-res').textContent = String(pendingQrRes);
+        if ($('adm-w-kpi-liquidity')) $('adm-w-kpi-liquidity').textContent = SavoraApp.formatCurrency(k.totalCustomerWalletHeld || 0);
+        if ($('adm-w-kpi-today')) $('adm-w-kpi-today').textContent = SavoraApp.formatCurrency(k.approvedTopUpToday || 0);
+
+        const navBadge = $('adm-kpi-wallet-pending');
+        if (navBadge) {
+            if (totalPending > 0) {
+                navBadge.textContent = String(totalPending);
+                navBadge.hidden = false;
+            } else {
+                navBadge.textContent = '';
+                navBadge.hidden = true;
+            }
+        }
+
+        const listEl = $('adm-w-inbox-list');
+        const statusEl = $('adm-w-list-status');
+        if (!listEl) return;
+
+        const filtered = getFilteredWalletApprovals();
+        if (statusEl) {
+            statusEl.textContent = `${filtered.length} request(s) in view • ${totalPending} awaiting verification`;
+        }
+        if (!filtered.length) {
+            listEl.replaceChildren(textNode('div', 'No top-up or QR deposit requests match this filter.', 'fb-thread-empty'));
+            selectedWalletApprovalKey = null;
+            renderWalletApprovalDetail(null);
+            return;
+        }
+        if (!filtered.some((i) => i.key === selectedWalletApprovalKey)) {
+            selectedWalletApprovalKey = filtered[0].key;
+        }
+
+        const nodes = filtered.map((item) => {
+            const effStatus = getEffectiveApprovalStatus(item);
+            const remSec = getRemainingExpirySeconds(item);
+            const isSelected = item.key === selectedWalletApprovalKey;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `fb-thread-item ${isSelected ? 'is-selected' : ''}`;
+            btn.dataset.key = item.key;
+
+            const top = document.createElement('div');
+            top.className = 'fb-thread-item__top';
+            const badgeCls = effStatus === 'APPROVED'
+                ? 'adm-badge-green'
+                : (effStatus === 'PENDING' ? 'adm-badge-amber' : 'adm-badge-red');
+            const badgeLabel = effStatus === 'PENDING' && remSec !== null
+                ? `PENDING (${formatWalletCountdown(remSec)})`
+                : effStatus;
+            top.append(
+                textNode('span', `${item.kind === 'TOPUP' ? '💳 Top-Up' : '🍽 Booking QR'} • ${item.code}`, 'fb-thread-item__name'),
+                textNode('span', badgeLabel, `adm-badge ${badgeCls}`)
+            );
+
+            const meta = document.createElement('div');
+            meta.className = 'fb-thread-item__meta';
+            meta.append(
+                textNode('span', `${item.customerName} • ${SavoraApp.formatCurrency(item.amount)}`, 'fb-thread-item__email'),
+                textNode('time', item.createdAt || '')
+            );
+
+            const preview = textNode('div', item.summary, 'fb-thread-item__preview');
+            btn.append(top, meta, preview);
+
+            if (item.customerNotified && effStatus === 'PENDING') {
+                btn.append(textNode('div', '✓ Customer clicked "I\'ve Sent"', 'fb-thread-item__reply-tag'));
+            }
+
+            btn.addEventListener('click', () => {
+                selectedWalletApprovalKey = item.key;
+                renderWalletApprovalsTab();
+            });
+            return btn;
+        });
+
+        listEl.replaceChildren(...nodes);
+        const current = filtered.find((i) => i.key === selectedWalletApprovalKey) || null;
+        renderWalletApprovalDetail(current);
+
+        if (!walletApprovalCountdownInterval) {
+            walletApprovalCountdownInterval = setInterval(() => {
+                const itemsNow = getFilteredWalletApprovals();
+                const curNow = itemsNow.find((i) => i.key === selectedWalletApprovalKey);
+                if (curNow && curNow.baseStatus === 'PENDING') {
+                    renderWalletApprovalDetail(curNow);
+                }
+            }, 1000);
+        }
+    };
+
+    $('adm-w-filter-pills')?.querySelectorAll('.fb-filter-pill').forEach((pill) => {
+        pill.addEventListener('click', () => {
+            $('adm-w-filter-pills').querySelectorAll('.fb-filter-pill').forEach((p) => p.classList.remove('active'));
+            pill.classList.add('active');
+            walletApprovalFilter = pill.dataset.filter || 'PENDING';
+            renderWalletApprovalsTab();
+        });
+    });
+
+    $('adm-w-search')?.addEventListener('input', renderWalletApprovalsTab);
+    $('btn-adm-w-refresh')?.addEventListener('click', () => loadAdminOverview());
+
+    $('btn-adm-w-approve')?.addEventListener('click', async () => {
+        const items = getWalletApprovalItems();
+        const item = items.find((i) => i.key === selectedWalletApprovalKey);
+        if (!item) return;
+        const btn = $('btn-adm-w-approve');
+        if (btn) btn.disabled = true;
+        try {
+            const url = item.kind === 'TOPUP'
+                ? `/api/admin/wallet/topups/${item.id}/approve`
+                : `/api/admin/reservations/${item.id}/approve-deposit`;
+            const res = await SavoraApp.fetchApi(url, { method: 'POST', body: JSON.stringify({}) });
+            showToast(res.message || `Approved ${item.code}!`);
+            await loadAdminOverview();
+        } catch (err) {
+            showToast(err.message || 'Unable to approve request.');
+            await loadAdminOverview();
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+
+    $('btn-adm-w-reject')?.addEventListener('click', async () => {
+        const items = getWalletApprovalItems();
+        const item = items.find((i) => i.key === selectedWalletApprovalKey);
+        if (!item) return;
+        const reason = ($('adm-w-reject-reason')?.value || '').trim();
+        const btn = $('btn-adm-w-reject');
+        if (btn) btn.disabled = true;
+        try {
+            const url = item.kind === 'TOPUP'
+                ? `/api/admin/wallet/topups/${item.id}/reject`
+                : `/api/admin/reservations/${item.id}/reject-deposit`;
+            const res = await SavoraApp.fetchApi(url, {
+                method: 'POST',
+                body: JSON.stringify({ reason })
+            });
+            if ($('adm-w-reject-reason')) $('adm-w-reject-reason').value = '';
+            showToast(res.message || `Rejected ${item.code}.`);
+            await loadAdminOverview();
+        } catch (err) {
+            showToast(err.message || 'Unable to reject request.');
+            await loadAdminOverview();
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
 
     function renderFeedbackDetail(item) {
         const emptyBox = $('fb-detail-empty');
@@ -1897,10 +2435,28 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     openSection(location.hash.slice(1));
-    loadAdminOverview();
+    loadAdminOverview(false);
     if (activeSection !== 'tab-feedback') loadFeedback();
     if (activeSection === 'tab-ai') loadAiSettings();
-    if (typeof SavoraApp !== 'undefined' && SavoraApp.onRealtimeSync) {
-        SavoraApp.onRealtimeSync(() => loadFeedback());
+
+    const activeOrdersKpiCard = $('adm-kpi-orders')?.closest('.admin-kpi-card');
+    if (activeOrdersKpiCard) {
+        activeOrdersKpiCard.style.cursor = 'pointer';
+        activeOrdersKpiCard.title = 'Click to view Live Table Orders & Bills';
+        activeOrdersKpiCard.addEventListener('click', () => openSection('tab-orders', true));
     }
+
+    if (typeof SavoraApp !== 'undefined' && SavoraApp.onRealtimeSync) {
+        SavoraApp.onRealtimeSync(() => {
+            loadAdminOverview(true);
+            loadFeedback();
+        });
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) loadAdminOverview(true);
+    });
+    window.addEventListener('focus', () => loadAdminOverview(true));
+    setInterval(() => {
+        if (!document.hidden) loadAdminOverview(true);
+    }, 2500);
 });

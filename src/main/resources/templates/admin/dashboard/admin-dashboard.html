@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
     <link rel="stylesheet" href="/assets/css/public/home.css?v=4">
     <link rel="stylesheet" href="/assets/css/staff/waiter.css?v=5">
-    <link rel="stylesheet" href="/assets/css/admin/admin.css?v=13">
+    <link rel="stylesheet" href="/assets/css/admin/admin.css?v=14">
 </head>
 <body class="admin-workspace">
 <div th:replace="~{fragments/header :: siteHeader}"></div>
@@ -28,14 +28,22 @@
                 <a href="#tab-orders" class="admin-tab-btn" data-tab="tab-orders">
                     <span class="adm-nav-label">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
-                        <span class="adm-nav-title">Invoices</span>
+                        <span class="adm-nav-title">Orders &amp; Bills</span>
                     </span>
+                    <span class="nav-count nav-count--badge" id="adm-nav-active-orders" hidden></span>
                 </a>
                 <a href="#tab-reservations" class="admin-tab-btn" data-tab="tab-reservations">
                     <span class="adm-nav-label">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
                         <span class="adm-nav-title">Reservations</span>
                     </span>
+                </a>
+                <a href="#tab-wallet-approvals" class="admin-tab-btn" data-tab="tab-wallet-approvals">
+                    <span class="adm-nav-label">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 12h4"/><path d="M2 10h20"/></svg>
+                        <span class="adm-nav-title">Wallet &amp; Deposits</span>
+                    </span>
+                    <span class="nav-count nav-count--badge" id="adm-kpi-wallet-pending" hidden></span>
                 </a>
                 <a href="#tab-feedback" class="admin-tab-btn" data-tab="tab-feedback">
                     <span class="adm-nav-label">
@@ -155,14 +163,28 @@
     </section>
 
     <section class="admin-tab-pane" id="tab-orders">
+        <div class="admin-panel" style="margin-bottom:18px;">
+            <div class="admin-panel-title">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <span>Live Orders by Table Number</span>
+                    <span class="adm-live-badge-pulse">Auto-receiving · 2.5s sync</span>
+                    <span id="adm-live-orders-summary" class="adm-chart-pill" style="font-size:0.73rem;"></span>
+                </div>
+            </div>
+            <div id="adm-order-table-pills" class="adm-table-pills-bar"></div>
+            <div id="adm-live-orders-grid" class="adm-live-orders-grid"></div>
+        </div>
+
         <div class="admin-panel">
             <div class="admin-panel-title">
                 <div>
-                    <span>Billing history</span>
+                    <span>All Table Orders &amp; Billing History</span>
                     <span id="adm-order-filter-summary" class="adm-chart-pill" style="margin-left:10px;font-size:0.73rem;"></span>
                 </div>
                 <div class="adm-toolbar-controls">
                     <input type="text" id="adm-order-search" class="pasgo-control adm-filter-search" placeholder="Search order code, guest...">
+                    <input type="date" id="adm-order-from" class="pasgo-control adm-filter-select" title="From date">
+                    <input type="date" id="adm-order-to" class="pasgo-control adm-filter-select" title="To date">
                     <select id="adm-order-table-filter" class="pasgo-control adm-filter-select">
                         <option value="ALL">All Tables</option>
                     </select>
@@ -171,7 +193,9 @@
                         <option value="PAID">PAID</option>
                         <option value="OPEN">OPEN</option>
                         <option value="PREPARING">PREPARING</option>
+                        <option value="SERVED">SERVED</option>
                         <option value="CLOSED">CLOSED</option>
+                        <option value="CANCELLED">CANCELLED</option>
                     </select>
                 </div>
             </div>
@@ -195,6 +219,7 @@
                     <tbody id="adm-orders-tbody"></tbody>
                 </table>
             </div>
+            <div id="adm-orders-pagination"></div>
         </div>
     </section>
 
@@ -445,11 +470,35 @@
                     <div class="pasgo-row-2">
                         <div class="pasgo-field">
                             <label>Max Discount (VND)</label>
-                            <input type="number" id="adm-voucher-max" class="pasgo-control" value="300000">
+                            <input type="number" id="adm-voucher-max" class="pasgo-control" value="300000" min="0">
                         </div>
                         <div class="pasgo-field">
                             <label>Min Order (VND)</label>
-                            <input type="number" id="adm-voucher-min" class="pasgo-control" value="0">
+                            <input type="number" id="adm-voucher-min" class="pasgo-control" value="0" min="0">
+                        </div>
+                    </div>
+                    <div class="pasgo-row-2">
+                        <div class="pasgo-field">
+                            <label>Quota Quantity *</label>
+                            <input type="number" id="adm-voucher-qty" class="pasgo-control" value="100" min="0" required>
+                        </div>
+                        <div class="pasgo-field">
+                            <label>Status</label>
+                            <select id="adm-voucher-status" class="pasgo-control">
+                                <option value="ACTIVE">ACTIVE</option>
+                                <option value="DISABLED">DISABLED</option>
+                                <option value="EXPIRED">EXPIRED</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="pasgo-row-2">
+                        <div class="pasgo-field">
+                            <label>Start Date *</label>
+                            <input type="date" id="adm-voucher-start" class="pasgo-control" required>
+                        </div>
+                        <div class="pasgo-field">
+                            <label>End Date *</label>
+                            <input type="date" id="adm-voucher-end" class="pasgo-control" required>
                         </div>
                     </div>
                     <div class="pasgo-field">
@@ -473,6 +522,7 @@
                             <tr>
                                 <th>Code</th>
                                 <th>Discount</th>
+                                <th>Qty</th>
                                 <th>Description</th>
                                 <th>Validity</th>
                                 <th>Status</th>
@@ -874,6 +924,125 @@
         </div>
     </section>
 
+    <!-- TAB 7B: Wallet Top-Up & 15m QR Deposit Verification (Admin Mau 2 Split Master-Detail) -->
+    <section class="admin-tab-pane" id="tab-wallet-approvals" aria-label="Wallet top-ups and QR booking deposits">
+        <div class="admin-kpi-grid feedback-metrics">
+            <div class="admin-kpi-card" style="border-left:4px solid #d97706;">
+                <div class="admin-kpi-label">Pending Top-Up QR</div>
+                <div class="admin-kpi-value" id="adm-w-kpi-topup">0</div>
+                <div class="admin-kpi-sub">15m VietQR wallet top-ups</div>
+            </div>
+            <div class="admin-kpi-card" style="border-left:4px solid #b91c1c;">
+                <div class="admin-kpi-label">Pending Booking QR</div>
+                <div class="admin-kpi-value" id="adm-w-kpi-res">0</div>
+                <div class="admin-kpi-sub">15m pre-order &amp; VIP holds</div>
+            </div>
+            <div class="admin-kpi-card" style="border-left:4px solid #1565c0;">
+                <div class="admin-kpi-label">Customer Wallet Liquidity</div>
+                <div class="admin-kpi-value" id="adm-w-kpi-liquidity">0 đ</div>
+                <div class="admin-kpi-sub">Total balances across all accounts</div>
+            </div>
+            <div class="admin-kpi-card" style="border-left:4px solid #2e7d32;">
+                <div class="admin-kpi-label">Approved Top-Up Today</div>
+                <div class="admin-kpi-value" id="adm-w-kpi-today">0 đ</div>
+                <div class="admin-kpi-sub">Wallet escrow (never double-counted in F&amp;B revenue)</div>
+            </div>
+        </div>
+
+        <div class="feedback-workspace">
+            <div class="admin-panel feedback-list-pane">
+                <div class="feedback-toolbar">
+                    <div class="feedback-filter-pills" id="adm-w-filter-pills">
+                        <button type="button" class="fb-filter-pill active" data-filter="PENDING">Pending</button>
+                        <button type="button" class="fb-filter-pill" data-filter="ALL">All</button>
+                        <button type="button" class="fb-filter-pill" data-filter="TOPUP">Wallet Top-Up</button>
+                        <button type="button" class="fb-filter-pill" data-filter="QRRES">Booking Deposit</button>
+                        <button type="button" class="fb-filter-pill" data-filter="EXPIRED">Expired</button>
+                    </div>
+                    <button type="button" class="adm-btn-xs" id="btn-adm-w-refresh">Refresh</button>
+                </div>
+                <div class="feedback-search-row">
+                    <label for="adm-w-search" class="sr-only">Search wallet or deposit code</label>
+                    <input type="search" id="adm-w-search" class="pasgo-control" placeholder="Search NAP-SAV / SAV code, customer name or phone..." maxlength="150">
+                </div>
+                <div id="adm-w-list-status" style="font-size:0.78rem;color:#6b7280;margin:8px 0;">Loading financial queue...</div>
+                <div class="fb-thread-list" id="adm-w-inbox-list"></div>
+            </div>
+
+            <div class="admin-panel feedback-detail-pane">
+                <div class="fb-detail-empty" id="adm-w-detail-empty">
+                    <div class="fb-detail-empty__icon">
+                        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 12h4"/><path d="M2 10h20"/></svg>
+                    </div>
+                    <strong>Select a transfer request on the left</strong>
+                    <p>Verify the exact reference code (<code>NAP-SAV-...</code> or <code>SAV-...</code>) and amount against your MBBank statement within the 15-minute window.</p>
+                </div>
+
+                <div id="adm-w-detail-content" hidden>
+                    <div class="fb-detail-header">
+                        <div class="fb-detail-sender">
+                            <div class="fb-avatar" id="adm-w-detail-avatar">W</div>
+                            <div>
+                                <div class="fb-detail-title-row">
+                                    <h3 id="adm-w-detail-name">Customer Name</h3>
+                                    <span class="adm-badge adm-badge-blue" id="adm-w-detail-code">NAP-SAV-000000</span>
+                                    <span class="adm-badge adm-badge-amber" id="adm-w-detail-status-badge">PENDING</span>
+                                </div>
+                                <div class="fb-detail-meta" id="adm-w-detail-meta">Phone • Created time</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="fb-detail-body">
+                        <div class="fb-bubble fb-bubble--guest">
+                            <div class="fb-bubble__head">
+                                <span id="adm-w-detail-kind-label" style="font-weight:700;">VietQR Verification Details</span>
+                                <span id="adm-w-detail-timer" style="font-weight:800;color:#c62828;font-variant-numeric:tabular-nums;">⏱ 15:00</span>
+                            </div>
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:8px;">
+                                <div style="background:#fff;padding:10px 12px;border-radius:8px;border:1px solid #e5e7eb;">
+                                    <div style="font-size:0.72rem;color:#6b7280;text-transform:uppercase;font-weight:700;">Transfer Amount</div>
+                                    <div id="adm-w-detail-amount" style="font-size:1.15rem;font-weight:800;color:#1b5e20;margin-top:2px;">0 đ</div>
+                                </div>
+                                <div style="background:#fff;padding:10px 12px;border-radius:8px;border:1px solid #e5e7eb;">
+                                    <div style="font-size:0.72rem;color:#6b7280;text-transform:uppercase;font-weight:700;">Bank Statement Ref</div>
+                                    <div id="adm-w-detail-ref" style="font-size:1.02rem;font-weight:800;color:#111827;margin-top:2px;">NAP-SAV-000000</div>
+                                </div>
+                                <div style="background:#fff;padding:10px 12px;border-radius:8px;border:1px solid #e5e7eb;">
+                                    <div style="font-size:0.72rem;color:#6b7280;text-transform:uppercase;font-weight:700;">Customer Transfer Click</div>
+                                    <div id="adm-w-detail-notified" style="font-size:0.88rem;font-weight:700;color:#374151;margin-top:4px;">Waiting</div>
+                                </div>
+                            </div>
+                            <p class="fb-bubble__body" id="adm-w-detail-summary" style="margin-top:10px;"></p>
+                        </div>
+
+                        <div class="fb-bubble fb-bubble--admin" id="adm-w-resolution-card" hidden>
+                            <div class="fb-bubble__head">
+                                <span>✦ Verification Decision</span>
+                            </div>
+                            <p class="fb-bubble__body" id="adm-w-resolution-body"></p>
+                        </div>
+
+                        <div id="adm-w-actions-card" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:14px;margin-top:12px;">
+                            <label for="adm-w-reject-reason" style="display:block;font-size:0.78rem;font-weight:700;color:#374151;margin-bottom:6px;">
+                                Rejection Reason (required only if rejecting unreceived transfer)
+                            </label>
+                            <input type="text" id="adm-w-reject-reason" class="pasgo-control" placeholder="e.g. No matching transfer found on MBBank statement">
+                            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
+                                <button type="button" class="pasgo-btn-primary" id="btn-adm-w-approve" style="padding:10px 16px;">
+                                    ✓ Approve &amp; Credit / Confirm PAID
+                                </button>
+                                <button type="button" class="adm-btn-xs adm-btn-danger" id="btn-adm-w-reject" style="padding:10px 16px;font-size:0.86rem;font-weight:700;">
+                                    ✕ Reject Transfer
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <!-- TAB 8: Gemini AI Assistant & API Token Configuration -->
     <section class="admin-tab-pane" id="tab-ai" aria-label="AI and API Token">
         <div class="admin-kpi-grid tracking-metrics">
@@ -1054,7 +1223,7 @@
 
 
 
-<script src="/assets/js/common/api.js?v=4"></script>
-<script src="/assets/js/admin/admin.js?v=18"></script>
+<script src="/assets/js/common/api.js?v=7"></script>
+<script src="/assets/js/admin/admin.js?v=20"></script>
 </body>
 </html>

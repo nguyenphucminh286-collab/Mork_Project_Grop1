@@ -296,4 +296,183 @@ class SavoraAiChatbotServiceTest {
         assertEquals("gemini-3.5-flash-lite", reply.get("model"));
         assertTrue(String.valueOf(reply.get("answer")).contains("Savora"));
     }
+
+    @Test
+    void processCustomerMessage_walletTopUpVietnameseQuery_returnsWalletGuideWithoutBlocking() {
+        when(dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE)).thenReturn(List.of());
+        when(diningTableRepository.findAllByOrderByTableCodeAsc()).thenReturn(List.of());
+        when(voucherRepository.findByStatusOrderByDiscountPercentDesc(VoucherStatus.ACTIVE)).thenReturn(List.of());
+
+        Map<String, Object> reply = chatbotService.processCustomerMessage("nạp vào ví người dùng kiểu gì");
+
+        assertEquals(false, reply.get("blocked"));
+        assertEquals("FALLBACK", reply.get("mode"));
+        String answer = String.valueOf(reply.get("answer"));
+        assertTrue(answer.contains("/customer/wallet"));
+        assertTrue(answer.contains("50,000"));
+        assertTrue(answer.contains("68686888686888"));
+        assertTrue(answer.contains("NGUYEN THANH LONG"));
+        assertTrue(answer.contains("15 phút"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> links = (List<Map<String, String>>) reply.get("links");
+        assertTrue(links.stream().anyMatch(l -> "/customer/wallet".equals(l.get("url"))));
+        verifyNoInteractions(geminiApiClient);
+    }
+
+    @Test
+    void processCustomerMessage_preOrderAndDepositRefundQuery_explainsVisualPickerAnd2hRefund() {
+        when(dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE)).thenReturn(List.of());
+        when(diningTableRepository.findAllByOrderByTableCodeAsc()).thenReturn(List.of());
+        when(voucherRepository.findByStatusOrderByDiscountPercentDesc(VoucherStatus.ACTIVE)).thenReturn(List.of());
+
+        Map<String, Object> reply = chatbotService.processCustomerMessage(
+                "đặt món trước với đặt cọc VIP tính thế nào, hủy bàn có hoàn cọc về ví không?"
+        );
+
+        assertEquals(false, reply.get("blocked"));
+        String answer = String.valueOf(reply.get("answer"));
+        assertTrue(answer.contains("Browse & Select Dishes from Menu"));
+        assertTrue(answer.contains("50%"));
+        assertTrue(answer.contains("200,000 VND"));
+        assertTrue(answer.contains("2 giờ"));
+        assertTrue(answer.contains("Ví Savora"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> links = (List<Map<String, String>>) reply.get("links");
+        assertTrue(links.stream().anyMatch(l -> "/customer/wallet".equals(l.get("url"))));
+    }
+
+    @Test
+    void processCustomerMessage_qrDishRatingWithNumericRange_isNotBlockedAsMathExpression() {
+        when(dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE)).thenReturn(List.of());
+        when(diningTableRepository.findAllByOrderByTableCodeAsc()).thenReturn(List.of());
+        when(voucherRepository.findByStatusOrderByDiscountPercentDesc(VoucherStatus.ACTIVE)).thenReturn(List.of());
+
+        Map<String, Object> reply = chatbotService.processCustomerMessage("làm sao đánh giá 1-5 sao món ăn trên QR?");
+
+        assertEquals(false, reply.get("blocked"));
+        String answer = String.valueOf(reply.get("answer"));
+        assertTrue(answer.contains("SERVED"));
+        assertTrue(answer.contains("1–5★"));
+        assertTrue(answer.contains("/home#menu"));
+    }
+
+    @Test
+    void processCustomerMessage_cardPaymentInquiry_statesOnlyVietQrAndCashSupported() {
+        when(dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE)).thenReturn(List.of());
+        when(diningTableRepository.findAllByOrderByTableCodeAsc()).thenReturn(List.of());
+        when(voucherRepository.findByStatusOrderByDiscountPercentDesc(VoucherStatus.ACTIVE)).thenReturn(List.of());
+
+        Map<String, Object> reply = chatbotService.processCustomerMessage("Nhà hàng có thanh toán thẻ Visa hay VNPay không?");
+
+        assertEquals(false, reply.get("blocked"));
+        String answer = String.valueOf(reply.get("answer"));
+        assertTrue(answer.contains("VietQR"));
+        assertTrue(answer.contains("Tiền mặt"));
+        assertTrue(answer.contains("không hỗ trợ"));
+    }
+
+    @Test
+    void processCustomerMessage_forgotPasswordOtp_explainsEmailOtpRecovery() {
+        when(dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE)).thenReturn(List.of());
+        when(diningTableRepository.findAllByOrderByTableCodeAsc()).thenReturn(List.of());
+        when(voucherRepository.findByStatusOrderByDiscountPercentDesc(VoucherStatus.ACTIVE)).thenReturn(List.of());
+
+        Map<String, Object> reply = chatbotService.processCustomerMessage("quên mật khẩu lấy lại bằng OTP thế nào?");
+
+        assertEquals(false, reply.get("blocked"));
+        String answer = String.valueOf(reply.get("answer"));
+        assertTrue(answer.contains("/forgot-password"));
+        assertTrue(answer.contains("90 giây"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> links = (List<Map<String, String>>) reply.get("links");
+        assertTrue(links.stream().anyMatch(l -> "/forgot-password".equals(l.get("url"))));
+    }
+
+    @Test
+    void processCustomerMessage_withGeminiToken_systemPromptIncludesNewSavoraFeaturesAndWalletLink() {
+        AiChatConfig config = AiChatConfig.builder()
+                .configId(1)
+                .provider("GEMINI")
+                .apiToken("AIzaSyTestSecretToken1234")
+                .modelName("gemini-2.5-flash")
+                .aiEnabled(true)
+                .temperature(0.7)
+                .maxOutputTokens(1024)
+                .build();
+
+        when(dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE)).thenReturn(List.of());
+        when(diningTableRepository.findAllByOrderByTableCodeAsc()).thenReturn(List.of());
+        when(voucherRepository.findByStatusOrderByDiscountPercentDesc(VoucherStatus.ACTIVE)).thenReturn(List.of());
+        when(aiChatConfigRepository.findFirstByOrderByConfigIdAsc()).thenReturn(Optional.of(config));
+
+        ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
+        when(geminiApiClient.generateContent(
+                eq("AIzaSyTestSecretToken1234"),
+                eq("gemini-2.5-flash"),
+                promptCaptor.capture(),
+                anyList(),
+                eq(0.7),
+                eq(1024)
+        )).thenReturn(new GeminiApiClient.GeminiResult(
+                true,
+                "Bạn có thể nạp tiền vào Ví Savora tại /customer/wallet bằng VietQR MBBank.",
+                210, 22, 232, 180L, null, 200
+        ));
+
+        Map<String, Object> reply = chatbotService.processCustomerMessage("nạp vào ví người dùng kiểu gì");
+
+        assertEquals(false, reply.get("blocked"));
+        assertEquals("GEMINI", reply.get("mode"));
+        String prompt = promptCaptor.getValue();
+        assertTrue(prompt.contains("/customer/wallet"));
+        assertTrue(prompt.contains("Browse & Select Dishes from Menu"));
+        assertTrue(prompt.contains("200,000 VND"));
+        assertTrue(prompt.contains("1-5 star rating"));
+        assertTrue(prompt.contains("ONLY VietQR Bank Transfer"));
+        assertTrue(prompt.contains("/forgot-password"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> links = (List<Map<String, String>>) reply.get("links");
+        assertTrue(links.stream().anyMatch(l -> "/customer/wallet".equals(l.get("url"))));
+    }
+
+    @Test
+    void processCustomerMessage_luxuryWagyuDishes_matchesKobeAndWagyuPhoIndividually() {
+        Dish tenderloin = Dish.builder()
+                .dishId(1)
+                .dishName("Lava-Stone Grilled Australian Tenderloin (250g)")
+                .price(BigDecimal.valueOf(420000))
+                .discountPrice(BigDecimal.valueOf(389000))
+                .isSignature(true)
+                .status(DishStatus.AVAILABLE)
+                .build();
+        Dish kobe = Dish.builder()
+                .dishId(9)
+                .dishName("Japanese Kobe A5 Wagyu Striploin (250g)")
+                .price(BigDecimal.valueOf(3850000))
+                .discountPrice(BigDecimal.valueOf(3490000))
+                .isSignature(true)
+                .status(DishStatus.AVAILABLE)
+                .build();
+        Dish wagyuPho = Dish.builder()
+                .dishId(10)
+                .dishName("Savora Royal Wagyu Beef Pho (Phở Bò Wagyu)")
+                .price(BigDecimal.valueOf(680000))
+                .discountPrice(BigDecimal.valueOf(590000))
+                .isSignature(true)
+                .status(DishStatus.AVAILABLE)
+                .build();
+
+        when(dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE))
+                .thenReturn(List.of(tenderloin, kobe, wagyuPho));
+        when(diningTableRepository.findAllByOrderByTableCodeAsc()).thenReturn(List.of());
+        when(voucherRepository.findByStatusOrderByDiscountPercentDesc(VoucherStatus.ACTIVE)).thenReturn(List.of());
+
+        Map<String, Object> kobeReply = chatbotService.processCustomerMessage("Bò Wagyu Kobe A5 giá bao nhiêu?");
+        assertEquals(false, kobeReply.get("blocked"));
+        assertTrue(String.valueOf(kobeReply.get("answer")).contains("Japanese Kobe A5 Wagyu Striploin"));
+
+        Map<String, Object> phoReply = chatbotService.processCustomerMessage("Phở bò wagyu giá sao?");
+        assertEquals(false, phoReply.get("blocked"));
+        assertTrue(String.valueOf(phoReply.get("answer")).contains("Wagyu Beef Pho"));
+    }
 }

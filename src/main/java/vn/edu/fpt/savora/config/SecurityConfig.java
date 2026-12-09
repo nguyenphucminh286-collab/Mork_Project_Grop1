@@ -56,7 +56,7 @@ public class SecurityConfig {
             .csrf(csrf -> csrf
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(csrfRequestHandler)
-                .ignoringRequestMatchers("/api/auth/forgot-password/**")
+                .ignoringRequestMatchers("/api/auth/forgot-password/**", "/api/public/webhooks/**")
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()

@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import vn.edu.fpt.savora.enums.Gender;
 import vn.edu.fpt.savora.enums.UserStatus;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -80,6 +81,10 @@ public class User {
     @Column(name = "otp_cycle_send_count")
     private Integer otpCycleSendCount = 0;
 
+    @Builder.Default
+    @Column(name = "wallet_balance", nullable = false, precision = 12, scale = 2)
+    private BigDecimal walletBalance = BigDecimal.ZERO;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "user_roles",
@@ -97,6 +102,9 @@ public class User {
 
     @PrePersist
     protected void onCreate() {
+        if (this.walletBalance == null) {
+            this.walletBalance = BigDecimal.ZERO;
+        }
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
     }

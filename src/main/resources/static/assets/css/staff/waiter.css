@@ -1513,3 +1513,58 @@
     padding: 8px 15px;
     font-size: 0.8rem;
 }
+
+/* Sold-out dishes in Waiter quick menu + Checkout event discount selector */
+.waiter-quick-dish-row.is-sold-out {
+    background: #f1f3f5;
+    border-color: #d1d5db;
+    opacity: 0.68;
+    cursor: not-allowed;
+}
+
+:root[data-theme="dark"] .waiter-quick-dish-row.is-sold-out {
+    background: #22252a;
+    border-color: #3f444e;
+}
+
+.waiter-soldout-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #6b7280;
+    color: #ffffff;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    margin-left: 6px;
+}
+
+.bill-event-box {
+    margin: 12px 0;
+    padding: 11px 12px;
+    border-radius: 12px;
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(16, 185, 129, 0.28);
+}
+
+.bill-event-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.bill-event-row .pasgo-control {
+    flex: 1;
+    min-width: 0;
+}
+
+.bill-event-pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #059669;
+    color: #ffffff;
+    font-size: 0.76rem;
+    font-weight: 800;
+    white-space: nowrap;
+}

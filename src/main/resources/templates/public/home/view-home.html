@@ -6,7 +6,7 @@
     <title>Savora Fine Dining &amp; Lounge — Online Table Reservation &amp; Deals</title>
     <script src="/assets/js/common/theme.js"></script>
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
-    <link rel="stylesheet" href="/assets/css/public/home.css?v=8">
+    <link rel="stylesheet" href="/assets/css/public/home.css?v=9">
 </head>
 <body>
     <!-- Shared Header -->
@@ -281,7 +281,7 @@
                                         <select id="pasgo-table-select" class="pasgo-control" required></select>
                                     </div>
                                     <div class="pasgo-field" style="margin-bottom:0;">
-                                        <label for="pasgo-voucher-select">🎁 Promotional Offer</label>
+                                        <label for="pasgo-voucher-select" class="pasgo-label-inline"><span>🎁 Promotional Offer</span></label>
                                         <select id="pasgo-voucher-select" class="pasgo-control">
                                             <option value="2" selected>WELCOME50 (-15%)</option>
                                             <option value="1">SAVORA10 (-10%)</option>
@@ -293,14 +293,14 @@
 
                                 <!-- Row 4: Dining Occasion (Single Row) -->
                                 <div class="pasgo-field">
-                                    <label>🎉 Dining Occasion</label>
+                                    <label>🎉 Dining Occasion &amp; Event Discount (Applied at Checkout)</label>
                                     <input type="hidden" id="pasgo-occasion" value="Family Dining">
                                     <div class="occasion-pills">
                                         <button type="button" class="occasion-pill active" data-occasion="Family Dining">Family</button>
-                                        <button type="button" class="occasion-pill" data-occasion="Birthday">Birthday</button>
-                                        <button type="button" class="occasion-pill" data-occasion="Dating">Dating</button>
-                                        <button type="button" class="occasion-pill" data-occasion="Business">Business</button>
-                                        <button type="button" class="occasion-pill" data-occasion="Anniversary">Anniversary</button>
+                                        <button type="button" class="occasion-pill" data-occasion="Birthday">🎂 Birthday (-15%)</button>
+                                        <button type="button" class="occasion-pill" data-occasion="Dating">💐 Dating (-5%)</button>
+                                        <button type="button" class="occasion-pill" data-occasion="Business">💼 Business (-10%)</button>
+                                        <button type="button" class="occasion-pill" data-occasion="Anniversary">💍 Anniversary (-10%)</button>
                                     </div>
                                 </div>
 
@@ -335,6 +335,66 @@
                                     </div>
                                 </div>
 
+                                <!-- Row 7: Optional Pre-Order Dishes & Deposit Estimate (P1-DEPOSIT) -->
+                                <div class="pasgo-field" style="margin-top:12px;padding:12px;border-radius:10px;border:1px solid var(--border-color);background:var(--bg-body);">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                        <span style="font-weight:700;font-size:0.84rem;color:var(--text-main);">🍽️ Pre-Order Signature Dishes (Optional)</span>
+                                        <small style="color:var(--text-muted);font-weight:500;">50% dish deposit</small>
+                                    </div>
+                                    <select id="pasgo-preorder-dish" hidden aria-hidden="true"></select>
+                                    <button type="button" id="btn-open-preorder-menu" class="pasgo-preorder-trigger">
+                                        <span class="pasgo-preorder-trigger__icon" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                                <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
+                                            </svg>
+                                        </span>
+                                        <span class="pasgo-preorder-trigger__text">
+                                            <strong id="pasgo-preorder-trigger-title">Browse &amp; Select Dishes from Menu</strong>
+                                            <small id="pasgo-preorder-trigger-sub">View all dishes with photos &amp; add to pre-order</small>
+                                        </span>
+                                        <span class="pasgo-preorder-trigger__badge" id="pasgo-preorder-trigger-badge">Open Menu</span>
+                                    </button>
+                                    <div id="pasgo-preorder-list" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
+
+                                    <div id="pasgo-deposit-box" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border-color);font-size:0.82rem;">
+                                        <div style="display:flex;justify-content:space-between;">
+                                            <span style="color:var(--text-muted);">Required Booking Deposit:</span>
+                                            <strong id="pasgo-deposit-amount" style="color:#d32f2f;">Free (0 đ)</strong>
+                                        </div>
+                                        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;font-size:0.76rem;">
+                                            <span style="color:var(--text-muted);">My Savora Wallet: <strong id="pasgo-wallet-balance-hint" style="color:#2e7d32;">Checking...</strong></span>
+                                            <a href="/customer/wallet" style="color:var(--primary-color);font-weight:700;text-decoration:underline;white-space:nowrap;">Top Up QR →</a>
+                                        </div>
+                                        <div id="pasgo-deposit-note" style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">
+                                            VIP Zone, groups ≥ 6 guests (200,000 đ) or pre-ordered dishes (50%) require deposit. Refundable ≥ 2h prior.
+                                        </div>
+                                        <div id="pasgo-deposit-method-wrap" style="display:none;margin-top:10px;">
+                                            <label style="font-size:0.78rem;margin-bottom:6px;display:block;font-weight:700;">Choose Deposit Payment Method (Wallet or VietQR):</label>
+                                            <input type="hidden" id="pasgo-deposit-method" value="WALLET">
+                                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                                                <button type="button" id="pasgo-method-card-wallet" data-method="WALLET"
+                                                        style="text-align:left;padding:10px;border-radius:10px;border:2px solid #2e7d32;background:rgba(46,125,50,0.08);cursor:pointer;display:flex;flex-direction:column;gap:4px;transition:all .15s;">
+                                                    <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;width:100%;">
+                                                        <strong style="font-size:0.8rem;color:#111827;">1. Savora Wallet</strong>
+                                                        <span id="pasgo-wallet-card-badge" style="font-size:0.68rem;font-weight:800;padding:2px 6px;border-radius:999px;background:#e8f5e9;color:#1b5e20;white-space:nowrap;">Checking...</span>
+                                                    </div>
+                                                    <span style="font-size:0.7rem;color:#4b5563;">Instant PAID • CONFIRMED</span>
+                                                </button>
+                                                <button type="button" id="pasgo-method-card-qr" data-method="BANK_TRANSFER"
+                                                        style="text-align:left;padding:10px;border-radius:10px;border:1.5px solid #d1d5db;background:#fff;cursor:pointer;display:flex;flex-direction:column;gap:4px;transition:all .15s;">
+                                                    <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;width:100%;">
+                                                        <strong style="font-size:0.8rem;color:#111827;">2. VietQR Code</strong>
+                                                        <span style="font-size:0.68rem;font-weight:800;padding:2px 6px;border-radius:999px;background:#fff3e0;color:#b45309;white-space:nowrap;">15m Hold</span>
+                                                    </div>
+                                                    <span style="font-size:0.7rem;color:#4b5563;">Scan QR • Admin verifies</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div id="pasgo-wallet-warning" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(198,40,40,0.1);color:#c62828;font-size:0.76rem;font-weight:700;"></div>
+                                        <div id="pasgo-booking-success-inline" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(46,125,50,0.12);color:#2e7d32;font-size:0.76rem;font-weight:700;"></div>
+                                    </div>
+                                </div>
+
                                 <button type="submit" class="btn-pasgo-submit" id="btn-pasgo-submit">
                                     Reserve Table Now (Free)
                                 </button>
@@ -346,15 +406,120 @@
         </div>
     </main>
 
+    <!-- Pre-Order Visual Menu Picker Modal -->
+    <div class="pasgo-modal-backdrop" id="pasgo-preorder-menu-modal" role="dialog" aria-modal="true" aria-labelledby="preorder-modal-title">
+        <div class="preorder-modal">
+            <div class="preorder-modal__header">
+                <div>
+                    <div class="preorder-modal__title-row">
+                        <h3 id="preorder-modal-title">🍽️ Savora Menu — Select Pre-Order Dishes</h3>
+                        <span class="preorder-modal__pill">50% Dish Deposit</span>
+                    </div>
+                    <p class="preorder-modal__sub">
+                        Tap <strong>+ Add</strong> or adjust quantity on any dish below, then click <strong>Confirm Selection</strong> to calculate your booking deposit.
+                    </p>
+                </div>
+                <button type="button" id="btn-preorder-menu-close" class="preorder-modal__close" aria-label="Close menu picker">✕</button>
+            </div>
+
+            <div class="preorder-modal__toolbar">
+                <div class="category-tabs preorder-modal__cats" id="preorder-modal-category-tabs"></div>
+                <div class="preorder-modal__search-wrap">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                    </svg>
+                    <input type="search" id="preorder-modal-search" class="pasgo-control" placeholder="Search dish name or ingredient...">
+                </div>
+            </div>
+
+            <div class="preorder-modal__scroll">
+                <div class="preorder-modal__grid" id="preorder-modal-grid"></div>
+            </div>
+
+            <div class="preorder-modal__footer">
+                <div class="preorder-modal__stats">
+                    <span>Selected: <strong id="preorder-modal-count">0 dishes</strong></span>
+                    <span>Food Total: <strong id="preorder-modal-food">0 VND</strong></span>
+                    <span>50% Pre-Order Deposit: <strong id="preorder-modal-deposit" style="color:#d32f2f;">+0 VND</strong></span>
+                    <button type="button" id="btn-preorder-modal-reset" class="preorder-modal__reset" style="display:none;">Reset selection</button>
+                </div>
+                <div class="preorder-modal__actions">
+                    <button type="button" class="btn btn-outline" id="btn-preorder-modal-cancel">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="btn-preorder-modal-confirm" style="background:#d32f2f;border-color:#d32f2f;">✓ Confirm Selection</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pre-Order Second-Step Confirmation Dialog -->
+    <div class="pasgo-modal-backdrop" id="pasgo-preorder-confirm-modal" style="z-index:3100;" role="dialog" aria-modal="true" aria-labelledby="preorder-confirm-title">
+        <div class="pasgo-modal preorder-confirm-modal">
+            <div class="preorder-confirm-modal__head">
+                <span class="preorder-confirm-modal__icon" aria-hidden="true">✓</span>
+                <div>
+                    <h3 id="preorder-confirm-title">Confirm Pre-Order Dishes &amp; Deposit</h3>
+                    <p>Review your selected dishes before returning to booking payment</p>
+                </div>
+            </div>
+            <div class="preorder-confirm-modal__body">
+                <div id="preorder-confirm-items" class="preorder-confirm-modal__items"></div>
+                <div class="preorder-confirm-modal__summary">
+                    <div class="preorder-confirm-row"><span>Food Subtotal:</span><strong id="preorder-confirm-food">0 VND</strong></div>
+                    <div class="preorder-confirm-row"><span>Pre-Order Dish Deposit (50%):</span><strong id="preorder-confirm-dish-dep" style="color:var(--primary-color);">+0 VND</strong></div>
+                    <div class="preorder-confirm-row" id="preorder-confirm-base-row"><span id="preorder-confirm-base-label">Table / Party Hold:</span><strong id="preorder-confirm-base-dep">0 VND</strong></div>
+                    <div class="preorder-confirm-row preorder-confirm-row--total">
+                        <span>Total Deposit to Pay:</span>
+                        <strong id="preorder-confirm-total-dep" style="color:#d32f2f;">0 VND</strong>
+                    </div>
+                </div>
+                <p class="preorder-confirm-modal__note">
+                    All deposit is deducted from your final dining bill and 100% refundable to your Savora Wallet if cancelled ≥ 2h prior (for PAID deposits).
+                </p>
+                <div class="preorder-confirm-modal__actions">
+                    <button type="button" class="btn btn-outline" id="btn-preorder-confirm-back">← Back to Menu</button>
+                    <button type="button" class="btn btn-primary" id="btn-preorder-confirm-agree" style="background:#2e7d32;border-color:#2e7d32;">✓ Agree &amp; Apply to Booking</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Instant Booking Confirmation Ticket Modal -->
     <div class="pasgo-modal-backdrop" id="pasgo-success-modal">
         <div class="pasgo-modal">
             <div class="pasgo-modal__header">
                 <div style="font-size: 2rem; margin-bottom: 4px;">✓</div>
-                <h3 style="font-family: var(--font-heading); font-size: 1.5rem;">Table Reservation Confirmed!</h3>
-                <p style="font-size: 0.85rem; opacity: 0.9;">Your table has been locked and reserved at Savora Restaurant</p>
+                <h3 style="font-family: var(--font-heading); font-size: 1.5rem;" id="pasgo-modal-title">Table Reservation Confirmed!</h3>
+                <p style="font-size: 0.85rem; opacity: 0.9;" id="pasgo-modal-subtitle">Your table has been locked and reserved at Savora Restaurant</p>
             </div>
             <div class="pasgo-modal__body" id="pasgo-modal-details"></div>
+        </div>
+    </div>
+
+    <!-- 15-Minute Booking Deposit VietQR Payment Modal -->
+    <div class="pasgo-modal-backdrop" id="pasgo-qr-deposit-modal">
+        <div class="pasgo-modal" style="max-width:460px;">
+            <div class="pasgo-modal__header" style="background:linear-gradient(135deg, #b85c38 0%, #8f4223 100%);padding:18px 22px;">
+                <div style="font-size:0.76rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;opacity:0.92;">15-Minute Temporary Hold • Awaiting QR Deposit</div>
+                <h3 style="font-family:var(--font-heading);font-size:1.35rem;margin-top:4px;" id="pasgo-qr-title">Scan VietQR to Pay Deposit</h3>
+                <div id="pasgo-qr-countdown" style="margin-top:6px;display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(24,21,18,0.35);font-size:0.82rem;font-weight:800;font-variant-numeric:tabular-nums;">⏱ Expires in 15:00</div>
+            </div>
+            <div class="pasgo-modal__body" style="padding:20px 22px;text-align:center;">
+                <div id="pasgo-qr-img-wrap" style="width:200px;height:200px;margin:0 auto 10px;background:#fff;border:1px solid var(--border-color);border-radius:12px;padding:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;"></div>
+                <div style="font-size:1.25rem;font-weight:800;color:#d32f2f;" id="pasgo-qr-amount">0 VND</div>
+                <div style="margin-top:10px;text-align:left;background:var(--subtle-surface);border:1px solid var(--border-color);border-radius:10px;padding:10px 12px;font-size:0.8rem;display:grid;gap:5px;">
+                    <div style="display:flex;justify-content:space-between;"><span>Bank:</span><strong id="pasgo-qr-bank-label">MB Bank — NGUYEN THANH LONG</strong></div>
+                    <div style="display:flex;justify-content:space-between;"><span>Account No:</span><strong id="pasgo-qr-acct-label">68686888686888</strong></div>
+                    <div style="display:flex;justify-content:space-between;"><span>Transfer Note (*):</span><strong id="pasgo-qr-ref" style="color:#c62828;">SAV-000000</strong></div>
+                    <div style="display:flex;justify-content:space-between;"><span>Summary:</span><strong id="pasgo-qr-summary">—</strong></div>
+                </div>
+                <p style="font-size:0.74rem;color:var(--text-muted);margin-top:8px;" id="pasgo-qr-note">
+                    Auto-confirms within <strong>1–2s</strong> after VietQR transfer (no refresh needed). Cancels automatically if unpaid after 15 minutes.
+                </p>
+                <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary" id="btn-pasgo-qr-sent" style="flex:1;background:#2e7d32;border-color:#2e7d32;">✓ I Have Transferred → Notify Admin</button>
+                    <button type="button" class="btn btn-outline" id="btn-pasgo-qr-later">Close</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -392,7 +557,7 @@
     <!-- Shared Footer -->
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
-    <script src="/assets/js/common/api.js?v=5"></script>
-    <script src="/assets/js/public/home.js?v=16"></script>
+    <script src="/assets/js/common/api.js?v=7"></script>
+    <script src="/assets/js/public/home.js?v=22"></script>
 </body>
 </html>

@@ -486,3 +486,80 @@
 :root[data-theme="dark"] .qr-rate-status.is-rated {
     color: #86efac;
 }
+
+/* ===== 4. Sold-Out Dishes (Light / Gray & Non-Selectable) ===== */
+.qr-dish-card.qr-dish-card--sold-out {
+    background: #f1f3f5;
+    border-color: #d1d5db;
+    color: #6b7280;
+    opacity: 0.72;
+    cursor: not-allowed;
+}
+
+:root[data-theme="dark"] .qr-dish-card.qr-dish-card--sold-out {
+    background: #22252a;
+    border-color: #3a3f47;
+    color: #9ca3af;
+}
+
+.qr-dish-card.qr-dish-card--sold-out:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+.qr-dish-card.qr-dish-card--sold-out .qr-dish-card__media img {
+    filter: grayscale(100%) brightness(0.92);
+    opacity: 0.72;
+}
+
+.qr-dish-card.qr-dish-card--sold-out .menu-card__title,
+.qr-dish-card.qr-dish-card--sold-out .menu-card__price,
+.qr-dish-card.qr-dish-card--sold-out .menu-card__cat {
+    color: #6b7280;
+}
+
+.qr-soldout-pill {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 2;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(55, 65, 81, 0.9);
+    color: #f9fafb;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.qr-dish-card.qr-dish-card--sold-out .btn-add-qr-dish:disabled,
+.qr-dish-card.qr-dish-card--sold-out .qr-dish-note-input:disabled {
+    background: #e5e7eb;
+    border-color: #d1d5db;
+    color: #6b7280;
+    cursor: not-allowed;
+    opacity: 1;
+}
+
+:root[data-theme="dark"] .qr-dish-card.qr-dish-card--sold-out .btn-add-qr-dish:disabled,
+:root[data-theme="dark"] .qr-dish-card.qr-dish-card--sold-out .qr-dish-note-input:disabled {
+    background: #2c3037;
+    border-color: #4b5563;
+    color: #9ca3af;
+}
+
+.qr-event-deal-box {
+    margin: 10px 0 6px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #065f46;
+    font-size: 0.79rem;
+    font-weight: 700;
+}
+
+:root[data-theme="dark"] .qr-event-deal-box {
+    color: #6ee7b7;
+}

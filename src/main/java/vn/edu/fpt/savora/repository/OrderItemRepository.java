@@ -18,7 +18,10 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Integer> {
 
     List<OrderItem> findByDish_DishId(Integer dishId);
 
-    @Query("SELECT oi FROM OrderItem oi WHERE oi.itemStatus IN :itemStatuses AND oi.order.status IN :orderStatuses ORDER BY oi.createdAt ASC")
+    @Query("SELECT oi.order.orderId, t.tableId FROM OrderItem oi LEFT JOIN oi.order.diningTable t WHERE oi.orderItemId = :orderItemId")
+    List<Object[]> findOrderAndTableIdsByOrderItemId(@Param("orderItemId") Integer orderItemId);
+
+    @Query("SELECT oi FROM OrderItem oi WHERE oi.itemStatus IN :itemStatuses AND oi.order.status IN :orderStatuses AND oi.order.orderType <> vn.edu.fpt.savora.enums.OrderType.PRE_ORDER ORDER BY oi.createdAt ASC")
     List<OrderItem> findKitchenQueueItems(
             @Param("itemStatuses") Collection<OrderItemStatus> itemStatuses,
             @Param("orderStatuses") Collection<OrderStatus> orderStatuses

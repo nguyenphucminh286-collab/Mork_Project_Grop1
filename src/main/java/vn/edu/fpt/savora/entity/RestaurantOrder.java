@@ -62,6 +62,15 @@ public class RestaurantOrder {
     @JoinColumn(name = "voucher_id")
     private Voucher voucher;
 
+    // Đánh dấu nhân viên đã chủ động gỡ voucher khỏi đơn, tránh fallback tự gắn lại từ reservation
+    @Column(name = "voucher_detached", nullable = false)
+    @Builder.Default
+    private Boolean voucherDetached = false;
+
+    // Dịp sự kiện áp dụng giảm giá trên đơn (vd: Birthday, Anniversary; "NONE" nếu thu ngân đã gỡ)
+    @Column(name = "event_occasion", length = 100)
+    private String eventOccasion;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "order_type", nullable = false)
     @Builder.Default
@@ -90,6 +99,12 @@ public class RestaurantOrder {
 
     @Column(name = "note", length = 500)
     private String note;
+
+    @Column(name = "payment_qr_amount", precision = 12, scale = 2)
+    private BigDecimal paymentQrAmount;
+
+    @Column(name = "payment_qr_expires_at")
+    private LocalDateTime paymentQrExpiresAt;
 
     @Column(name = "closed_at")
     private LocalDateTime closedAt;

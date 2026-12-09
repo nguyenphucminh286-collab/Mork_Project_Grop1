@@ -9,3 +9,8 @@ spring:
     show-sql: false
 server:
   port: ${PORT:8080}
+savora:
+  payment:
+    sepay:
+      webhook-api-key: ${SAVORA_SEPAY_WEBHOOK_API_KEY:}
+      strict-account-check: ${SAVORA_SEPAY_STRICT_ACCOUNT_CHECK:true}

@@ -18,7 +18,7 @@ public final class PasswordUtils {
         if (plainPassword == null || hashedPassword == null || hashedPassword.isBlank()) {
             return false;
         }
-        // Supports both BCrypt hashes and plain-text passwords inserted directly in MySQL Workbench
+        // Chỉ chấp nhận mật khẩu đã băm bằng BCrypt; loại bỏ hoàn toàn so sánh plain-text
         if (hashedPassword.startsWith("$2a$") || hashedPassword.startsWith("$2b$") || hashedPassword.startsWith("$2y$")) {
             try {
                 return BCrypt.checkpw(plainPassword, hashedPassword);
@@ -26,6 +26,6 @@ public final class PasswordUtils {
                 return false;
             }
         }
-        return plainPassword.equals(hashedPassword);
+        return false;
     }
 }

@@ -3,7 +3,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const esc = (v) => SavoraApp.escapeHtml(v);
     const safeImg = (u) => esc(SavoraApp.safeMediaUrl(u));
     const currentTableCode = document.body.dataset.initialTable || 'T1-B01';
+    const currentQrToken = (document.body.dataset.qrToken || new URLSearchParams(window.location.search).get('token') || '').trim();
     let currentSession = null, allDishes = [], activeCategory = 'ALL', searchKeyword = '';
+    let hasValidQrSession = false;
     let cart = [];
     let lastKitchenSignature = '';
     let flashedDishId = null;
@@ -30,11 +32,41 @@ document.addEventListener('DOMContentLoaded', () => {
     $('tab-btn-kitchen')?.addEventListener('click', () => switchPanelTab('kitchen'));
 
     let prevItemStatuses = new Map();
+    const celebratedSettledOrders = new Set();
 
     const loadTableSession = async (silent = true) => {
         try {
-            const res = await SavoraApp.fetchApi(`/api/public/qr/session?table=${encodeURIComponent(currentTableCode)}`);
+            const prevOrderCode = currentSession?.orderCode || null;
+            const prevTableStatus = currentSession?.tableStatus || null;
+            const prevPayableAmt = currentSession
+                ? (Number(currentSession.depositPaidAmount || 0) > 0
+                    ? Number(currentSession.remainingBalanceDue ?? currentSession.totalAmount ?? 0)
+                    : Number(currentSession.totalAmount || 0))
+                : 0;
+            const tokenParam = currentQrToken ? `&token=${encodeURIComponent(currentQrToken)}` : '';
+            const res = await SavoraApp.fetchApi(`/api/public/qr/session?table=${encodeURIComponent(currentTableCode)}${tokenParam}&_t=${Date.now()}`);
             const nextSession = res.data;
+
+            if (prevOrderCode && prevTableStatus === 'OCCUPIED'
+                    && !nextSession?.orderId
+                    && nextSession?.tableStatus === 'CLEANING'
+                    && !celebratedSettledOrders.has(prevOrderCode)) {
+                celebratedSettledOrders.add(prevOrderCode);
+                if (window.SavoraApp && typeof SavoraApp.showPaymentSuccess === 'function') {
+                    SavoraApp.showPaymentSuccess({
+                        badge: 'VietQR / Table Bill Settled',
+                        title: 'Hóa Đơn Bàn Đã Thanh Toán!',
+                        amountText: SavoraApp.formatCurrency(prevPayableAmt),
+                        subtitle: `Cảm ơn quý khách đã dùng bữa tại Savora! Bàn ${currentTableCode} đã hoàn tất thanh toán.`,
+                        rows: [
+                            { label: 'Mã hóa đơn:', value: prevOrderCode },
+                            { label: 'Bàn phục vụ:', value: currentTableCode },
+                            { label: 'Trạng thái:', value: 'ĐÃ THANH TOÁN', color: '#1b5e20' }
+                        ],
+                        primaryLabel: 'Cảm ơn • Đóng'
+                    });
+                }
+            }
 
             // Detect real-time dish status transitions (PENDING -> COOKING -> READY -> SERVED)
             if (nextSession && Array.isArray(nextSession.placedItems) && prevItemStatuses.size > 0) {
@@ -50,10 +82,37 @@ document.addEventListener('DOMContentLoaded', () => {
                 (nextSession?.placedItems || []).map((i) => [i.orderItemId, i.itemStatus])
             );
 
+            const wasLocked = !hasValidQrSession;
+            hasValidQrSession = true;
             currentSession = nextSession;
+            if ($('qr-access-error-banner')) $('qr-access-error-banner').style.display = 'none';
             renderSessionBanner();
             renderKitchenTracker();
+            if (wasLocked) renderMenu();
         } catch (err) {
+            const wasUnlocked = hasValidQrSession;
+            hasValidQrSession = false;
+            currentSession = null;
+            const statusBadge = $('qr-table-status');
+            if (statusBadge) {
+                statusBadge.className = 'table-status-badge badge-status-MAINTENANCE';
+                statusBadge.textContent = 'QR LOCKED';
+            }
+            const alertBox = $('qr-order-alert');
+            if (alertBox) {
+                alertBox.textContent = $('qr-access-error-banner')
+                    ? 'Valid table QR token is required to sync orders with this table. Open via Waiter/Admin → Table QR or scan the physical table QR.'
+                    : err.message;
+                alertBox.style.display = 'block';
+                alertBox.dataset.fromServerError = 'true';
+            }
+            const submitBtn = $('btn-submit-qr-order');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = '🔒 Valid Table QR Required';
+            }
+            const hasEnabledAddBtn = document.querySelector('#qr-dish-grid .btn-add-qr-dish:not(:disabled)') != null;
+            if (wasUnlocked || hasEnabledAddBtn) renderMenu();
             if (!silent) showToast(err.message);
         }
     };
@@ -78,7 +137,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (resPill) {
             if (s.servingMode === 'BOOKING' && s.reservationCode) {
                 resPill.style.display = 'inline-flex';
-                resPill.innerHTML = `✓ Linked Booking: <strong>${esc(s.reservationCode)}</strong> • Guest: <strong>${esc(s.reservedCustomerName)}</strong> (${esc(s.reservedTimeSlot)})` +
+                const guestTag = s.reservedCustomerName ? ` • Guest: <strong>${esc(s.reservedCustomerName)}</strong>` : '';
+                resPill.innerHTML = `✓ Linked Booking: <strong>${esc(s.reservationCode)}</strong>${guestTag} (${esc(s.reservedTimeSlot)})` +
                     (s.reservedVoucherCode ? ` • Deal: <strong>${esc(s.reservedVoucherCode)} (-${Number(s.reservedDiscountPercent || 0)}%)</strong>` : '');
             } else if (s.servingMode === 'WALK_IN') {
                 resPill.style.display = 'inline-flex';
@@ -126,6 +186,8 @@ document.addEventListener('DOMContentLoaded', () => {
             s.orderStatus ?? '',
             s.servingMode ?? '',
             s.appliedVoucherCode ?? '',
+            s.eventOccasion ?? '',
+            s.eventDiscountAmount ?? '',
             s.subtotalAmount ?? '',
             s.discountAmount ?? '',
             s.totalAmount ?? '',
@@ -143,6 +205,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 method: 'POST',
                 body: JSON.stringify({
                     tableCode: currentTableCode,
+                    qrToken: currentQrToken,
                     orderItemId,
                     rating
                 })
@@ -285,12 +348,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 const minReq = Number(currentSession.voucherMinOrderValue || 0);
                 const showMinHint = isBookingDeal && minReq > 0 && subAmt < minReq;
                 const missingAmt = Math.max(0, minReq - subAmt);
+                const voucherDiscAmt = Number(currentSession.voucherDiscountAmount ?? (isBookingDeal ? currentSession.discountAmount : 0) ?? 0);
+                const eventPct = Number(currentSession.eventDiscountPercent || 0);
+                const eventAmt = Number(currentSession.eventDiscountAmount || 0);
 
                 billBox.innerHTML = `
                     <div class="qr-bill-row"><span>Subtotal:</span><strong>${SavoraApp.formatCurrency(currentSession.subtotalAmount)}</strong></div>
                     ${isBookingDeal ? `
-                        <div class="qr-bill-row"><span>Booking Deal (${esc(currentSession.appliedVoucherCode)} -${Number(currentSession.appliedDiscountPercent || 0)}%):</span><strong style="color:#2e7d32;">-${SavoraApp.formatCurrency(currentSession.discountAmount)}</strong></div>
+                        <div class="qr-bill-row"><span>Booking Deal (${esc(currentSession.appliedVoucherCode)} -${Number(currentSession.appliedDiscountPercent || 0)}%):</span><strong style="color:#2e7d32;">-${SavoraApp.formatCurrency(voucherDiscAmt)}</strong></div>
                         ${showMinHint ? `<div style="font-size:0.74rem;color:#b45309;font-weight:700;margin:-2px 0 4px;">Order ${SavoraApp.formatCurrency(missingAmt)} more to meet the ${SavoraApp.formatCurrency(minReq)} minimum for ${esc(currentSession.appliedVoucherCode)}.</div>` : ''}
+                    ` : ''}
+                    ${eventPct > 0 ? `
+                        <div class="qr-bill-row"><span>Event Discount (${esc(currentSession.eventDiscountLabel || currentSession.eventOccasion || '')}):</span><strong style="color:#059669;">-${SavoraApp.formatCurrency(eventAmt)}</strong></div>
                     ` : ''}
                     <div class="qr-bill-row qr-bill-row--total"><span>Total Table Bill:</span><span>${SavoraApp.formatCurrency(currentSession.totalAmount)}</span></div>`;
             } else {
@@ -313,29 +382,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const renderBookingDealBox = (bookingVoucher, combinedSubtotal) => {
         const box = $('qr-booking-deal-box');
-        if (!box) return;
-        if (!bookingVoucher) {
-            box.style.display = 'none';
-            box.innerHTML = '';
-            return;
+        if (box) {
+            if (!bookingVoucher) {
+                box.style.display = 'none';
+                box.innerHTML = '';
+            } else {
+                const minOrder = bookingVoucher.minOrder || 0;
+                const needsMore = minOrder > 0 && combinedSubtotal < minOrder;
+                const missing = Math.max(0, minOrder - combinedSubtotal);
+
+                box.style.display = 'block';
+                box.className = `qr-booking-deal-box ${needsMore ? 'is-warning' : 'is-eligible'}`;
+                if (needsMore) {
+                    box.innerHTML = `
+                        <div class="qr-booking-deal-box__title">🎁 Booking Deal: ${bookingVoucher.code} (-${bookingVoucher.pct}%)</div>
+                        <div>Order <strong>${SavoraApp.formatCurrency(missing)}</strong> more to reach the <strong>${SavoraApp.formatCurrency(minOrder)}</strong> minimum bill (current: ${SavoraApp.formatCurrency(combinedSubtotal)}).</div>
+                    `;
+                } else {
+                    box.innerHTML = `
+                        <div class="qr-booking-deal-box__title">✓ Booking Deal Active: ${bookingVoucher.code} (-${bookingVoucher.pct}%)</div>
+                        <div>Eligible! ${minOrder > 0 ? `Your ${SavoraApp.formatCurrency(minOrder)} minimum is met — ` : ''}discount applies automatically to your bill.</div>
+                    `;
+                }
+            }
         }
 
-        const minOrder = bookingVoucher.minOrder || 0;
-        const needsMore = minOrder > 0 && combinedSubtotal < minOrder;
-        const missing = Math.max(0, minOrder - combinedSubtotal);
-
-        box.style.display = 'block';
-        box.className = `qr-booking-deal-box ${needsMore ? 'is-warning' : 'is-eligible'}`;
-        if (needsMore) {
-            box.innerHTML = `
-                <div class="qr-booking-deal-box__title">🎁 Booking Deal: ${bookingVoucher.code} (-${bookingVoucher.pct}%)</div>
-                <div>Order <strong>${SavoraApp.formatCurrency(missing)}</strong> more to reach the <strong>${SavoraApp.formatCurrency(minOrder)}</strong> minimum bill (current: ${SavoraApp.formatCurrency(combinedSubtotal)}).</div>
-            `;
-        } else {
-            box.innerHTML = `
-                <div class="qr-booking-deal-box__title">✓ Booking Deal Active: ${bookingVoucher.code} (-${bookingVoucher.pct}%)</div>
-                <div>Eligible! ${minOrder > 0 ? `Your ${SavoraApp.formatCurrency(minOrder)} minimum is met — ` : ''}discount applies automatically to your bill.</div>
-            `;
+        const eventBox = $('qr-event-deal-box');
+        if (eventBox) {
+            const eventPct = Number(currentSession?.eventDiscountPercent || 0);
+            if (eventPct > 0) {
+                eventBox.style.display = 'block';
+                eventBox.innerHTML = `🎉 <strong>${esc(currentSession.eventDiscountLabel || currentSession.eventOccasion || '')}</strong> — automatically applied at checkout!`;
+            } else {
+                eventBox.style.display = 'none';
+                eventBox.innerHTML = '';
+            }
         }
     };
 
@@ -364,9 +445,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 discountAmt = combinedSubtotal;
             }
         }
+        const eventPct = Number(currentSession?.eventDiscountPercent || 0);
+        const remainingAfterVoucher = Math.max(0, combinedSubtotal - discountAmt);
+        const eventDiscountAmt = eventPct > 0 && remainingAfterVoucher > 0
+            ? Math.round((remainingAfterVoucher * eventPct) / 100)
+            : 0;
 
         if ($('qr-cart-subtotal')) $('qr-cart-subtotal').textContent = SavoraApp.formatCurrency(cartSubtotal);
         const discRow = $('qr-cart-discount-row');
+        const eventRow = $('qr-cart-event-row');
         const finalLabel = $('qr-cart-final-total-label');
         const finalVal = $('qr-cart-final-total');
 
@@ -381,10 +468,24 @@ document.addEventListener('DOMContentLoaded', () => {
                     if ($('qr-cart-discount-amount')) $('qr-cart-discount-amount').textContent = `-${SavoraApp.formatCurrency(discountAmt)}`;
                 }
             }
+        } else if (discRow) {
+            discRow.style.display = 'none';
+        }
+
+        if (eventRow) {
+            if (eventPct > 0) {
+                eventRow.style.display = 'flex';
+                if ($('qr-cart-event-label')) $('qr-cart-event-label').textContent = `${currentSession.eventDiscountLabel || currentSession.eventOccasion || 'Event Discount'}:`;
+                if ($('qr-cart-event-amount')) $('qr-cart-event-amount').textContent = `-${SavoraApp.formatCurrency(eventDiscountAmt)}`;
+            } else {
+                eventRow.style.display = 'none';
+            }
+        }
+
+        if (bookingVoucher || eventPct > 0) {
             if (finalLabel) finalLabel.textContent = placedSubtotal > 0 ? 'Projected Table Total:' : 'Total After Discount:';
-            if (finalVal) finalVal.textContent = SavoraApp.formatCurrency(Math.max(0, combinedSubtotal - discountAmt));
+            if (finalVal) finalVal.textContent = SavoraApp.formatCurrency(Math.max(0, combinedSubtotal - discountAmt - eventDiscountAmt));
         } else {
-            if (discRow) discRow.style.display = 'none';
             if (finalLabel) finalLabel.textContent = 'New Round Total:';
             if (finalVal) finalVal.textContent = SavoraApp.formatCurrency(cartSubtotal);
         }
@@ -434,27 +535,35 @@ document.addEventListener('DOMContentLoaded', () => {
         grid.innerHTML = filtered.length ? filtered.map((d) => {
             const unitPrice = d.discountPrice || d.price;
             const dishIdNum = Number(d.dishId);
+            const isSoldOut = d.status === 'OUT_OF_STOCK';
+            const disabledAttr = (isSoldOut || !hasValidQrSession) ? 'disabled aria-disabled="true"' : '';
+            const btnLabel = isSoldOut ? 'Sold Out' : (hasValidQrSession ? '+ Add' : '🔒 Scan QR');
             return `
-                <article class="qr-dish-card">
+                <article class="qr-dish-card ${isSoldOut ? 'qr-dish-card--sold-out' : ''}">
                     <div class="qr-dish-card__media">
                         <img src="${safeImg(d.thumbnailUrl)}" alt="${esc(d.dishName)}" loading="lazy">
-                        ${d.isSignature ? '<span class="menu-card__badge">★ SIGNATURE</span>' : ''}
+                        ${isSoldOut ? '<span class="qr-soldout-pill">SOLD OUT</span>' : ''}
+                        ${!isSoldOut && d.isSignature ? '<span class="menu-card__badge">★ SIGNATURE</span>' : ''}
                     </div>
                     <div class="qr-dish-card__body">
                         <span class="menu-card__cat">${esc(d.categoryName)}</span>
                         <h3 class="menu-card__title">${esc(d.dishName)}</h3>
                         ${SavoraApp.renderDishRatingBadge(d, dishIdNum === flashedDishId)}
                         <p class="menu-card__desc">${esc(d.description || '')}</p>
-                        <input type="text" class="qr-dish-note-input" id="dish-note-${dishIdNum}" placeholder="Note for Chef (e.g. less spicy)...">
+                        <input type="text" class="qr-dish-note-input" id="dish-note-${dishIdNum}"
+                               placeholder="${isSoldOut ? 'Sold out — currently unavailable' : 'Note for Chef (e.g. less spicy)...'}"
+                               ${isSoldOut ? 'disabled' : ''}>
                         <div class="qr-dish-actions">
                             <div>
                                 <span class="menu-card__price">${SavoraApp.formatCurrency(unitPrice)}</span>
-                                ${d.discountPrice ? `<span class="menu-card__old-price">${SavoraApp.formatCurrency(d.price)}</span>` : ''}
+                                ${d.discountPrice && !isSoldOut ? `<span class="menu-card__old-price">${SavoraApp.formatCurrency(d.price)}</span>` : ''}
                             </div>
                             <button type="button" class="btn btn-primary btn-add-qr-dish"
                                     data-id="${dishIdNum}" data-name="${esc(d.dishName)}" data-price="${Number(unitPrice)}"
-                                    style="padding: 7px 12px; font-size: 0.78rem;">
-                                + Add
+                                    data-sold-out="${isSoldOut}"
+                                    style="padding: 7px 12px; font-size: 0.78rem;"
+                                    ${disabledAttr}>
+                                ${btnLabel}
                             </button>
                         </div>
                     </div>
@@ -467,6 +576,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         grid.querySelectorAll('.btn-add-qr-dish').forEach((btn) => {
             btn.onclick = () => {
+                if (btn.dataset.soldOut === 'true') {
+                    showToast('This dish is sold out and cannot be selected.');
+                    return;
+                }
+                if (!hasValidQrSession) {
+                    showToast('Valid table QR token is required before adding dishes.');
+                    return;
+                }
                 const dishId = parseInt(btn.dataset.id, 10);
                 const dishName = btn.dataset.name;
                 const price = parseFloat(btn.dataset.price);
@@ -488,7 +605,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const loadMenu = async () => {
-        const res = await SavoraApp.fetchApi('/api/public/pasgo/menu');
+        const res = await SavoraApp.fetchApi(`/api/public/pasgo/menu?includeSoldOut=true&_t=${Date.now()}`);
         allDishes = res.data || [];
         const tabsBox = $('qr-category-tabs');
         if (tabsBox && allDishes.length) {
@@ -540,6 +657,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 method: 'POST',
                 body: JSON.stringify({
                     tableCode: currentTableCode,
+                    qrToken: currentQrToken,
                     orderNote: $('qr-general-note')?.value.trim() || null,
                     items: cart.map((i) => ({ dishId: i.dishId, quantity: i.quantity, note: i.note }))
                 })
@@ -569,20 +687,6 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('Refreshed live kitchen status!');
     });
 
-    $('btn-show-qr-modal')?.addEventListener('click', () => {
-        const qrUrl = `${window.location.origin}/qr/table/${encodeURIComponent(currentTableCode)}`;
-        if ($('qr-modal-title')) $('qr-modal-title').textContent = `QR Code — Table ${currentTableCode}`;
-        if ($('qr-modal-url')) $('qr-modal-url').textContent = qrUrl;
-        if ($('qr-modal-img')) {
-            $('qr-modal-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrUrl)}`;
-        }
-        if ($('qr-preview-modal')) $('qr-preview-modal').style.display = 'flex';
-    });
-
-    $('btn-close-qr-modal')?.addEventListener('click', () => {
-        if ($('qr-preview-modal')) $('qr-preview-modal').style.display = 'none';
-    });
-
     renderCart();
     loadTableSession(false);
     loadMenu();
@@ -590,5 +694,23 @@ document.addEventListener('DOMContentLoaded', () => {
         loadTableSession(true);
         loadMenu();
     });
-    setInterval(() => loadTableSession(true), 2500);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            loadTableSession(true);
+            loadMenu();
+        }
+    });
+    window.addEventListener('focus', () => {
+        loadTableSession(true);
+        loadMenu();
+    });
+    let qrPollTickCount = 0;
+    setInterval(() => {
+        if (document.hidden) return;
+        loadTableSession(true);
+        qrPollTickCount += 1;
+        if (qrPollTickCount % 3 === 0) {
+            loadMenu();
+        }
+    }, 1500);
 });

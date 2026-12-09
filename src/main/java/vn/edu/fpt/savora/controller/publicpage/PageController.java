@@ -7,7 +7,9 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import vn.edu.fpt.savora.service.DishReviewService;
 import vn.edu.fpt.savora.service.ReservationService;
+import vn.edu.fpt.savora.service.WalletService;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -16,6 +18,7 @@ import java.time.LocalTime;
 public class PageController {
 
     private final ReservationService reservationService;
+    private final WalletService walletService;
     private final DishReviewService dishReviewService;
 
     @GetMapping({"/", "/home"})
@@ -34,6 +37,8 @@ public class PageController {
             }
         }
         try {
+            Object uid = session != null ? session.getAttribute("userId") : null;
+            model.addAttribute("walletBalance", uid instanceof Integer userId ? walletService.getCustomerBalance(userId) : BigDecimal.ZERO);
             model.addAttribute("dishes", reservationService.getAvailableDishesFromDb());
             model.addAttribute("vouchers", reservationService.getActiveVouchers());
             model.addAttribute("tables", reservationService.getRealTimeTableAvailability(

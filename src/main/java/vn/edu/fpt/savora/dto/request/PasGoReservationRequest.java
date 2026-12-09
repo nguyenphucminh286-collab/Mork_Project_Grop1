@@ -1,5 +1,6 @@
 package vn.edu.fpt.savora.dto.request;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -7,6 +8,7 @@ import lombok.Data;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
 @Data
 public class PasGoReservationRequest {
@@ -43,4 +45,24 @@ public class PasGoReservationRequest {
     private String customerEmail;
 
     private String specialRequest;
+
+    // Đặt món trước (tuỳ chọn) và phương thức thanh toán tiền cọc
+    @Valid
+    private List<PreOrderItemRequest> preOrderItems;
+
+    private String depositPaymentMethod;
+
+    private Boolean simulatePaymentFailure;
+
+    @Data
+    public static class PreOrderItemRequest {
+        @NotNull(message = "Pre-order dish ID is required")
+        private Integer dishId;
+
+        @NotNull(message = "Pre-order quantity is required")
+        @Min(value = 1, message = "Pre-order quantity must be at least 1")
+        private Integer quantity = 1;
+
+        private String note;
+    }
 }

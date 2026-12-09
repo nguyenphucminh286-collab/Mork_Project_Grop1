@@ -12,6 +12,8 @@ public class QrDishRatingRequest {
     @NotBlank(message = "Table code is required.")
     private String tableCode;
 
+    private String qrToken;
+
     @NotNull(message = "Order item ID is required.")
     private Integer orderItemId;
 

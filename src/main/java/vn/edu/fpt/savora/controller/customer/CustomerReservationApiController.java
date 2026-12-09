@@ -17,7 +17,9 @@ import vn.edu.fpt.savora.enums.Gender;
 import vn.edu.fpt.savora.repository.UserRepository;
 import vn.edu.fpt.savora.service.DishReviewService;
 import vn.edu.fpt.savora.service.ReservationService;
+import vn.edu.fpt.savora.service.WalletService;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -30,6 +32,22 @@ public class CustomerReservationApiController {
     private final ReservationService reservationService;
     private final DishReviewService dishReviewService;
     private final UserRepository userRepository;
+    private final WalletService walletService;
+
+    @GetMapping("/api/public/pasgo/wallet-status")
+    public ApiResponse<Map<String, Object>> getPublicWalletStatus(HttpSession session) {
+        Integer userId = session != null && session.getAttribute("userId") instanceof Integer uid ? uid : null;
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.putAll(walletService.getVietQrBankConfig());
+        if (userId == null) {
+            out.put("signedIn", false);
+            out.put("walletBalance", BigDecimal.ZERO);
+        } else {
+            out.put("signedIn", true);
+            out.put("walletBalance", walletService.getCustomerBalance(userId));
+        }
+        return ApiResponse.ok(out);
+    }
 
     @GetMapping("/api/public/pasgo/tables")
     public ApiResponse<List<TableAvailabilityResponse>> getAvailableTables(
@@ -51,8 +69,10 @@ public class CustomerReservationApiController {
     }
 
     @GetMapping("/api/public/pasgo/menu")
-    public ApiResponse<List<DishResponse>> getPublicMenu() {
-        return ApiResponse.ok(reservationService.getAvailableDishesFromDb());
+    public ApiResponse<List<DishResponse>> getPublicMenu(
+            @RequestParam(defaultValue = "false") boolean includeSoldOut
+    ) {
+        return ApiResponse.ok(reservationService.getPublicMenuDishes(includeSoldOut));
     }
 
     @GetMapping("/api/public/pasgo/menu/rating-summary")
@@ -79,6 +99,16 @@ public class CustomerReservationApiController {
     public ApiResponse<List<ReservationDetailResponse>> getMyReservations(HttpSession session) {
         Integer userId = (Integer) session.getAttribute("userId");
         return ApiResponse.ok(reservationService.getCustomerReservations(userId));
+    }
+
+    @PostMapping("/api/customer/reservations/{reservationId}/confirm-qr")
+    public ApiResponse<ReservationDetailResponse> confirmQrDepositSent(
+            @PathVariable Integer reservationId,
+            HttpSession session
+    ) {
+        Integer userId = session != null ? (Integer) session.getAttribute("userId") : null;
+        ReservationDetailResponse updated = reservationService.confirmBookingQrSent(reservationId, userId);
+        return ApiResponse.ok("Confirmed VietQR deposit transfer — awaiting Admin verification.", updated);
     }
 
     @PostMapping("/api/customer/reservations/{reservationId}/cancel")

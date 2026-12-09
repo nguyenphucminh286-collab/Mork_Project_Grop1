@@ -8,9 +8,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import vn.edu.fpt.savora.common.ApiResponse;
+import vn.edu.fpt.savora.dto.response.ReservationDetailResponse;
 import vn.edu.fpt.savora.service.AdminPortalService;
 import vn.edu.fpt.savora.service.CloudinaryUploadService;
 import vn.edu.fpt.savora.service.FeedbackService;
+import vn.edu.fpt.savora.service.ReservationService;
+import vn.edu.fpt.savora.service.WalletService;
 
 import java.util.Map;
 
@@ -22,6 +25,8 @@ public class AdminApiController {
     private final AdminPortalService adminPortalService;
     private final CloudinaryUploadService cloudinaryUploadService;
     private final FeedbackService feedbackService;
+    private final WalletService walletService;
+    private final ReservationService reservationService;
 
     public record FeedbackReplyRequest(
             @NotBlank(message = "Please enter a reply message.")
@@ -104,8 +109,8 @@ public class AdminApiController {
 
     @DeleteMapping("/tables/{tableId}")
     public ApiResponse<Void> deleteTable(@PathVariable Integer tableId) {
-        adminPortalService.deleteTable(tableId);
-        return ApiResponse.ok("Deleted dining table!", null);
+        String message = adminPortalService.deleteTable(tableId);
+        return ApiResponse.ok(message, null);
     }
 
     @PostMapping("/vouchers")
@@ -139,5 +144,49 @@ public class AdminApiController {
                 : null;
         String message = adminPortalService.deleteUser(userId, actingUserId);
         return ApiResponse.ok(message, null);
+    }
+
+    @PostMapping("/wallet/topups/{txId}/approve")
+    public ApiResponse<Map<String, Object>> approveWalletTopUp(
+            @PathVariable Integer txId,
+            HttpSession session
+    ) {
+        Integer adminId = session != null && session.getAttribute("userId") instanceof Number num ? num.intValue() : null;
+        Map<String, Object> approved = walletService.approveTopUp(txId, adminId);
+        return ApiResponse.ok("Approved wallet top-up " + approved.get("txCode") + "!", approved);
+    }
+
+    @PostMapping("/wallet/topups/{txId}/reject")
+    public ApiResponse<Map<String, Object>> rejectWalletTopUp(
+            @PathVariable Integer txId,
+            @RequestBody(required = false) Map<String, String> payload,
+            HttpSession session
+    ) {
+        Integer adminId = session != null && session.getAttribute("userId") instanceof Number num ? num.intValue() : null;
+        String reason = payload != null ? payload.get("reason") : null;
+        Map<String, Object> rejected = walletService.rejectTopUp(txId, adminId, reason);
+        return ApiResponse.ok("Rejected wallet top-up " + rejected.get("txCode") + ".", rejected);
+    }
+
+    @PostMapping("/reservations/{reservationId}/approve-deposit")
+    public ApiResponse<ReservationDetailResponse> approveReservationQrDeposit(
+            @PathVariable Integer reservationId,
+            HttpSession session
+    ) {
+        Integer adminId = session != null && session.getAttribute("userId") instanceof Number num ? num.intValue() : null;
+        ReservationDetailResponse approved = reservationService.approveQrDeposit(reservationId, adminId);
+        return ApiResponse.ok("Approved QR booking deposit for " + approved.getReservationCode() + "!", approved);
+    }
+
+    @PostMapping("/reservations/{reservationId}/reject-deposit")
+    public ApiResponse<ReservationDetailResponse> rejectReservationQrDeposit(
+            @PathVariable Integer reservationId,
+            @RequestBody(required = false) Map<String, String> payload,
+            HttpSession session
+    ) {
+        Integer adminId = session != null && session.getAttribute("userId") instanceof Number num ? num.intValue() : null;
+        String reason = payload != null ? payload.get("reason") : null;
+        ReservationDetailResponse rejected = reservationService.rejectQrDeposit(reservationId, adminId, reason);
+        return ApiResponse.ok("Rejected QR booking deposit for " + rejected.getReservationCode() + ".", rejected);
     }
 }
