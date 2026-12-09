@@ -5,9 +5,9 @@
 -- triggers, indexes, and sample seed data for the entire team.
 -- =====================================================================
 
-DROP DATABASE IF EXISTS savora_db_test;
-CREATE DATABASE savora_db_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE savora_db_test;
+DROP DATABASE IF EXISTS savora_db;
+CREATE DATABASE savora_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE savora_db;
 
 -- ---------------------------------------------------------------------
 -- 1. Table: ROLES (Role-based access control: ADMIN, CUSTOMER, STAFF, CHEF)

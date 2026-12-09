@@ -6,7 +6,7 @@
 -- existing users or resetting AUTO_INCREMENT IDs.
 -- =====================================================================
 
-USE savora_db_test;
+USE savora_db;
 SET NAMES utf8mb4;
 
 -- 1. Ensure roles exist
