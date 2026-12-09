@@ -30,7 +30,7 @@
                     </div>
                     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
                         <a href="/customer/wallet" class="btn btn-outline" style="white-space:nowrap;">
-                            💳 My Wallet: <strong th:text="${walletBalance != null ? #numbers.formatDecimal(walletBalance, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">0 đ</strong>
+                            💳 My Wallet: <strong th:text="${walletBalance != null ? #numbers.formatDecimal(walletBalance, 0, 'COMMA', 0, 'POINT') + ' VND' : '0 VND'}">0 VND</strong>
                         </a>
                         <a href="/home#reservation" class="btn btn-primary">
                             + Book Another Table
@@ -87,7 +87,7 @@
                             <div th:if="${r.depositAmount != null and r.depositAmount.compareTo(T(java.math.BigDecimal).ZERO) > 0}"
                                  style="margin-top: 6px; font-size: 0.82rem; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
                                 <span class="pasgo-tag" style="font-size: 0.75rem; padding: 2px 10px; font-weight: 700;"
-                                      th:text="'💳 Deposit: ' + ${#numbers.formatDecimal(r.depositAmount, 0, 'COMMA', 0, 'POINT')} + ' đ [' + ${r.depositStatus} + ']'"></span>
+                                      th:text="'💳 Deposit: ' + ${#numbers.formatDecimal(r.depositAmount, 0, 'COMMA', 0, 'POINT')} + ' VND [' + ${r.depositStatus} + ']'"></span>
                                 <span th:if="${r.depositPolicyNote != null}" style="color: var(--text-muted);" th:text="${r.depositPolicyNote}"></span>
                             </div>
 
@@ -132,7 +132,7 @@
             </div>
             <div class="pasgo-modal__body" style="padding:20px;text-align:center;">
                 <div id="my-res-qr-img" style="width:196px;height:196px;margin:0 auto 10px;background:#fff;border:1px solid var(--border-color);border-radius:12px;padding:8px;"></div>
-                <div id="my-res-qr-amt" style="font-size:1.2rem;font-weight:800;color:#d32f2f;">0 đ</div>
+                <div id="my-res-qr-amt" style="font-size:1.2rem;font-weight:800;color:#d32f2f;">0 VND</div>
                 <p style="font-size:0.8rem;color:var(--text-muted);margin:8px 0;">
                     MB Bank: <strong>68686888686888 (NGUYEN THANH LONG)</strong><br>
                     Transfer Ref: <strong id="my-res-qr-ref" style="color:#c62828;">SAV-000000</strong><br>
@@ -149,7 +149,7 @@
     <!-- Shared Footer -->
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
-    <script src="/assets/js/common/api.js?v=7"></script>
+    <script src="/assets/js/common/api.js?v=8"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             let activeResQrId = null;
@@ -219,16 +219,16 @@
 
                         SavoraApp.showPaymentSuccess({
                             badge: 'Auto-Verified • VietQR Booking Deposit',
-                            title: 'Thanh Toán Tiền Cọc Thành Công!',
+                            title: 'Deposit Payment Successful!',
                             amountText: SavoraApp.formatCurrency(paidAmount),
-                            subtitle: 'Giao dịch VietQR đã được xác nhận tự động. Bàn của bạn đã được giữ chỗ!',
+                            subtitle: 'VietQR payment confirmed automatically. Your table is now reserved!',
                             rows: [
-                                { label: 'Mã đặt bàn:', value: paidCode },
-                                { label: 'Bàn / Khu vực:', value: `${matched.tableCode || ''} (${matched.preferredArea || ''})` },
-                                { label: 'Ngày & Giờ:', value: `${matched.reservationDate || ''} • ${matched.reservationTime || ''}` },
-                                { label: 'Trạng thái:', value: `${matched.status || 'CONFIRMED'} • ${matched.depositStatus || 'PAID'}`, color: '#1b5e20' }
+                                { label: 'Booking Code:', value: paidCode },
+                                { label: 'Table / Area:', value: `${matched.tableCode || ''} (${matched.preferredArea || ''})` },
+                                { label: 'Date & Time:', value: `${matched.reservationDate || ''} • ${matched.reservationTime || ''}` },
+                                { label: 'Status:', value: `${matched.status || 'CONFIRMED'} • ${matched.depositStatus || 'PAID'}`, color: '#1b5e20' }
                             ],
-                            primaryLabel: 'Tuyệt vời • Cập nhật danh sách',
+                            primaryLabel: 'Great • Refresh List',
                             onClose: () => window.location.reload()
                         });
                     }

@@ -55,15 +55,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (window.SavoraApp && typeof SavoraApp.showPaymentSuccess === 'function') {
                     SavoraApp.showPaymentSuccess({
                         badge: 'VietQR / Table Bill Settled',
-                        title: 'Hóa Đơn Bàn Đã Thanh Toán!',
+                        title: 'Table Bill Settled!',
                         amountText: SavoraApp.formatCurrency(prevPayableAmt),
-                        subtitle: `Cảm ơn quý khách đã dùng bữa tại Savora! Bàn ${currentTableCode} đã hoàn tất thanh toán.`,
+                        subtitle: `Thank you for dining at Savora! Table ${currentTableCode} has completed payment.`,
                         rows: [
-                            { label: 'Mã hóa đơn:', value: prevOrderCode },
-                            { label: 'Bàn phục vụ:', value: currentTableCode },
-                            { label: 'Trạng thái:', value: 'ĐÃ THANH TOÁN', color: '#1b5e20' }
+                            { label: 'Order Code:', value: prevOrderCode },
+                            { label: 'Table:', value: currentTableCode },
+                            { label: 'Status:', value: 'PAID', color: '#1b5e20' }
                         ],
-                        primaryLabel: 'Cảm ơn • Đóng'
+                        primaryLabel: 'Thank You • Close'
                     });
                 }
             }

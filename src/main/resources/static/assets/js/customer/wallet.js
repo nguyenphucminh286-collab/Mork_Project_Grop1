@@ -28,18 +28,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.SavoraApp && typeof SavoraApp.showPaymentSuccess === 'function') {
             SavoraApp.showPaymentSuccess({
                 badge: 'Auto-Verified • VietQR Instant Credit',
-                title: 'Nạp Tiền Thành Công Vào Ví!',
+                title: 'Wallet Top-Up Successful!',
                 amountText: `+${SavoraApp.formatCurrency(tx.amount || 0)}`,
-                subtitle: 'Tiền đã được cộng tự động vào Ví Savora của bạn.',
+                subtitle: 'Funds have been credited automatically to your Savora Wallet.',
                 rows: [
-                    { label: 'Mã giao dịch:', value: tx.txCode || '' },
-                    { label: 'Số dư Ví hiện tại:', value: SavoraApp.formatCurrency(newBalance), color: '#1b5e20' }
+                    { label: 'Transaction Code:', value: tx.txCode || '' },
+                    { label: 'Current Wallet Balance:', value: SavoraApp.formatCurrency(newBalance), color: '#1b5e20' }
                 ],
-                primaryLabel: 'Tuyệt vời • Đóng'
+                primaryLabel: 'Great • Close'
             });
         }
         SavoraApp.notifyRealtimeSync('wallet-topup-approved');
-        showToast(`🎉 Nạp thành công +${SavoraApp.formatCurrency(tx.amount)} vào Ví Savora!`);
+        showToast(`🎉 Successfully topped up +${SavoraApp.formatCurrency(tx.amount)} to your Savora Wallet!`);
     };
 
     const showToast = (msg) => {
