@@ -4,11 +4,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const safeImg = (u) => esc(SavoraApp.safeMediaUrl(u));
     const currentTableCode = document.body.dataset.initialTable || 'T1-B01';
     const currentQrToken = (document.body.dataset.qrToken || new URLSearchParams(window.location.search).get('token') || '').trim();
-    let currentSession = null, allDishes = [], activeCategory = 'ALL', searchKeyword = '';
+    let currentSession = null, allDishes = [], activeCategory = 'ALL', searchKeyword = '', hideSoldOut = false;
     let hasValidQrSession = false;
     let cart = [];
     let lastKitchenSignature = '';
+    let lastMenuSignature = '';
     let flashedDishId = null;
+    let modalDishId = null;
     const ratingInFlightIds = new Set();
 
     const showToast = (msg) => {
@@ -28,8 +30,40 @@ document.addEventListener('DOMContentLoaded', () => {
         if ($('tab-content-kitchen')) $('tab-content-kitchen').style.display = isCart ? 'none' : 'block';
     };
 
+    const setMobileSessionAlert = (message) => {
+        const box = $('qr-mobile-session-alert');
+        if (!box) return;
+        if (message) {
+            box.textContent = message;
+            box.style.display = 'block';
+        } else {
+            box.textContent = '';
+            box.style.display = 'none';
+        }
+    };
+
+    const openMobileSheet = (tabName = 'cart') => {
+        switchPanelTab(tabName);
+        $('qr-mobile-sheet-backdrop')?.classList.add('is-open');
+        $('qr-order-sidebar')?.classList.add('is-mobile-open');
+        document.body.classList.add('qr-sheet-scroll-lock');
+    };
+
+    const closeMobileSheet = () => {
+        $('qr-mobile-sheet-backdrop')?.classList.remove('is-open');
+        $('qr-order-sidebar')?.classList.remove('is-mobile-open');
+        if ($('qr-dish-detail-backdrop')?.style.display !== 'flex') {
+            document.body.classList.remove('qr-sheet-scroll-lock');
+        }
+    };
+
     $('tab-btn-cart')?.addEventListener('click', () => switchPanelTab('cart'));
     $('tab-btn-kitchen')?.addEventListener('click', () => switchPanelTab('kitchen'));
+    $('btn-mobile-open-cart')?.addEventListener('click', () => openMobileSheet('cart'));
+    $('btn-mobile-open-kitchen')?.addEventListener('click', () => openMobileSheet('kitchen'));
+    $('btn-qr-mobile-kitchen-top')?.addEventListener('click', () => openMobileSheet('kitchen'));
+    $('btn-close-qr-sheet')?.addEventListener('click', closeMobileSheet);
+    $('qr-mobile-sheet-backdrop')?.addEventListener('click', closeMobileSheet);
 
     let prevItemStatuses = new Map();
     const celebratedSettledOrders = new Set();
@@ -98,11 +132,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 statusBadge.className = 'table-status-badge badge-status-MAINTENANCE';
                 statusBadge.textContent = 'QR LOCKED';
             }
+            const lockMsg = $('qr-access-error-banner')
+                ? 'Valid table QR token is required to sync orders with this table. Open via Waiter/Admin → Table QR or scan the physical table QR.'
+                : err.message;
+            setMobileSessionAlert(`🔒 ${lockMsg}`);
             const alertBox = $('qr-order-alert');
             if (alertBox) {
-                alertBox.textContent = $('qr-access-error-banner')
-                    ? 'Valid table QR token is required to sync orders with this table. Open via Waiter/Admin → Table QR or scan the physical table QR.'
-                    : err.message;
+                alertBox.textContent = lockMsg;
                 alertBox.style.display = 'block';
                 alertBox.dataset.fromServerError = 'true';
             }
@@ -166,11 +202,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (alertBox) {
             if (qrHeld) {
-                alertBox.textContent = s.walkInStatusReason || 'This table is held for an upcoming reservation. Please contact Staff.';
+                const heldMsg = s.walkInStatusReason || 'This table is held for an upcoming reservation. Please contact Staff.';
+                alertBox.textContent = heldMsg;
                 alertBox.style.display = 'block';
+                setMobileSessionAlert(`⏳ ${heldMsg}`);
             } else if (alertBox.dataset.fromServerError !== 'true') {
                 alertBox.style.display = 'none';
+                setMobileSessionAlert('');
             }
+        } else {
+            setMobileSessionAlert(qrHeld ? (s.walkInStatusReason || 'This table is held for an upcoming reservation. Please contact Staff.') : '');
         }
 
         renderCart();
@@ -247,7 +288,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const renderKitchenTracker = (forceRender = false) => {
         if (!currentSession) return;
         const items = currentSession.placedItems || [];
-        if ($('qr-placed-count')) $('qr-placed-count').textContent = String(items.reduce((sum, i) => sum + i.quantity, 0));
+        const placedCountText = String(items.reduce((sum, i) => sum + i.quantity, 0));
+        if ($('qr-placed-count')) $('qr-placed-count').textContent = placedCountText;
+        if ($('qr-mobile-bar-kitchen-qty')) $('qr-mobile-bar-kitchen-qty').textContent = placedCountText;
+        if ($('qr-mobile-top-kitchen-count')) $('qr-mobile-top-kitchen-count').textContent = placedCountText;
         if ($('qr-active-order-code')) {
             $('qr-active-order-code').textContent = currentSession.orderCode
                 ? `Order: ${currentSession.orderCode} (${currentSession.orderStatus})`
@@ -490,6 +534,23 @@ document.addEventListener('DOMContentLoaded', () => {
             if (finalVal) finalVal.textContent = SavoraApp.formatCurrency(cartSubtotal);
         }
 
+        const pillQtyEl = $('qr-mobile-bar-qty');
+        const pillLabelEl = $('qr-mobile-bar-label');
+        const pillTotalEl = $('qr-mobile-bar-total');
+        const pillBtnEl = $('btn-mobile-open-cart');
+        if (pillQtyEl) pillQtyEl.textContent = String(totalQty);
+        if (pillLabelEl) {
+            pillLabelEl.textContent = totalQty > 0
+                ? `${totalQty} item${totalQty > 1 ? 's' : ''} • Review & Send`
+                : 'Pick dishes • View Order';
+        }
+        if (pillTotalEl) {
+            pillTotalEl.textContent = totalQty > 0
+                ? (finalVal ? finalVal.textContent : SavoraApp.formatCurrency(cartSubtotal))
+                : SavoraApp.formatCurrency(0);
+        }
+        pillBtnEl?.classList.toggle('is-has-items', totalQty > 0);
+
         if (!cart.length) {
             box.innerHTML = `<p style="text-align:center;color:var(--text-muted);font-size:0.85rem;padding:22px 0;">Your selection is empty. Pick dishes from the menu on the left.</p>`;
             return;
@@ -519,8 +580,196 @@ document.addEventListener('DOMContentLoaded', () => {
                 cart[idx].quantity += delta;
                 if (cart[idx].quantity <= 0) cart.splice(idx, 1);
                 renderCart();
+                syncMenuCardCartStates();
             };
         });
+    };
+
+    const getDishCartSummary = (dishId) => {
+        const items = cart.filter((i) => Number(i.dishId) === Number(dishId));
+        const qty = items.reduce((sum, i) => sum + Number(i.quantity || 0), 0);
+        const noteText = items.map((i) => i.note).filter(Boolean).join(' • ');
+        return { qty, noteText };
+    };
+
+    const syncMenuCardCartStates = () => {
+        const grid = $('qr-dish-grid');
+        if (!grid) return;
+
+        grid.querySelectorAll('.qr-dish-card[data-dish-id]').forEach((card) => {
+            const dishId = Number(card.dataset.dishId);
+            const dish = allDishes.find((d) => Number(d.dishId) === dishId);
+            const isSoldOut = dish ? dish.status === 'OUT_OF_STOCK' : card.classList.contains('qr-dish-card--sold-out');
+            const { qty, noteText } = getDishCartSummary(dishId);
+
+            card.classList.toggle('qr-dish-card--in-cart', !isSoldOut && qty > 0);
+
+            const noteEl = card.querySelector(`[data-note-badge="${dishId}"]`);
+            if (noteEl) {
+                if (noteText) {
+                    noteEl.textContent = `📝 ${noteText}`;
+                    noteEl.classList.add('has-note');
+                } else {
+                    noteEl.textContent = '';
+                    noteEl.classList.remove('has-note');
+                }
+            }
+
+            const fabWrap = card.querySelector(`[data-fab-dish="${dishId}"]`);
+            if (!fabWrap) return;
+
+            if (isSoldOut) {
+                fabWrap.innerHTML = `<button type="button" class="qr-fab-disabled" disabled aria-disabled="true">Out</button>`;
+            } else if (!hasValidQrSession) {
+                fabWrap.innerHTML = `<button type="button" class="qr-fab-disabled" disabled aria-disabled="true" title="Scan table QR first">🔒</button>`;
+            } else if (qty > 0) {
+                fabWrap.innerHTML = `
+                    <div class="qr-fab-stepper">
+                        <button type="button" class="qr-fab-dec" data-dish-id="${dishId}" aria-label="Decrease quantity">−</button>
+                        <span class="qr-fab-qty">${qty}</span>
+                        <button type="button" class="qr-fab-inc" data-dish-id="${dishId}" aria-label="Increase quantity">+</button>
+                    </div>`;
+            } else {
+                fabWrap.innerHTML = `<button type="button" class="qr-fab-add" data-dish-id="${dishId}" aria-label="Add dish to order">+</button>`;
+            }
+
+            fabWrap.querySelector('.qr-fab-stepper')?.addEventListener('click', (e) => e.stopPropagation());
+            fabWrap.querySelector('.qr-fab-disabled')?.addEventListener('click', (e) => e.stopPropagation());
+            fabWrap.querySelector('.qr-fab-add')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                changeDishCartQty(dishId, 1);
+            });
+            fabWrap.querySelector('.qr-fab-inc')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                changeDishCartQty(dishId, 1);
+            });
+            fabWrap.querySelector('.qr-fab-dec')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                changeDishCartQty(dishId, -1);
+            });
+        });
+    };
+
+    const changeDishCartQty = (dishId, delta, customNote = null) => {
+        const dish = allDishes.find((d) => Number(d.dishId) === Number(dishId));
+        if (!dish || dish.status === 'OUT_OF_STOCK') {
+            showToast('This dish is sold out and cannot be selected.');
+            return false;
+        }
+        if (!hasValidQrSession) {
+            showToast('Valid table QR token is required before adding dishes.');
+            return false;
+        }
+
+        const unitPrice = Number(dish.discountPrice || dish.price);
+        if (delta > 0) {
+            if (customNote !== null) {
+                const sameNote = cart.find((i) => Number(i.dishId) === Number(dishId) && i.note === customNote);
+                const existingAny = cart.find((i) => Number(i.dishId) === Number(dishId));
+                if (sameNote) {
+                    sameNote.quantity += delta;
+                } else if (existingAny && cart.filter((i) => Number(i.dishId) === Number(dishId)).length === 1) {
+                    existingAny.note = customNote;
+                    existingAny.quantity += delta;
+                } else {
+                    cart.push({ dishId: Number(dishId), dishName: dish.dishName, price: unitPrice, quantity: delta, note: customNote });
+                }
+            } else {
+                const target = cart.find((i) => Number(i.dishId) === Number(dishId) && !i.note)
+                    || cart.find((i) => Number(i.dishId) === Number(dishId));
+                if (target) {
+                    target.quantity += delta;
+                } else {
+                    cart.push({ dishId: Number(dishId), dishName: dish.dishName, price: unitPrice, quantity: delta, note: '' });
+                }
+            }
+            showToast(`Added ${dish.dishName} to Table ${currentTableCode} order!`);
+        } else if (delta < 0) {
+            for (let idx = cart.length - 1; idx >= 0; idx -= 1) {
+                if (Number(cart[idx].dishId) === Number(dishId)) {
+                    cart[idx].quantity += delta;
+                    if (cart[idx].quantity <= 0) cart.splice(idx, 1);
+                    break;
+                }
+            }
+        }
+
+        renderCart();
+        syncMenuCardCartStates();
+        switchPanelTab('cart');
+        return true;
+    };
+
+    const syncModalChipStates = () => {
+        const noteText = ($('qr-modal-dish-note')?.value || '').toLowerCase();
+        document.querySelectorAll('#qr-modal-note-chips .qr-note-chip').forEach((chip) => {
+            const tag = (chip.dataset.chip || '').toLowerCase();
+            chip.classList.toggle('is-active', Boolean(tag) && noteText.includes(tag));
+        });
+    };
+
+    const closeDishDetailModal = () => {
+        modalDishId = null;
+        if ($('qr-dish-detail-backdrop')) $('qr-dish-detail-backdrop').style.display = 'none';
+        if (!$('qr-order-sidebar')?.classList.contains('is-mobile-open')) {
+            document.body.classList.remove('qr-sheet-scroll-lock');
+        }
+    };
+
+    const openDishDetailModal = (dishId) => {
+        const dish = allDishes.find((d) => Number(d.dishId) === Number(dishId));
+        if (!dish) return;
+
+        modalDishId = Number(dish.dishId);
+        const isSoldOut = dish.status === 'OUT_OF_STOCK';
+        const unitPrice = Number(dish.discountPrice || dish.price);
+        const existing = cart.find((i) => Number(i.dishId) === modalDishId);
+
+        if ($('qr-modal-dish-img')) {
+            $('qr-modal-dish-img').src = SavoraApp.safeMediaUrl(dish.thumbnailUrl);
+            $('qr-modal-dish-img').alt = dish.dishName || '';
+        }
+        if ($('qr-modal-dish-cat')) $('qr-modal-dish-cat').textContent = dish.categoryName || '';
+        if ($('qr-modal-dish-name')) $('qr-modal-dish-name').textContent = dish.dishName || '';
+        if ($('qr-modal-dish-desc')) {
+            $('qr-modal-dish-desc').textContent = dish.description || 'Crafted fresh to order by Savora Executive Chef.';
+        }
+        if ($('qr-modal-dish-price')) $('qr-modal-dish-price').textContent = SavoraApp.formatCurrency(unitPrice);
+        if ($('qr-modal-dish-old-price')) {
+            $('qr-modal-dish-old-price').textContent = dish.discountPrice && !isSoldOut
+                ? SavoraApp.formatCurrency(dish.price)
+                : '';
+        }
+
+        const ratingWrap = $('qr-modal-dish-rating-wrap');
+        if (ratingWrap) {
+            ratingWrap.innerHTML = SavoraApp.renderDishRatingBadge(dish);
+            ratingWrap.querySelector('[data-dish-reviews]')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                SavoraApp.openDishReviewModal(modalDishId);
+            });
+        }
+
+        const noteInput = $('qr-modal-dish-note');
+        const addBtn = $('btn-qr-modal-add');
+        if (noteInput) {
+            noteInput.value = existing ? (existing.note || '') : '';
+            noteInput.disabled = isSoldOut || !hasValidQrSession;
+        }
+        document.querySelectorAll('#qr-modal-note-chips .qr-note-chip').forEach((chip) => {
+            chip.disabled = isSoldOut || !hasValidQrSession;
+        });
+        syncModalChipStates();
+
+        if (addBtn) {
+            addBtn.disabled = isSoldOut || !hasValidQrSession;
+            if (isSoldOut) addBtn.textContent = 'Sold Out';
+            else if (!hasValidQrSession) addBtn.textContent = '🔒 Scan Table QR';
+            else addBtn.textContent = existing ? 'Save Note & +1' : '+ Add to Order';
+        }
+
+        if ($('qr-dish-detail-backdrop')) $('qr-dish-detail-backdrop').style.display = 'flex';
+        document.body.classList.add('qr-sheet-scroll-lock');
     };
 
     const renderMenu = () => {
@@ -529,6 +778,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const filtered = allDishes.filter((d) =>
             (activeCategory === 'ALL' || d.categoryName === activeCategory) &&
+            (!hideSoldOut || d.status !== 'OUT_OF_STOCK') &&
             (!searchKeyword || `${d.dishName} ${d.description || ''}`.toLowerCase().includes(searchKeyword))
         );
 
@@ -539,16 +789,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const disabledAttr = (isSoldOut || !hasValidQrSession) ? 'disabled aria-disabled="true"' : '';
             const btnLabel = isSoldOut ? 'Sold Out' : (hasValidQrSession ? '+ Add' : '🔒 Scan QR');
             return `
-                <article class="qr-dish-card ${isSoldOut ? 'qr-dish-card--sold-out' : ''}">
+                <article class="qr-dish-card ${isSoldOut ? 'qr-dish-card--sold-out' : ''}" data-dish-id="${dishIdNum}">
                     <div class="qr-dish-card__media">
                         <img src="${safeImg(d.thumbnailUrl)}" alt="${esc(d.dishName)}" loading="lazy">
                         ${isSoldOut ? '<span class="qr-soldout-pill">SOLD OUT</span>' : ''}
                         ${!isSoldOut && d.isSignature ? '<span class="menu-card__badge">★ SIGNATURE</span>' : ''}
+                        <div class="qr-card-fab" data-fab-dish="${dishIdNum}"></div>
                     </div>
                     <div class="qr-dish-card__body">
                         <span class="menu-card__cat">${esc(d.categoryName)}</span>
                         <h3 class="menu-card__title">${esc(d.dishName)}</h3>
                         ${SavoraApp.renderDishRatingBadge(d, dishIdNum === flashedDishId)}
+                        <div class="qr-card-note-badge" data-note-badge="${dishIdNum}"></div>
                         <p class="menu-card__desc">${esc(d.description || '')}</p>
                         <input type="text" class="qr-dish-note-input" id="dish-note-${dishIdNum}"
                                placeholder="${isSoldOut ? 'Sold out — currently unavailable' : 'Note for Chef (e.g. less spicy)...'}"
@@ -571,11 +823,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }).join('') : `<p style="color:var(--text-muted);grid-column:1/-1;text-align:center;padding:24px 0;">No dishes match your filter.</p>`;
 
         grid.querySelectorAll('[data-dish-reviews]').forEach((btn) => {
-            btn.onclick = () => SavoraApp.openDishReviewModal(Number(btn.dataset.dishReviews));
+            btn.onclick = (e) => {
+                e.stopPropagation();
+                SavoraApp.openDishReviewModal(Number(btn.dataset.dishReviews));
+            };
+        });
+
+        grid.querySelectorAll('.qr-dish-note-input').forEach((inp) => {
+            inp.addEventListener('click', (e) => e.stopPropagation());
         });
 
         grid.querySelectorAll('.btn-add-qr-dish').forEach((btn) => {
-            btn.onclick = () => {
+            btn.onclick = (e) => {
+                e.stopPropagation();
                 if (btn.dataset.soldOut === 'true') {
                     showToast('This dish is sold out and cannot be selected.');
                     return;
@@ -585,28 +845,36 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
                 const dishId = parseInt(btn.dataset.id, 10);
-                const dishName = btn.dataset.name;
-                const price = parseFloat(btn.dataset.price);
                 const noteInput = $(`dish-note-${dishId}`);
                 const note = noteInput ? noteInput.value.trim() : '';
-
-                const existing = cart.find((i) => i.dishId === dishId && i.note === note);
-                if (existing) {
-                    existing.quantity += 1;
-                } else {
-                    cart.push({ dishId, dishName, price, quantity: 1, note });
+                if (changeDishCartQty(dishId, 1, note) && noteInput) {
+                    noteInput.value = '';
                 }
-                if (noteInput) noteInput.value = '';
-                renderCart();
-                switchPanelTab('cart');
-                showToast(`Added ${dishName} to Table ${currentTableCode} order!`);
             };
         });
+
+        grid.querySelectorAll('.qr-dish-card[data-dish-id]').forEach((card) => {
+            card.addEventListener('click', () => {
+                openDishDetailModal(Number(card.dataset.dishId));
+            });
+        });
+
+        syncMenuCardCartStates();
     };
+
+    const buildMenuSignature = (dishes) => (dishes || []).map((d) =>
+        `${d.dishId}:${d.status}:${d.price}:${d.discountPrice ?? ''}:${d.averageRating ?? 0}:${d.reviewCount ?? 0}:${d.categoryName ?? ''}:${d.dishName ?? ''}:${d.isSignature ? 1 : 0}:${d.thumbnailUrl ?? ''}`
+    ).join('|');
 
     const loadMenu = async () => {
         const res = await SavoraApp.fetchApi(`/api/public/pasgo/menu?includeSoldOut=true&_t=${Date.now()}`);
-        allDishes = res.data || [];
+        const incomingDishes = res.data || [];
+        const nextMenuSignature = `${buildMenuSignature(incomingDishes)}::qr:${hasValidQrSession ? 1 : 0}`;
+        if (nextMenuSignature === lastMenuSignature) {
+            return;
+        }
+        lastMenuSignature = nextMenuSignature;
+        allDishes = incomingDishes;
         const tabsBox = $('qr-category-tabs');
         if (tabsBox && allDishes.length) {
             const cats = [...new Set(allDishes.map((d) => d.categoryName).filter(Boolean))];
@@ -620,6 +888,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     tabsBox.querySelectorAll('.category-tab').forEach((t) => t.classList.remove('active'));
                     tab.classList.add('active');
                     activeCategory = tab.dataset.category || 'ALL';
+                    tab.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
                     renderMenu();
                 };
             });
@@ -630,6 +899,42 @@ document.addEventListener('DOMContentLoaded', () => {
     $('qr-menu-search')?.addEventListener('input', (e) => {
         searchKeyword = e.target.value.trim().toLowerCase();
         renderMenu();
+    });
+
+    $('qr-hide-soldout')?.addEventListener('change', (e) => {
+        hideSoldOut = Boolean(e.target.checked);
+        renderMenu();
+    });
+
+    $('btn-close-qr-dish-modal')?.addEventListener('click', closeDishDetailModal);
+    $('qr-dish-detail-backdrop')?.addEventListener('click', (e) => {
+        if (e.target === $('qr-dish-detail-backdrop')) closeDishDetailModal();
+    });
+    $('qr-modal-dish-note')?.addEventListener('input', syncModalChipStates);
+    document.querySelectorAll('#qr-modal-note-chips .qr-note-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+            const inp = $('qr-modal-dish-note');
+            if (!inp || inp.disabled) return;
+            const tag = chip.dataset.chip || '';
+            const parts = inp.value.split(',').map((s) => s.trim()).filter(Boolean);
+            const idx = parts.findIndex((p) => p.toLowerCase() === tag.toLowerCase());
+            if (idx === -1) parts.push(tag);
+            else parts.splice(idx, 1);
+            inp.value = parts.join(', ');
+            syncModalChipStates();
+        });
+    });
+    $('btn-qr-modal-add')?.addEventListener('click', () => {
+        if (!modalDishId) return;
+        const note = $('qr-modal-dish-note')?.value.trim() || '';
+        if (changeDishCartQty(modalDishId, 1, note)) {
+            closeDishDetailModal();
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if ($('qr-dish-detail-backdrop')?.style.display === 'flex') closeDishDetailModal();
+        else if ($('qr-order-sidebar')?.classList.contains('is-mobile-open')) closeMobileSheet();
     });
 
     $('btn-submit-qr-order')?.addEventListener('click', async () => {
@@ -667,6 +972,7 @@ document.addEventListener('DOMContentLoaded', () => {
             currentSession = res.data;
             renderSessionBanner();
             renderKitchenTracker();
+            syncMenuCardCartStates();
             switchPanelTab('kitchen');
             showToast(`Order sent to Chef for Table ${currentTableCode}!`);
         } catch (err) {

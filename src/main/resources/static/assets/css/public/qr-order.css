@@ -368,9 +368,6 @@
     .qr-layout {
         grid-template-columns: 1fr;
     }
-    .qr-order-sidebar {
-        position: static;
-    }
 }
 
 .qr-booking-deal-box {
@@ -562,4 +559,756 @@
 
 :root[data-theme="dark"] .qr-event-deal-box {
     color: #6ee7b7;
+}
+
+/* ===== 5. Shared Toolbar Utilities, In-Cart Highlight & Dish Detail Modal ===== */
+.qr-search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.qr-instock-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border-color);
+    background: var(--subtle-surface);
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    user-select: none;
+    flex-shrink: 0;
+}
+
+.qr-instock-toggle input {
+    accent-color: var(--primary-color);
+    cursor: pointer;
+}
+
+.qr-dish-card.qr-dish-card--in-cart {
+    border-color: var(--primary-color);
+    box-shadow: 0 6px 18px rgba(184, 92, 56, 0.16);
+}
+
+.qr-card-note-badge {
+    display: none;
+    margin-bottom: 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #047857;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+:root[data-theme="dark"] .qr-card-note-badge {
+    color: #6ee7b7;
+}
+
+.qr-mobile-session-alert {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #fff1f0;
+    border: 1px solid #ffa39e;
+    color: #cf1322;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+:root[data-theme="dark"] .qr-mobile-session-alert {
+    background: rgba(207, 19, 34, 0.16);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fca5a5;
+}
+
+.qr-mobile-kitchen-pill,
+.qr-mobile-sheet-head,
+.qr-mobile-sheet-backdrop,
+.qr-mobile-dock,
+.qr-card-fab {
+    display: none;
+}
+
+/* Dish Detail & 1-Tap Quick Chef Note Modal */
+.qr-detail-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 2880;
+    background: rgba(18, 15, 12, 0.65);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.qr-detail-modal {
+    width: 100%;
+    max-width: 440px;
+    max-height: 90vh;
+    overflow-y: auto;
+    border-radius: 20px;
+    border: 1.5px solid var(--border-color);
+    background: var(--bg-white);
+    color: var(--text-main);
+    padding: 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.34);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.qr-detail-modal__top {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.qr-detail-modal__img {
+    width: 72px;
+    height: 72px;
+    border-radius: 12px;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid var(--border-color);
+}
+
+.qr-detail-modal__info {
+    flex: 1;
+    min-width: 0;
+}
+
+.qr-detail-modal__cat {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--primary-color);
+    margin-bottom: 2px;
+}
+
+.qr-detail-modal__title {
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.3;
+    color: var(--text-main);
+    margin-bottom: 6px;
+}
+
+.qr-detail-modal__close {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border-color);
+    background: var(--subtle-surface);
+    color: var(--text-main);
+    font-weight: 800;
+    font-size: 0.85rem;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.qr-detail-modal__desc {
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+
+.qr-detail-modal__note-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.qr-detail-modal__note-section label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.qr-detail-modal__note-section .qr-dish-note-input {
+    margin-bottom: 0;
+    padding: 9px 12px;
+    font-size: 0.82rem;
+}
+
+.qr-note-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.qr-note-chip {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border-color);
+    background: var(--subtle-surface);
+    color: var(--text-muted);
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s ease;
+}
+
+.qr-note-chip.is-active {
+    border-color: var(--primary-color);
+    background: rgba(184, 92, 56, 0.12);
+    color: var(--primary-color);
+}
+
+.qr-detail-modal__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+}
+
+/* ===== 6. V2 Mobile UX Redesign (<= 980px): 2-Col Visual Grid + Floating Glass Pill + Drawer ===== */
+@keyframes qrSheetSlideUp {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+
+@media (max-width: 980px) {
+    .qr-page {
+        padding: 12px 0 98px;
+    }
+
+    .qr-page .container {
+        padding: 0 12px;
+    }
+
+    body.qr-sheet-scroll-lock {
+        overflow: hidden;
+    }
+
+    body[data-initial-table] .btn-back-to-top {
+        display: none !important;
+    }
+
+    body[data-initial-table] .savora-chat-root {
+        bottom: 76px;
+        right: 12px;
+    }
+
+    body[data-initial-table] .savora-chat-launcher {
+        width: 46px;
+        height: 46px;
+    }
+
+    body[data-initial-table] .savora-chat-window {
+        bottom: 132px;
+        right: 12px;
+    }
+
+    body[data-initial-table] .toast-notification {
+        top: 14px;
+        right: 12px;
+        left: 12px;
+        max-width: none;
+        font-size: 0.84rem;
+        padding: 11px 14px;
+    }
+
+    /* Compact Table Header Banner */
+    .qr-banner {
+        padding: 12px 14px;
+        border-radius: 14px;
+        margin-bottom: 12px;
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .qr-banner__left {
+        gap: 10px;
+        min-width: 0;
+        flex: 1;
+        align-items: flex-start;
+    }
+
+    .qr-code-badge {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+    }
+
+    .qr-code-badge small {
+        font-size: 0.54rem;
+    }
+
+    .qr-code-badge span {
+        font-size: 0.78rem;
+    }
+
+    .qr-table-title {
+        font-size: 0.98rem;
+        line-height: 1.25;
+        gap: 6px;
+    }
+
+    .qr-table-meta {
+        gap: 4px 10px;
+        font-size: 0.74rem;
+        margin-top: 3px;
+    }
+
+    #qr-table-note {
+        display: -webkit-box;
+        -webkit-line-clamp: 1;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .qr-banner__right {
+        flex-shrink: 0;
+        flex-wrap: nowrap;
+        gap: 6px;
+    }
+
+    .qr-mobile-kitchen-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 7px 10px;
+        border-radius: 999px;
+        border: 1.5px solid var(--border-color);
+        background: var(--subtle-surface);
+        color: var(--text-main);
+        font-size: 0.78rem;
+        font-weight: 800;
+        cursor: pointer;
+        font-family: inherit;
+    }
+
+    /* Compact Menu Toolbar & 1-Row Horizontal Scroll Categories */
+    .qr-menu-card {
+        padding: 14px 12px;
+        border-radius: 14px;
+    }
+
+    .qr-menu-card .pasgo-card__header {
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+    }
+
+    .qr-menu-card .pasgo-card__title {
+        font-size: 1.12rem;
+    }
+
+    .qr-menu-card .pasgo-card__subtitle {
+        display: none;
+    }
+
+    .qr-menu-card .menu-toolbar {
+        flex-direction: column-reverse;
+        align-items: stretch;
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+
+    .qr-search-row {
+        width: 100%;
+    }
+
+    .qr-menu-card .menu-search-box {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .qr-menu-card .menu-search-box input {
+        width: 100%;
+        padding: 8px 12px;
+        font-size: 0.82rem;
+    }
+
+    .qr-menu-card .category-tabs {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        white-space: nowrap;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 6px;
+        padding-bottom: 2px;
+    }
+
+    .qr-menu-card .category-tabs::-webkit-scrollbar {
+        display: none;
+    }
+
+    .qr-menu-card .category-tab {
+        flex: 0 0 auto;
+        font-size: 0.76rem;
+        padding: 6px 12px;
+    }
+
+    /* V2 2-Column Visual Dish Grid */
+    .qr-dish-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .qr-dish-card {
+        border-radius: 14px;
+        cursor: pointer;
+    }
+
+    .qr-dish-card:hover {
+        transform: none;
+    }
+
+    .qr-dish-card__media {
+        height: 112px;
+    }
+
+    .qr-dish-card__media .menu-card__badge,
+    .qr-dish-card__media .qr-soldout-pill {
+        top: 6px;
+        left: 6px;
+        padding: 2px 7px;
+        font-size: 0.64rem;
+    }
+
+    .qr-card-fab {
+        display: inline-flex;
+        align-items: center;
+        position: absolute;
+        right: 7px;
+        bottom: 7px;
+        z-index: 3;
+    }
+
+    .qr-fab-add {
+        width: 34px;
+        height: 34px;
+        border-radius: 999px;
+        border: none;
+        background: var(--primary-color);
+        color: #ffffff;
+        font-size: 1.1rem;
+        font-weight: 800;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+        cursor: pointer;
+    }
+
+    .qr-fab-stepper {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 999px;
+        border: 1.5px solid var(--primary-color);
+        background: var(--bg-white);
+        color: var(--text-main);
+        overflow: hidden;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+    }
+
+    .qr-fab-dec,
+    .qr-fab-inc {
+        border: none;
+        padding: 4px 9px;
+        font-size: 0.85rem;
+        font-weight: 800;
+        cursor: pointer;
+        line-height: 1.2;
+    }
+
+    .qr-fab-dec {
+        background: transparent;
+        color: var(--primary-color);
+    }
+
+    .qr-fab-inc {
+        background: var(--primary-color);
+        color: #ffffff;
+    }
+
+    .qr-fab-qty {
+        padding: 0 6px;
+        font-size: 0.78rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .qr-fab-disabled {
+        padding: 4px 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        background: rgba(31, 41, 55, 0.85);
+        color: #e5e7eb;
+        font-size: 0.7rem;
+        font-weight: 800;
+        cursor: not-allowed;
+    }
+
+    .qr-dish-card__body {
+        padding: 9px 10px 10px;
+    }
+
+    .qr-dish-card .menu-card__cat,
+    .qr-dish-card .menu-card__desc,
+    .qr-dish-card .qr-dish-note-input,
+    .qr-dish-card .btn-add-qr-dish {
+        display: none !important;
+    }
+
+    .qr-dish-card .menu-card__title {
+        font-size: 0.82rem;
+        line-height: 1.28;
+        min-height: 2.56em;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        margin-bottom: 4px;
+    }
+
+    .qr-dish-card .dish-rating-pill {
+        width: auto;
+        border: none;
+        background: transparent;
+        padding: 0;
+        margin: 0 0 5px;
+        justify-content: flex-start;
+        gap: 4px;
+        font-size: 0.7rem;
+    }
+
+    .qr-dish-card .dish-rating-pill__stars .dish-rating-star:not(:first-child) {
+        display: none;
+    }
+
+    .qr-dish-card .dish-rating-pill__stars .dish-rating-star:first-child {
+        color: #f59e0b;
+        opacity: 1;
+        font-size: 0.82rem;
+    }
+
+    .qr-dish-card .dish-rating-pill__text {
+        white-space: normal;
+    }
+
+    .qr-card-note-badge.has-note {
+        display: block;
+    }
+
+    .qr-dish-actions {
+        padding-top: 6px;
+        border-top-style: dashed;
+    }
+
+    .qr-dish-card .menu-card__price {
+        display: block;
+        font-size: 0.84rem;
+    }
+
+    .qr-dish-card .menu-card__old-price {
+        display: block;
+        margin-left: 0;
+        font-size: 0.7rem;
+    }
+
+    /* V2 Mobile Floating Glass Pill Bar */
+    .qr-mobile-dock {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        z-index: 2680;
+    }
+
+    .qr-mobile-pill {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: 999px;
+        border: 1.5px solid rgba(255, 255, 255, 0.22);
+        background: linear-gradient(135deg, #241f1c 0%, #3d2c24 100%);
+        color: #ffffff;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+        cursor: pointer;
+        font-family: inherit;
+        transition: transform 0.15s ease;
+    }
+
+    .qr-mobile-pill:active {
+        transform: scale(0.99);
+    }
+
+    .qr-mobile-pill.is-has-items {
+        background: linear-gradient(135deg, #241f1c 0%, #7c2419 100%);
+        border-color: rgba(243, 198, 143, 0.5);
+    }
+
+    .qr-mobile-pill__left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .qr-mobile-pill__badge {
+        width: 24px;
+        height: 24px;
+        border-radius: 999px;
+        background: #d32f2f;
+        color: #ffffff;
+        font-size: 0.76rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .qr-mobile-pill__label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .qr-mobile-pill__total {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        font-size: 0.78rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .qr-mobile-kitchen-btn {
+        width: 48px;
+        height: 48px;
+        flex-shrink: 0;
+        border-radius: 999px;
+        border: 1.5px solid var(--border-color);
+        background: var(--bg-white);
+        color: var(--text-main);
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        font-size: 0.78rem;
+        font-weight: 800;
+        cursor: pointer;
+        font-family: inherit;
+    }
+
+    /* Slide-Up Bottom Sheet Drawer */
+    .qr-mobile-sheet-backdrop.is-open {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(18, 15, 12, 0.56);
+        backdrop-filter: blur(2px);
+        z-index: 2840;
+    }
+
+    .qr-order-sidebar {
+        display: none;
+    }
+
+    .qr-order-sidebar.is-mobile-open {
+        display: block;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: auto;
+        z-index: 2850;
+        animation: qrSheetSlideUp 0.22s ease-out;
+    }
+
+    .qr-order-sidebar.is-mobile-open .qr-order-panel {
+        border-radius: 22px 22px 0 0;
+        border-width: 2px 0 0 0;
+        max-height: 85vh;
+        box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .qr-order-sidebar.is-mobile-open .qr-mobile-sheet-head {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        padding: 10px 14px 4px;
+        background: var(--subtle-surface);
+        flex-shrink: 0;
+    }
+
+    .qr-mobile-sheet-grip {
+        width: 42px;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--text-muted);
+        opacity: 0.35;
+    }
+
+    .qr-mobile-sheet-close {
+        position: absolute;
+        right: 12px;
+        top: 6px;
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        border: 1px solid var(--border-color);
+        background: var(--bg-white);
+        color: var(--text-main);
+        font-size: 0.78rem;
+        font-weight: 800;
+        cursor: pointer;
+    }
+
+    /* Modal fits nicely on mobile too */
+    .qr-detail-backdrop {
+        align-items: flex-end;
+        padding: 10px;
+    }
+
+    .qr-detail-modal {
+        border-radius: 20px;
+        padding: 16px;
+    }
+}
+
+@media (max-width: 420px) {
+    .qr-dish-grid {
+        gap: 8px;
+    }
+
+    .qr-dish-card__media {
+        height: 100px;
+    }
 }

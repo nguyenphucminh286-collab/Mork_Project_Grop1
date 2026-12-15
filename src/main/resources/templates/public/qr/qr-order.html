@@ -7,7 +7,7 @@
     <script src="/assets/js/common/theme.js"></script>
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
     <link rel="stylesheet" href="/assets/css/public/home.css?v=8">
-    <link rel="stylesheet" href="/assets/css/public/qr-order.css?v=6">
+    <link rel="stylesheet" href="/assets/css/public/qr-order.css?v=7">
 </head>
 <body th:data-initial-table="${initialTableCode != null ? initialTableCode : 'T1-B01'}"
       th:data-qr-token="${initialQrToken != null ? initialQrToken : ''}">
@@ -50,6 +50,10 @@
                 </div>
 
                 <div class="qr-banner__right">
+                    <button type="button" id="btn-qr-mobile-kitchen-top" class="qr-mobile-kitchen-pill" aria-label="View kitchen status">
+                        <span>👨‍🍳</span>
+                        <span id="qr-mobile-top-kitchen-count">0</span>
+                    </button>
                     <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Dark mode" aria-pressed="false">
                         <svg class="theme-toggle__moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
@@ -80,17 +84,32 @@
                         <div class="category-tabs" id="qr-category-tabs">
                             <button type="button" class="category-tab active" data-category="ALL">All Dishes</button>
                         </div>
-                        <div class="menu-search-box">
-                            <input type="text" id="qr-menu-search" placeholder="Search dishes or ingredients...">
+                        <div class="qr-search-row">
+                            <div class="menu-search-box">
+                                <input type="text" id="qr-menu-search" placeholder="Search dishes or ingredients...">
+                            </div>
+                            <label class="qr-instock-toggle" for="qr-hide-soldout">
+                                <input type="checkbox" id="qr-hide-soldout">
+                                <span>In stock</span>
+                            </label>
                         </div>
                     </div>
+
+                    <div id="qr-mobile-session-alert" class="qr-mobile-session-alert" style="display: none;"></div>
 
                     <div class="qr-dish-grid" id="qr-dish-grid"></div>
                 </section>
 
-                <!-- RIGHT COLUMN: Sticky Cart & Live Kitchen Status -->
-                <aside class="qr-order-sidebar">
+                <!-- Mobile Bottom-Sheet Backdrop -->
+                <div id="qr-mobile-sheet-backdrop" class="qr-mobile-sheet-backdrop" aria-hidden="true"></div>
+
+                <!-- RIGHT COLUMN (Desktop Sticky) / Slide-Up Bottom Sheet (Mobile <= 980px) -->
+                <aside class="qr-order-sidebar" id="qr-order-sidebar">
                     <div class="qr-order-panel">
+                        <div class="qr-mobile-sheet-head" id="qr-mobile-sheet-head">
+                            <span class="qr-mobile-sheet-grip" aria-hidden="true"></span>
+                            <button type="button" class="qr-mobile-sheet-close" id="btn-close-qr-sheet" aria-label="Close order drawer">✕</button>
+                        </div>
                         <!-- Panel Tabs -->
                         <div class="qr-panel-tabs">
                             <button type="button" class="qr-panel-tab active" data-tab="cart" id="tab-btn-cart">
@@ -156,6 +175,57 @@
         </div>
     </main>
 
+    <!-- V2 Mobile Floating Glass Pill Bar (Visible <= 980px, follows user while scrolling) -->
+    <div id="qr-mobile-dock" class="qr-mobile-dock" aria-label="Quick Table Order Bar">
+        <button type="button" id="btn-mobile-open-cart" class="qr-mobile-pill">
+            <span class="qr-mobile-pill__left">
+                <span class="qr-mobile-pill__badge" id="qr-mobile-bar-qty">0</span>
+                <span class="qr-mobile-pill__label" id="qr-mobile-bar-label">Pick dishes • View Order</span>
+            </span>
+            <span class="qr-mobile-pill__total">
+                <span id="qr-mobile-bar-total">0 VND</span>
+                <span aria-hidden="true">→</span>
+            </span>
+        </button>
+        <button type="button" id="btn-mobile-open-kitchen" class="qr-mobile-kitchen-btn" aria-label="View kitchen status">
+            <span>🍳</span>
+            <span id="qr-mobile-bar-kitchen-qty">0</span>
+        </button>
+    </div>
+
+    <!-- Dish Detail & 1-Tap Quick Chef Note Modal -->
+    <div id="qr-dish-detail-backdrop" class="qr-detail-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="qr-modal-dish-name">
+        <div class="qr-detail-modal">
+            <div class="qr-detail-modal__top">
+                <img id="qr-modal-dish-img" src="" alt="" class="qr-detail-modal__img">
+                <div class="qr-detail-modal__info">
+                    <span id="qr-modal-dish-cat" class="qr-detail-modal__cat"></span>
+                    <h3 id="qr-modal-dish-name" class="qr-detail-modal__title"></h3>
+                    <div id="qr-modal-dish-rating-wrap"></div>
+                </div>
+                <button type="button" id="btn-close-qr-dish-modal" class="qr-detail-modal__close" aria-label="Close dish details">✕</button>
+            </div>
+            <p id="qr-modal-dish-desc" class="qr-detail-modal__desc"></p>
+            <div class="qr-detail-modal__note-section">
+                <label for="qr-modal-dish-note">Quick Chef Notes (1-tap) or custom note:</label>
+                <div id="qr-modal-note-chips" class="qr-note-chips">
+                    <button type="button" class="qr-note-chip" data-chip="Medium rare">Medium rare</button>
+                    <button type="button" class="qr-note-chip" data-chip="Less spicy">Less spicy</button>
+                    <button type="button" class="qr-note-chip" data-chip="Sauce on side">Sauce on side</button>
+                    <button type="button" class="qr-note-chip" data-chip="No garlic">No garlic</button>
+                </div>
+                <input type="text" id="qr-modal-dish-note" class="qr-dish-note-input" placeholder="e.g. Less spicy, sauce on side...">
+            </div>
+            <div class="qr-detail-modal__footer">
+                <div>
+                    <div id="qr-modal-dish-price" class="menu-card__price"></div>
+                    <div id="qr-modal-dish-old-price" class="menu-card__old-price"></div>
+                </div>
+                <button type="button" id="btn-qr-modal-add" class="btn btn-primary">+ Add to Order</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="home-toast" class="toast-notification"></div>
 
@@ -163,6 +233,6 @@
     <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
     <script src="/assets/js/common/api.js?v=8"></script>
-    <script src="/assets/js/public/qr-order.js?v=13"></script>
+    <script src="/assets/js/public/qr-order.js?v=14"></script>
 </body>
 </html>
