@@ -366,7 +366,10 @@
 
 @media (max-width: 980px) {
     .qr-layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+        max-width: 100%;
+        gap: 12px;
     }
 }
 
@@ -784,11 +787,36 @@
 }
 
 @media (max-width: 980px) {
+    html,
+    body {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: clip;
+    }
+
+    body[data-initial-table] .footer {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: clip;
+        padding: 32px 0 calc(96px + env(safe-area-inset-bottom, 0px));
+    }
+
+    body[data-initial-table] .footer .container {
+        width: 100%;
+        max-width: 100%;
+        padding: 0 14px;
+    }
+
     .qr-page {
-        padding: 12px 0 98px;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: clip;
+        padding: 12px 0 calc(92px + env(safe-area-inset-bottom, 0px));
     }
 
     .qr-page .container {
+        width: 100%;
+        max-width: 100%;
         padding: 0 12px;
     }
 
@@ -801,7 +829,7 @@
     }
 
     body[data-initial-table] .savora-chat-root {
-        bottom: 76px;
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
         right: 12px;
     }
 
@@ -811,7 +839,7 @@
     }
 
     body[data-initial-table] .savora-chat-window {
-        bottom: 132px;
+        bottom: calc(130px + env(safe-area-inset-bottom, 0px));
         right: 12px;
     }
 
@@ -826,7 +854,11 @@
 
     /* Compact Table Header Banner */
     .qr-banner {
-        padding: 12px 14px;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        padding: 12px;
         border-radius: 14px;
         margin-bottom: 12px;
         flex-wrap: nowrap;
@@ -837,28 +869,40 @@
     .qr-banner__left {
         gap: 10px;
         min-width: 0;
-        flex: 1;
+        flex: 1 1 0%;
         align-items: flex-start;
     }
 
+    .qr-banner__left > div:last-child {
+        flex: 1 1 0%;
+        min-width: 0;
+    }
+
     .qr-code-badge {
-        width: 48px;
+        width: auto;
+        min-width: 56px;
         height: 48px;
+        padding: 4px 8px;
         border-radius: 12px;
+        line-height: 1.15;
+        white-space: nowrap;
     }
 
     .qr-code-badge small {
         font-size: 0.54rem;
+        letter-spacing: 0.5px;
     }
 
     .qr-code-badge span {
         font-size: 0.78rem;
+        white-space: nowrap;
     }
 
     .qr-table-title {
-        font-size: 0.98rem;
+        font-size: 0.96rem;
         line-height: 1.25;
         gap: 6px;
+        word-break: break-word;
     }
 
     .qr-table-meta {
@@ -872,6 +916,15 @@
         -webkit-line-clamp: 1;
         -webkit-box-orient: vertical;
         overflow: hidden;
+    }
+
+    .qr-reservation-pill {
+        max-width: 100%;
+        flex-wrap: wrap;
+        white-space: normal;
+        word-break: break-word;
+        font-size: 0.74rem;
+        line-height: 1.35;
     }
 
     .qr-banner__right {
@@ -897,7 +950,11 @@
 
     /* Compact Menu Toolbar & 1-Row Horizontal Scroll Categories */
     .qr-menu-card {
-        padding: 14px 12px;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        padding: 12px 10px;
         border-radius: 14px;
     }
 
@@ -907,7 +964,7 @@
     }
 
     .qr-menu-card .pasgo-card__title {
-        font-size: 1.12rem;
+        font-size: 1.1rem;
     }
 
     .qr-menu-card .pasgo-card__subtitle {
@@ -915,28 +972,40 @@
     }
 
     .qr-menu-card .menu-toolbar {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
         flex-direction: column-reverse;
         align-items: stretch;
         gap: 10px;
-        margin-bottom: 14px;
+        margin-bottom: 12px;
     }
 
     .qr-search-row {
         width: 100%;
+        max-width: 100%;
+        min-width: 0;
     }
 
     .qr-menu-card .menu-search-box {
-        flex: 1;
+        flex: 1 1 0%;
         min-width: 0;
     }
 
     .qr-menu-card .menu-search-box input {
         width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
         padding: 8px 12px;
         font-size: 0.82rem;
     }
 
     .qr-menu-card .category-tabs {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
         display: flex;
         flex-wrap: nowrap;
         overflow-x: auto;
@@ -944,7 +1013,7 @@
         -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
         gap: 6px;
-        padding-bottom: 2px;
+        padding-bottom: 4px;
     }
 
     .qr-menu-card .category-tabs::-webkit-scrollbar {
@@ -959,13 +1028,20 @@
 
     /* V2 2-Column Visual Dish Grid */
     .qr-dish-grid {
+        width: 100%;
+        min-width: 0;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
     }
 
     .qr-dish-card {
-        border-radius: 14px;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        border-radius: 13px;
         cursor: pointer;
+        display: flex;
+        flex-direction: column;
     }
 
     .qr-dish-card:hover {
@@ -988,19 +1064,19 @@
         display: inline-flex;
         align-items: center;
         position: absolute;
-        right: 7px;
-        bottom: 7px;
+        right: 6px;
+        bottom: 6px;
         z-index: 3;
     }
 
     .qr-fab-add {
-        width: 34px;
-        height: 34px;
+        width: 32px;
+        height: 32px;
         border-radius: 999px;
         border: none;
         background: var(--primary-color);
         color: #ffffff;
-        font-size: 1.1rem;
+        font-size: 1.05rem;
         font-weight: 800;
         line-height: 1;
         display: inline-flex;
@@ -1024,8 +1100,8 @@
     .qr-fab-dec,
     .qr-fab-inc {
         border: none;
-        padding: 4px 9px;
-        font-size: 0.85rem;
+        padding: 4px 8px;
+        font-size: 0.84rem;
         font-weight: 800;
         cursor: pointer;
         line-height: 1.2;
@@ -1042,25 +1118,29 @@
     }
 
     .qr-fab-qty {
-        padding: 0 6px;
-        font-size: 0.78rem;
+        padding: 0 5px;
+        font-size: 0.76rem;
         font-weight: 800;
         font-variant-numeric: tabular-nums;
     }
 
     .qr-fab-disabled {
-        padding: 4px 9px;
+        padding: 4px 8px;
         border-radius: 999px;
         border: 1px solid rgba(255, 255, 255, 0.24);
         background: rgba(31, 41, 55, 0.85);
         color: #e5e7eb;
-        font-size: 0.7rem;
+        font-size: 0.68rem;
         font-weight: 800;
         cursor: not-allowed;
     }
 
     .qr-dish-card__body {
-        padding: 9px 10px 10px;
+        padding: 8px 9px 10px;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-width: 0;
     }
 
     .qr-dish-card .menu-card__cat,
@@ -1078,11 +1158,14 @@
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
+        word-break: break-word;
         margin-bottom: 4px;
     }
 
     .qr-dish-card .dish-rating-pill {
         width: auto;
+        max-width: 100%;
+        overflow: hidden;
         border: none;
         background: transparent;
         padding: 0;
@@ -1099,11 +1182,14 @@
     .qr-dish-card .dish-rating-pill__stars .dish-rating-star:first-child {
         color: #f59e0b;
         opacity: 1;
-        font-size: 0.82rem;
+        font-size: 0.8rem;
     }
 
     .qr-dish-card .dish-rating-pill__text {
-        white-space: normal;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .qr-card-note-badge.has-note {
@@ -1111,6 +1197,11 @@
     }
 
     .qr-dish-actions {
+        margin-top: auto;
+        min-height: 2.35em;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
         padding-top: 6px;
         border-top-style: dashed;
     }
@@ -1118,12 +1209,15 @@
     .qr-dish-card .menu-card__price {
         display: block;
         font-size: 0.84rem;
+        line-height: 1.2;
     }
 
     .qr-dish-card .menu-card__old-price {
         display: block;
         margin-left: 0;
-        font-size: 0.7rem;
+        margin-top: 1px;
+        font-size: 0.69rem;
+        line-height: 1.15;
     }
 
     /* V2 Mobile Floating Glass Pill Bar */
@@ -1134,7 +1228,9 @@
         position: fixed;
         left: 12px;
         right: 12px;
-        bottom: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        max-width: calc(100vw - 24px);
+        box-sizing: border-box;
         z-index: 2680;
     }
 
@@ -1144,8 +1240,8 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
-        padding: 10px 14px;
+        gap: 8px;
+        padding: 10px 12px;
         border-radius: 999px;
         border: 1.5px solid rgba(255, 255, 255, 0.22);
         background: linear-gradient(135deg, #241f1c 0%, #3d2c24 100%);
@@ -1187,7 +1283,7 @@
     }
 
     .qr-mobile-pill__label {
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         font-weight: 700;
         white-space: nowrap;
         overflow: hidden;
@@ -1202,14 +1298,14 @@
         padding: 5px 10px;
         border-radius: 999px;
         background: rgba(255, 255, 255, 0.14);
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         font-weight: 800;
         font-variant-numeric: tabular-nums;
     }
 
     .qr-mobile-kitchen-btn {
-        width: 48px;
-        height: 48px;
+        width: 46px;
+        height: 46px;
         flex-shrink: 0;
         border-radius: 999px;
         border: 1.5px solid var(--border-color);
@@ -1220,7 +1316,7 @@
         align-items: center;
         justify-content: center;
         gap: 2px;
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         font-weight: 800;
         cursor: pointer;
         font-family: inherit;
@@ -1304,11 +1400,52 @@
 }
 
 @media (max-width: 420px) {
+    .qr-page .container {
+        padding: 0 10px;
+    }
+
     .qr-dish-grid {
         gap: 8px;
     }
 
     .qr-dish-card__media {
-        height: 100px;
+        height: 98px;
+    }
+
+    .qr-dish-card__body {
+        padding: 7px 8px 9px;
+    }
+
+    .qr-dish-card .menu-card__title {
+        font-size: 0.79rem;
+    }
+
+    .qr-dish-card .menu-card__price {
+        font-size: 0.81rem;
+    }
+
+    .qr-mobile-dock {
+        left: 10px;
+        right: 10px;
+        max-width: calc(100vw - 20px);
+    }
+
+    .qr-mobile-pill {
+        padding: 9px 11px;
+        gap: 6px;
+    }
+
+    .qr-mobile-pill__label {
+        font-size: 0.74rem;
+    }
+
+    .qr-mobile-pill__total {
+        padding: 4px 8px;
+        font-size: 0.74rem;
+    }
+
+    .qr-mobile-kitchen-btn {
+        width: 44px;
+        height: 44px;
     }
 }

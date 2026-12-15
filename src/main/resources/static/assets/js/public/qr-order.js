@@ -541,8 +541,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (pillQtyEl) pillQtyEl.textContent = String(totalQty);
         if (pillLabelEl) {
             pillLabelEl.textContent = totalQty > 0
-                ? `${totalQty} item${totalQty > 1 ? 's' : ''} • Review & Send`
-                : 'Pick dishes • View Order';
+                ? `${totalQty} item${totalQty > 1 ? 's' : ''} • View Order`
+                : 'Pick dishes • Order';
         }
         if (pillTotalEl) {
             pillTotalEl.textContent = totalQty > 0
