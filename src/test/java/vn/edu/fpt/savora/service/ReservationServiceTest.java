@@ -181,4 +181,40 @@ class ReservationServiceTest {
         assertTrue(ex.getMessage().contains("scheduled start time"));
         assertEquals(ReservationStatus.CONFIRMED, started.getStatus());
     }
+
+    @Test
+    void tablesSmallerThanPartySizeAreMarkedUnbookable() {
+        LocalDate futureDay = LocalDate.of(2026, 12, 12);
+        fixNow(LocalDate.of(2026, 12, 10), LocalTime.of(10, 0));
+
+        DiningTable twoTop = DiningTable.builder()
+                .tableId(1)
+                .tableCode("T1-B01")
+                .tableName("Table 01")
+                .area("1st Floor")
+                .capacity(2)
+                .status(TableStatus.AVAILABLE)
+                .build();
+        DiningTable vipRoom = DiningTable.builder()
+                .tableId(2)
+                .tableCode("VIP-01")
+                .tableName("VIP Suite")
+                .area("VIP Zone")
+                .capacity(8)
+                .status(TableStatus.AVAILABLE)
+                .build();
+
+        when(diningTableRepository.findAllByOrderByTableCodeAsc()).thenReturn(List.of(twoTop, vipRoom));
+        when(reservationRepository.findByReservationDateAndStatusIn(eq(futureDay), anyCollection())).thenReturn(List.of());
+        when(reservationRepository.findByReservationDateAndStatusIn(eq(futureDay.minusDays(1)), anyCollection())).thenReturn(List.of());
+
+        List<TableAvailabilityResponse> result = reservationService.getRealTimeTableAvailability(
+                futureDay, LocalTime.of(19, 0), 5, 1, "ALL"
+        );
+
+        assertEquals(2, result.size());
+        assertFalse(result.get(0).isBookableForSlot());
+        assertTrue(result.get(0).getUnavailableReason().contains("Capacity max 2 seats"));
+        assertTrue(result.get(1).isBookableForSlot());
+    }
 }

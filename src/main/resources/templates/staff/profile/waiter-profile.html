@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Staff Profile — Savora Waiter Portal</title>
+    <title th:text="${session.roleId == 1 ? 'Admin Profile — Savora Portal' : (session.roleId == 4 ? 'Chef Profile — Savora Kitchen' : 'Staff Profile — Savora Waiter Portal')}">Account Profile — Savora</title>
     <script src="/assets/js/common/theme.js"></script>
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
     <link rel="stylesheet" href="/assets/css/public/home.css?v=4">
@@ -32,7 +32,8 @@
                          alt="Staff Avatar"
                          style="width: 78px; height: 78px; border-radius: 50%; object-fit: cover; border: 3px solid var(--primary-color);">
                     <div>
-                        <h2 style="font-family: var(--font-heading); font-size: 1.45rem; color: var(--text-main);"
+                        <h2 id="staff-profile-display-name"
+                            style="font-family: var(--font-heading); font-size: 1.45rem; color: var(--text-main);"
                             th:text="${staffUser.firstName + ' ' + staffUser.lastName}">Staff Name</h2>
                         <div style="display: flex; gap: 10px; align-items: center; margin-top: 6px; flex-wrap: wrap;">
                             <span class="table-status-badge badge-status-AVAILABLE"
@@ -88,10 +89,48 @@
                     </button>
                 </form>
             </section>
+
+            <!-- Security / Change Password Card -->
+            <section class="pasgo-card" style="margin-top: 20px;" th:if="${staffUser != null}">
+                <div style="margin-bottom: 14px;">
+                    <h2 style="font-family: var(--font-heading); font-size: 1.3rem; color: var(--text-main);">🔒 Change Account Password</h2>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 2px;">
+                        Keep your internal Savora portal account secure with a strong password (minimum 6 characters).
+                    </p>
+                </div>
+
+                <div id="staff-password-alert" style="display:none; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 0.86rem; font-weight: 600;"></div>
+
+                <form id="staff-password-form">
+                    <div class="pasgo-field">
+                        <label for="spw-current">Current Password *</label>
+                        <input type="password" id="spw-current" class="pasgo-control" autocomplete="current-password" placeholder="Enter your current password" required>
+                    </div>
+
+                    <div class="pasgo-row-2">
+                        <div class="pasgo-field">
+                            <label for="spw-new">New Password (min 6 chars) *</label>
+                            <input type="password" id="spw-new" class="pasgo-control" minlength="6" maxlength="100" autocomplete="new-password" placeholder="At least 6 characters" required>
+                        </div>
+                        <div class="pasgo-field">
+                            <label for="spw-confirm">Confirm New Password *</label>
+                            <input type="password" id="spw-confirm" class="pasgo-control" minlength="6" maxlength="100" autocomplete="new-password" placeholder="Re-enter new password" required>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 8px; display: flex; justify-content: flex-end;">
+                        <button type="submit" class="btn btn-outline" id="btn-staff-change-password" style="padding: 10px 24px; font-weight: 700;">
+                            🔑 Update Password
+                        </button>
+                    </div>
+                </form>
+            </section>
         </div>
     </main>
 
-    <script src="/assets/js/common/api.js?v=4"></script>
+    <div th:replace="~{fragments/footer :: siteFooter}"></div>
+
+    <script src="/assets/js/common/api.js?v=8"></script>
     <script>
         document.getElementById('staff-profile-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -110,6 +149,15 @@
                         address: document.getElementById('pf-address').value.trim()
                     })
                 });
+                const updatedName = res.data?.fullName;
+                if (updatedName) {
+                    const disp = document.getElementById('staff-profile-display-name');
+                    if (disp) disp.textContent = updatedName;
+                    const headerName = document.querySelector('.header-user-name');
+                    if (headerName) headerName.textContent = updatedName;
+                    const headerAvatar = document.querySelector('.header-user-avatar');
+                    if (headerAvatar && updatedName.trim()) headerAvatar.textContent = updatedName.trim().charAt(0).toUpperCase();
+                }
                 alertBox.style.background = '#e8f5e9';
                 alertBox.style.border = '1px solid #a5d6a7';
                 alertBox.style.color = '#1b5e20';
@@ -121,6 +169,46 @@
                 alertBox.style.color = '#cf1322';
                 alertBox.textContent = err.message;
                 alertBox.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        document.getElementById('staff-password-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-staff-change-password');
+            const alertBox = document.getElementById('staff-password-alert');
+            const currentPassword = document.getElementById('spw-current').value;
+            const newPassword = document.getElementById('spw-new').value;
+            const confirmPassword = document.getElementById('spw-confirm').value;
+
+            const showPwAlert = (msg, isError) => {
+                alertBox.style.background = isError ? '#fff1f0' : '#e8f5e9';
+                alertBox.style.border = isError ? '1px solid #ffa39e' : '1px solid #a5d6a7';
+                alertBox.style.color = isError ? '#cf1322' : '#1b5e20';
+                alertBox.textContent = msg;
+                alertBox.style.display = 'block';
+            };
+
+            if (newPassword.length < 6) {
+                showPwAlert('New password must be at least 6 characters.', true);
+                return;
+            }
+            if (newPassword !== confirmPassword) {
+                showPwAlert('New password confirmation does not match.', true);
+                return;
+            }
+
+            btn.disabled = true;
+            try {
+                const res = await SavoraApp.fetchApi('/api/staff/profile/password', {
+                    method: 'POST',
+                    body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
+                });
+                document.getElementById('staff-password-form').reset();
+                showPwAlert(res.message || 'Password changed successfully!', false);
+            } catch (err) {
+                showPwAlert(err.message || 'Failed to change password.', true);
             } finally {
                 btn.disabled = false;
             }

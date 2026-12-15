@@ -222,6 +222,10 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         const origHtml = triggerBtn ? triggerBtn.innerHTML : null;
+        if (triggerBtn && triggerBtn.id === 'btn-fp-send-otp') {
+            const labelSpan = triggerBtn.querySelector('span');
+            if (labelSpan) labelSpan.textContent = 'Sending OTP...';
+        }
         if (triggerBtn) triggerBtn.disabled = true;
         showAlert(null);
 
@@ -285,9 +289,13 @@ document.addEventListener('DOMContentLoaded', () => {
     $('fp-form-step-1')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = $('btn-fp-send-otp');
-        if (btn) btn.querySelector('span').textContent = 'Sending OTP...';
-        await requestOtpForEmail($('fp-email')?.value, btn);
-        if (btn && currentStep === 1) btn.querySelector('span').textContent = 'Send 6-Digit OTP Code';
+        try {
+            await requestOtpForEmail($('fp-email')?.value, btn);
+        } finally {
+            const labelSpan = btn?.querySelector('span');
+            if (labelSpan) labelSpan.textContent = 'Send 6-Digit OTP Code';
+            if (btn) btn.disabled = false;
+        }
     });
 
     // Change Email & Lockout Alternative Email & Resend Handlers

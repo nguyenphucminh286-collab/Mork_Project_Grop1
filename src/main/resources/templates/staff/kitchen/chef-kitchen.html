@@ -7,7 +7,7 @@
     <script src="/assets/js/common/theme.js"></script>
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
     <link rel="stylesheet" href="/assets/css/public/home.css?v=4">
-    <link rel="stylesheet" href="/assets/css/staff/chef.css?v=2">
+    <link rel="stylesheet" href="/assets/css/staff/chef.css?v=3">
 </head>
 <body>
 <div th:replace="~{fragments/header :: siteHeader}"></div>
@@ -62,7 +62,7 @@
 
     <!-- 4 Interactive Kitchen KPI Cards -->
     <section class="chef-kpi-row" aria-label="Kitchen status filters">
-        <button type="button" class="chef-kpi-card kpi-pending active" data-kpi-filter="ALL" aria-pressed="true">
+        <button type="button" class="chef-kpi-card kpi-pending" data-kpi-filter="PENDING" aria-pressed="false">
             <div class="chef-kpi-text">
                 <span class="chef-kpi-title">
                     <svg class="chef-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -122,6 +122,7 @@
         </div>
 
         <div class="chef-filter-right">
+            <button type="button" id="btnChefFilterAll" class="chef-pill active">All Columns</button>
             <div class="chef-search-wrap">
                 <svg class="chef-svg chef-search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
@@ -224,7 +225,7 @@
 
 <div th:replace="~{fragments/footer :: siteFooter}"></div>
 
-<script src="/assets/js/common/api.js?v=4"></script>
-<script src="/assets/js/staff/chef.js?v=3"></script>
+<script src="/assets/js/common/api.js?v=8"></script>
+<script src="/assets/js/staff/chef.js?v=4"></script>
 </body>
 </html>

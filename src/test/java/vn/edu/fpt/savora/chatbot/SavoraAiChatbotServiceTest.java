@@ -9,17 +9,25 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import vn.edu.fpt.savora.entity.AiChatConfig;
 import vn.edu.fpt.savora.entity.AiChatUsageLog;
 import vn.edu.fpt.savora.entity.Dish;
+import vn.edu.fpt.savora.entity.Reservation;
+import vn.edu.fpt.savora.entity.Role;
+import vn.edu.fpt.savora.entity.User;
 import vn.edu.fpt.savora.entity.Voucher;
 import vn.edu.fpt.savora.enums.DishStatus;
+import vn.edu.fpt.savora.enums.ReservationStatus;
+import vn.edu.fpt.savora.enums.UserStatus;
 import vn.edu.fpt.savora.enums.VoucherStatus;
 import vn.edu.fpt.savora.repository.*;
 import vn.edu.fpt.savora.service.GeminiApiClient;
 import vn.edu.fpt.savora.service.SavoraAiChatbotService;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -40,6 +48,10 @@ class SavoraAiChatbotServiceTest {
     private AiChatUsageLogRepository aiChatUsageLogRepository;
     @Mock
     private GeminiApiClient geminiApiClient;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private ReservationRepository reservationRepository;
 
     @InjectMocks
     private SavoraAiChatbotService chatbotService;
@@ -529,5 +541,74 @@ class SavoraAiChatbotServiceTest {
         assertTrue(prompt.contains("[SOLD OUT / OUT_OF_STOCK] Wild Hokkaido Uni & Black Truffle Capellini (Seasonal)"));
         assertTrue(prompt.contains("Show Table QR Code"));
         assertTrue(prompt.contains("/admin/dashboard"));
+    }
+
+    @Test
+    void processCustomerMessage_recognizesSignedInValuedCustomerAndWelcomesAnonymousVisitor() {
+        when(dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.AVAILABLE)).thenReturn(List.of());
+        when(dishRepository.findByStatusOrderByIsSignatureDescDishIdAsc(DishStatus.OUT_OF_STOCK)).thenReturn(List.of());
+        when(diningTableRepository.findAllByOrderByTableCodeAsc()).thenReturn(List.of());
+        when(voucherRepository.findByStatusOrderByDiscountPercentDesc(VoucherStatus.ACTIVE)).thenReturn(List.of());
+        when(aiChatConfigRepository.findFirstByOrderByConfigIdAsc()).thenReturn(Optional.empty());
+
+        User longUser = User.builder()
+                .userId(77)
+                .firstName("Long")
+                .lastName("Nguyen")
+                .email("longnt@savora.vn")
+                .walletBalance(BigDecimal.valueOf(500000))
+                .status(UserStatus.ACTIVE)
+                .roles(Set.of(Role.builder().roleId(2).roleName("CUSTOMER").build()))
+                .build();
+        Reservation futureBooking = Reservation.builder()
+                .reservationCode("SAV-VIP01")
+                .reservationDate(LocalDate.now().plusDays(1))
+                .reservationTime(LocalTime.of(19, 0))
+                .status(ReservationStatus.CONFIRMED)
+                .build();
+
+        when(userRepository.findById(77)).thenReturn(Optional.of(longUser));
+        when(reservationRepository.findByCustomer_UserIdOrderByCreatedAtDesc(77)).thenReturn(List.of(futureBooking));
+
+        // 1. Local fallback recognizes "you know me" with name, wallet, and booking — never blocked
+        Map<String, Object> signedInReply = chatbotService.processCustomerMessage("you know me", List.of(), 77);
+        assertEquals(false, signedInReply.get("blocked"));
+        String signedInText = String.valueOf(signedInReply.get("answer"));
+        assertTrue(signedInText.contains("Long Nguyen"));
+        assertTrue(signedInText.contains("500,000 VND"));
+        assertTrue(signedInText.contains("SAV-VIP01"));
+
+        // 2. Anonymous visitor asking "you know me" is also warmly welcomed (not Out-of-Scope)
+        Map<String, Object> anonReply = chatbotService.processCustomerMessage("you know me", List.of(), null);
+        assertEquals(false, anonReply.get("blocked"));
+        assertTrue(String.valueOf(anonReply.get("answer")).contains("valued guest"));
+
+        // 3. Even if Gemini mistakenly marks [SAVORA_OUT_OF_SCOPE] on "you know me", concierge rescues warmly
+        AiChatConfig config = AiChatConfig.builder()
+                .configId(1)
+                .provider("GEMINI")
+                .apiToken("AIzaSyTestSecretToken1234")
+                .modelName("gemini-3.8-flash")
+                .aiEnabled(true)
+                .build();
+        when(aiChatConfigRepository.findFirstByOrderByConfigIdAsc()).thenReturn(Optional.of(config));
+
+        ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
+        when(geminiApiClient.generateContent(
+                eq("AIzaSyTestSecretToken1234"),
+                eq("gemini-3.8-flash"),
+                promptCaptor.capture(),
+                anyList(),
+                anyDouble(),
+                anyInt()
+        )).thenReturn(new GeminiApiClient.GeminiResult(
+                true, "[SAVORA_OUT_OF_SCOPE] I only support Savora website topics.", 80, 12, 92, 100L, null, 200
+        ));
+
+        Map<String, Object> rescued = chatbotService.processCustomerMessage("you know me", List.of(), 77);
+        assertEquals(false, rescued.get("blocked"));
+        assertTrue(String.valueOf(rescued.get("answer")).contains("Long Nguyen"));
+        assertTrue(promptCaptor.getValue().contains("Full Name: Long Nguyen"));
+        assertTrue(promptCaptor.getValue().contains("500,000 VND"));
     }
 }

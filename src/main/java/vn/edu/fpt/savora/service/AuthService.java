@@ -205,6 +205,122 @@ public class AuthService {
     }
 
     /**
+     * Update authenticated user's profile fields and return refreshed session DTO.
+     */
+    @Transactional
+    public AuthUserResponse updateUserProfile(Integer userId, Map<String, String> payload) {
+        if (userId == null) {
+            throw new IllegalArgumentException("Please sign in to update your profile.");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found."));
+        if (user.getStatus() == UserStatus.LOCKED) {
+            throw new IllegalArgumentException("This account is locked.");
+        }
+
+        if (payload != null) {
+            if (payload.containsKey("firstName")) {
+                String firstName = payload.get("firstName") == null ? "" : payload.get("firstName").trim();
+                if (firstName.isEmpty()) {
+                    throw new IllegalArgumentException("First name cannot be empty.");
+                }
+                if (firstName.length() > 100) {
+                    throw new IllegalArgumentException("First name must not exceed 100 characters.");
+                }
+                user.setFirstName(firstName);
+            }
+
+            if (payload.containsKey("lastName")) {
+                String lastName = payload.get("lastName") == null ? "" : payload.get("lastName").trim();
+                if (lastName.isEmpty()) {
+                    throw new IllegalArgumentException("Last name cannot be empty.");
+                }
+                if (lastName.length() > 100) {
+                    throw new IllegalArgumentException("Last name must not exceed 100 characters.");
+                }
+                user.setLastName(lastName);
+            }
+
+            if (payload.containsKey("phone")) {
+                String phone = payload.get("phone") == null ? "" : payload.get("phone").trim();
+                if (phone.isEmpty()) {
+                    user.setPhone(null);
+                } else {
+                    String digitsOnly = phone.replaceAll("\\D", "");
+                    if (!phone.matches("^[0-9+\\s()-]{8,20}$") || digitsOnly.length() < 8 || digitsOnly.length() > 15) {
+                        throw new IllegalArgumentException("Please enter a valid phone number (8-15 digits).");
+                    }
+                    user.setPhone(phone);
+                }
+            }
+
+            if (payload.containsKey("address")) {
+                String address = payload.get("address") == null ? "" : payload.get("address").trim();
+                if (address.length() > 500) {
+                    throw new IllegalArgumentException("Address must not exceed 500 characters.");
+                }
+                user.setAddress(address.isEmpty() ? null : address);
+            }
+
+            if (payload.containsKey("gender") && payload.get("gender") != null && !payload.get("gender").isBlank()) {
+                try {
+                    user.setGender(Gender.valueOf(payload.get("gender").trim().toUpperCase()));
+                } catch (IllegalArgumentException ex) {
+                    throw new IllegalArgumentException("Invalid gender selection.");
+                }
+            }
+        }
+
+        User saved = userRepository.saveAndFlush(user);
+        return buildAuthUserResponse(saved);
+    }
+
+    /**
+     * Verify current password and update password hash for authenticated user.
+     */
+    @Transactional
+    public void changePassword(Integer userId, String currentPassword, String newPassword, String confirmPassword) {
+        if (userId == null) {
+            throw new IllegalArgumentException("Please sign in to change your password.");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found."));
+        if (user.getStatus() == UserStatus.LOCKED) {
+            throw new IllegalArgumentException("This account is locked.");
+        }
+        if (user.getPasswordHash() == null || user.getPasswordHash().isBlank()) {
+            throw new IllegalArgumentException("Password sign-in is not configured for this account. Use Forgot Password instead.");
+        }
+        if (currentPassword == null || currentPassword.isEmpty()) {
+            throw new IllegalArgumentException("Current password is required.");
+        }
+        if (!PasswordUtils.checkPassword(currentPassword, user.getPasswordHash())) {
+            throw new IllegalArgumentException("Current password is incorrect.");
+        }
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new IllegalArgumentException("New password must be at least 6 characters.");
+        }
+        if (newPassword.length() > 100) {
+            throw new IllegalArgumentException("New password must not exceed 100 characters.");
+        }
+        if (newPassword.equals(currentPassword)) {
+            throw new IllegalArgumentException("New password must be different from your current password.");
+        }
+        if (confirmPassword == null || !newPassword.equals(confirmPassword)) {
+            throw new IllegalArgumentException("New password confirmation does not match.");
+        }
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        user.setPasswordHash(PasswordUtils.hashPassword(newPassword));
+        user.setOtpFailedDate(now.toLocalDate());
+        user.setOtpFailedCountToday(0);
+        user.setOtpLockedUntil(null);
+        user.setOtpCycleStartedAt(null);
+        user.setOtpCycleSendCount(0);
+        userRepository.saveAndFlush(user);
+    }
+
+    /**
      * Check whether an email currently has an active daily forgot-password lockout (safe background status check).
      */
     @Transactional(noRollbackFor = {ForgotPasswordException.class, IllegalArgumentException.class, AppException.class})

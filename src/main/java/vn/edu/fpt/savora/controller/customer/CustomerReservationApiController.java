@@ -7,14 +7,13 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.fpt.savora.common.ApiResponse;
 import vn.edu.fpt.savora.dto.request.PasGoReservationRequest;
+import vn.edu.fpt.savora.dto.response.AuthUserResponse;
 import vn.edu.fpt.savora.dto.response.DishResponse;
 import vn.edu.fpt.savora.dto.response.DishReviewDetailResponse;
 import vn.edu.fpt.savora.dto.response.ReservationDetailResponse;
 import vn.edu.fpt.savora.dto.response.TableAvailabilityResponse;
-import vn.edu.fpt.savora.entity.User;
 import vn.edu.fpt.savora.entity.Voucher;
-import vn.edu.fpt.savora.enums.Gender;
-import vn.edu.fpt.savora.repository.UserRepository;
+import vn.edu.fpt.savora.service.AuthService;
 import vn.edu.fpt.savora.service.DishReviewService;
 import vn.edu.fpt.savora.service.ReservationService;
 import vn.edu.fpt.savora.service.WalletService;
@@ -31,7 +30,7 @@ public class CustomerReservationApiController {
 
     private final ReservationService reservationService;
     private final DishReviewService dishReviewService;
-    private final UserRepository userRepository;
+    private final AuthService authService;
     private final WalletService walletService;
 
     @GetMapping("/api/public/pasgo/wallet-status")
@@ -132,32 +131,28 @@ public class CustomerReservationApiController {
         if (userId == null) {
             throw new IllegalArgumentException("Please sign in to update your profile.");
         }
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("Customer account not found."));
+        AuthUserResponse updated = authService.updateUserProfile(userId, payload);
+        session.setAttribute("fullName", updated.getFullName());
+        session.setAttribute("authUser", updated);
+        return ApiResponse.ok("Profile updated successfully!", Map.of(
+                "fullName", updated.getFullName(),
+                "phone", updated.getPhone() != null ? updated.getPhone() : ""
+        ));
+    }
 
-        if (payload.get("firstName") != null && !payload.get("firstName").isBlank()) {
-            user.setFirstName(payload.get("firstName").trim());
+    @PostMapping("/api/customer/profile/password")
+    public ApiResponse<Void> changeCustomerPassword(
+            @RequestBody Map<String, String> payload,
+            HttpSession session
+    ) {
+        Integer userId = session != null ? (Integer) session.getAttribute("userId") : null;
+        if (userId == null) {
+            throw new IllegalArgumentException("Please sign in to change your password.");
         }
-        if (payload.get("lastName") != null && !payload.get("lastName").isBlank()) {
-            user.setLastName(payload.get("lastName").trim());
-        }
-        if (payload.get("phone") != null) {
-            user.setPhone(payload.get("phone").trim());
-        }
-        if (payload.get("address") != null) {
-            user.setAddress(payload.get("address").trim());
-        }
-        if (payload.get("gender") != null) {
-            try {
-                user.setGender(Gender.valueOf(payload.get("gender").trim().toUpperCase()));
-            } catch (Exception ignored) {
-            }
-        }
-
-        userRepository.save(user);
-        String fullName = (user.getFirstName() + " " + user.getLastName()).trim();
-        session.setAttribute("fullName", fullName);
-
-        return ApiResponse.ok("Profile updated successfully!", Map.of("fullName", fullName));
+        String currentPassword = payload != null ? payload.get("currentPassword") : null;
+        String newPassword = payload != null ? payload.get("newPassword") : null;
+        String confirmPassword = payload != null ? payload.get("confirmPassword") : null;
+        authService.changePassword(userId, currentPassword, newPassword, confirmPassword);
+        return ApiResponse.ok("Password changed successfully!", null);
     }
 }

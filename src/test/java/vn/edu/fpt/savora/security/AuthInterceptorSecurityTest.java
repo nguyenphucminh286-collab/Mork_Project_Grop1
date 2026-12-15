@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import vn.edu.fpt.savora.dto.response.AuthUserResponse;
 import vn.edu.fpt.savora.entity.User;
 import vn.edu.fpt.savora.enums.UserStatus;
 import vn.edu.fpt.savora.repository.UserRepository;
@@ -263,6 +264,88 @@ class AuthInterceptorSecurityTest {
         } finally {
             customer.setStatus(UserStatus.ACTIVE);
             userRepository.saveAndFlush(customer);
+        }
+    }
+
+    @Test
+    void customerProfileAndPasswordEndpoints_syncSessionAndEnforceSecurity() throws Exception {
+        User customer = userRepository.findByEmailIgnoreCase("customer@savora.vn").orElseThrow();
+        String origFirstName = customer.getFirstName();
+        String origLastName = customer.getLastName();
+        String origPhone = customer.getPhone();
+        String origPasswordHash = customer.getPasswordHash();
+
+        try {
+            MockHttpSession customerSession = sessionForEmail("customer@savora.vn", 2, "CUSTOMER");
+
+            // Dedicated Customer Profile template renders instead of staff waiter-profile
+            MvcResult pageRes = securedMockMvc.perform(get("/customer/profile").session(customerSession))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            String html = pageRes.getResponse().getContentAsString();
+            assertTrue(html.contains("customer-profile-form"));
+            assertTrue(html.contains("customer-password-form"));
+            assertFalse(html.contains("Staff Profile — Savora Waiter Portal"));
+
+            // CUSTOMER blocked from staff password endpoint
+            securedMockMvc.perform(post("/api/staff/profile/password")
+                            .with(csrf())
+                            .session(customerSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"currentPassword\":\"123456\",\"newPassword\":\"654321\",\"confirmPassword\":\"654321\"}"))
+                    .andExpect(status().isForbidden());
+
+            // Invalid phone rejected with 400
+            securedMockMvc.perform(post("/api/customer/profile")
+                            .with(csrf())
+                            .session(customerSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"firstName\":\"Guest\",\"lastName\":\"Tester\",\"phone\":\"abc\"}"))
+                    .andExpect(status().isBadRequest());
+
+            // Valid profile update refreshes BOTH session.fullName and session.authUser
+            securedMockMvc.perform(post("/api/customer/profile")
+                            .with(csrf())
+                            .session(customerSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"firstName\":\"Minh\",\"lastName\":\"Customer\",\"phone\":\"0901 999 888\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.fullName").value("Minh Customer"));
+
+            assertEquals("Minh Customer", customerSession.getAttribute("fullName"));
+            AuthUserResponse refreshed = (AuthUserResponse) customerSession.getAttribute("authUser");
+            assertNotNull(refreshed);
+            assertEquals("Minh Customer", refreshed.getFullName());
+            assertEquals("0901 999 888", refreshed.getPhone());
+
+            // Wrong current password rejected; matching current password updates cleanly
+            securedMockMvc.perform(post("/api/customer/profile/password")
+                            .with(csrf())
+                            .session(customerSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"currentPassword\":\"wrongpw\",\"newPassword\":\"newpass123\",\"confirmPassword\":\"newpass123\"}"))
+                    .andExpect(status().isBadRequest());
+
+            securedMockMvc.perform(post("/api/customer/profile/password")
+                            .with(csrf())
+                            .session(customerSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"currentPassword\":\"123456\",\"newPassword\":\"newpass123\",\"confirmPassword\":\"newpass123\"}"))
+                    .andExpect(status().isOk());
+
+            // Verify new password works on login
+            securedMockMvc.perform(post("/api/auth/login")
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"customer@savora.vn\",\"password\":\"newpass123\"}"))
+                    .andExpect(status().isOk());
+        } finally {
+            User reset = userRepository.findByEmailIgnoreCase("customer@savora.vn").orElseThrow();
+            reset.setFirstName(origFirstName);
+            reset.setLastName(origLastName);
+            reset.setPhone(origPhone);
+            reset.setPasswordHash(origPasswordHash);
+            userRepository.saveAndFlush(reset);
         }
     }
 }

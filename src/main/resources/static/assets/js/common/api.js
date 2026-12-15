@@ -7,7 +7,7 @@ const SavoraRealtimeChannel = (() => {
 })();
 
 const SavoraApp = {
-    getBaseUrl: () => ['5500', '5501'].includes(window.location.port) ? 'http://localhost:8083' : '',
+    getBaseUrl: () => ['5500', '5501'].includes(window.location.port) ? 'http://localhost:8080' : '',
 
     _csrfFallbackToken: '',
 

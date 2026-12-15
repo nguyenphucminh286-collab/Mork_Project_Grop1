@@ -369,4 +369,52 @@ class AuthForgotPasswordServiceTest {
                 () -> authService.login(oldLogin));
         assertEquals(ErrorCode.INVALID_CREDENTIALS, invalidCredEx.getErrorCode());
     }
+
+    @Test
+    void updateUserProfile_validatesPhoneAndReturnsRefreshedAuthUser() {
+        when(userRepository.findById(10)).thenReturn(Optional.of(activeUser));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(authUserMapper.toResponse(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            return AuthUserResponse.builder()
+                    .userId(u.getUserId())
+                    .fullName((u.getFirstName() + " " + u.getLastName()).trim())
+                    .email(u.getEmail())
+                    .phone(u.getPhone())
+                    .build();
+        });
+
+        IllegalArgumentException badPhone = assertThrows(IllegalArgumentException.class,
+                () -> authService.updateUserProfile(10, Map.of("firstName", "Long", "lastName", "Tran", "phone", "123")));
+        assertTrue(badPhone.getMessage().contains("valid phone"));
+
+        AuthUserResponse updated = authService.updateUserProfile(10, Map.of(
+                "firstName", "Long",
+                "lastName", "Tran",
+                "phone", "+84 901 234 567",
+                "gender", "MALE",
+                "address", "Hoa Lac, Hanoi"
+        ));
+        assertEquals("Long Tran", updated.getFullName());
+        assertEquals("+84 901 234 567", updated.getPhone());
+        assertEquals("Hoa Lac, Hanoi", activeUser.getAddress());
+    }
+
+    @Test
+    void changePassword_verifiesCurrentPasswordAndHashesNewPassword() {
+        when(userRepository.findById(10)).thenReturn(Optional.of(activeUser));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        IllegalArgumentException wrongCurrent = assertThrows(IllegalArgumentException.class,
+                () -> authService.changePassword(10, "WrongPass1", "NewPass99", "NewPass99"));
+        assertTrue(wrongCurrent.getMessage().contains("incorrect"));
+
+        IllegalArgumentException mismatch = assertThrows(IllegalArgumentException.class,
+                () -> authService.changePassword(10, "OldPass123", "NewPass99", "OtherPass99"));
+        assertTrue(mismatch.getMessage().contains("does not match"));
+
+        authService.changePassword(10, "OldPass123", "NewPass99", "NewPass99");
+        assertTrue(PasswordUtils.checkPassword("NewPass99", activeUser.getPasswordHash()));
+        assertFalse(PasswordUtils.checkPassword("OldPass123", activeUser.getPasswordHash()));
+    }
 }

@@ -712,3 +712,23 @@
     min-width: 0;
   }
 }
+
+.alert {
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.alert-success {
+  background: #e8f5e9;
+  color: #1b5e20;
+  border-color: #a5d6a7;
+}
+
+.alert-error {
+  background: #fff1f0;
+  color: #cf1322;
+  border-color: #ffa39e;
+}

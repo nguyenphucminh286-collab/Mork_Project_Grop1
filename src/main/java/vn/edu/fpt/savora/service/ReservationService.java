@@ -176,9 +176,13 @@ public class ReservationService {
         List<DiningTable> allTables = diningTableRepository.findAllByOrderByTableCodeAsc();
         final List<Reservation> dayReservations = loadDayReservationsSafely(targetDate);
 
+        int safeAdults = Math.max(adultCount, 0);
+        int safeChildren = Math.max(childCount, 0);
+        int requestedGuests = safeAdults + safeChildren;
+
         return allTables.stream()
                 .filter(t -> area == null || area.isBlank() || "ALL".equalsIgnoreCase(area) || t.getArea().equalsIgnoreCase(area))
-                .map(table -> evaluateTableForSlot(table, targetDate, targetTime, dayReservations, now))
+                .map(table -> evaluateTableForSlot(table, targetDate, targetTime, requestedGuests, dayReservations, now))
                 .collect(Collectors.toList());
     }
 
@@ -204,6 +208,7 @@ public class ReservationService {
             DiningTable table,
             LocalDate targetDate,
             LocalTime targetTime,
+            int requestedGuests,
             List<Reservation> dayReservations,
             LocalDateTime now
     ) {
@@ -277,6 +282,12 @@ public class ReservationService {
                     break;
                 }
             }
+        }
+
+        // 4. Filter out tables whose seat capacity is smaller than requested party size
+        if (bookable && requestedGuests > 0 && table.getCapacity() != null && requestedGuests > table.getCapacity()) {
+            bookable = false;
+            reason = "Capacity max " + table.getCapacity() + " seats (party of " + requestedGuests + ")";
         }
 
         return TableAvailabilityResponse.builder()

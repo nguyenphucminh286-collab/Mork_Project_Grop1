@@ -6,7 +6,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let allKitchenItems = [];
   let selectedTableFilter = 'ALL';
   let activeViewMode = 'kanban'; // 'kanban' | 'table'
-  let activeKpiFilter = 'ALL';   // 'ALL' | 'COOKING' | 'READY' | 'SERVED'
+  let activeKpiFilter = 'ALL';   // 'ALL' | 'PENDING' | 'COOKING' | 'READY' | 'SERVED'
+  const btnChefFilterAll = document.getElementById('btnChefFilterAll');
 
   const colPendingList = document.getElementById('colPendingList');
   const colCookingList = document.getElementById('colCookingList');
@@ -206,6 +207,11 @@ document.addEventListener('DOMContentLoaded', () => {
       card.classList.toggle('active', active);
       card.setAttribute('aria-pressed', String(active));
     });
+    if (btnChefFilterAll) {
+      const isAll = activeKpiFilter === 'ALL';
+      btnChefFilterAll.classList.toggle('active', isAll);
+      btnChefFilterAll.setAttribute('aria-pressed', String(isAll));
+    }
   }
 
   function renderKitchenView() {
@@ -236,7 +242,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (chefBoardGrid) chefBoardGrid.hidden = true;
       if (chefTableGroupGrid) {
         chefTableGroupGrid.hidden = false;
-        renderTableGroupView(filtered.filter((i) => i.itemStatus !== 'SERVED'));
+        const tableActiveItems = filtered.filter((i) => {
+          if (i.itemStatus === 'SERVED') return false;
+          return activeKpiFilter === 'ALL' || i.itemStatus === activeKpiFilter;
+        });
+        renderTableGroupView(tableActiveItems);
       }
       return;
     }
@@ -247,7 +257,7 @@ document.addEventListener('DOMContentLoaded', () => {
       chefBoardGrid.classList.toggle('is-single-col', activeKpiFilter !== 'ALL');
     }
 
-    if (colWrapPending) colWrapPending.hidden = activeKpiFilter !== 'ALL';
+    if (colWrapPending) colWrapPending.hidden = activeKpiFilter !== 'ALL' && activeKpiFilter !== 'PENDING';
     if (colWrapCooking) colWrapCooking.hidden = activeKpiFilter !== 'ALL' && activeKpiFilter !== 'COOKING';
     if (colWrapReady)   colWrapReady.hidden   = activeKpiFilter !== 'ALL' && activeKpiFilter !== 'READY';
 
@@ -426,9 +436,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  btnChefFilterAll?.addEventListener('click', () => {
+    activeKpiFilter = 'ALL';
+    renderKitchenView();
+  });
+
   loadKitchenQueue();
   if (window.SavoraApp && SavoraApp.onRealtimeSync) {
     SavoraApp.onRealtimeSync(loadKitchenQueue);
   }
-  setInterval(loadKitchenQueue, 2500);
+  setInterval(() => {
+    if (!document.hidden) loadKitchenQueue();
+  }, 2500);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) loadKitchenQueue();
+  });
 });

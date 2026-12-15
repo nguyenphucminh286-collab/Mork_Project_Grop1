@@ -1,24 +1,88 @@
-# Savora - Restaurant Management System
+# Savora Fine Dining & Lounge — Restaurant Management System
 
-**Savora** is a web-based Restaurant Management System built with **Java 17 + Spring Boot 3.2.5 + MySQL 8.0 + Pure HTML/CSS/JS** and configured to run seamlessly on **VS Code**.
+**Savora** is a web-based Restaurant Management System built with **Java 21 + Spring Boot 4.1.2 + Thymeleaf + MySQL 8.0 / H2 + HTML/CSS/JS**.
 
-## 1. Initial Setup & Authentication Module
-1. **Environment & Configuration**:
-   - [`pom.xml`](pom.xml): Java 17, Spring Boot Web, Spring Data JPA, Spring Security OAuth2 Client (Google & Facebook Login), MySQL Driver, Lombok, jBCrypt.
-   - [`application.properties`](src/main/resources/application.properties): MySQL (`savora_db`) configuration, Google & Facebook OAuth2 Client configuration, running on port `8083`.
-   - [`database/savora_mysql_schema.sql`](database/savora_mysql_schema.sql): Complete MySQL 8.0 database schema (14 tables, triggers, indexes, and sample seed data).
-   - [`.vscode/`](.vscode/launch.json): One-click Run & Debug configuration for VS Code.
-2. **Shared JPA Entities & Enums**:
-   - `vn.edu.fpt.savora.model.*`: 13 JPA Entities (`User`, `Role`, `Category`, `Dish`, `DishImage`, `DiningTable`, `Reservation`, `RestaurantOrder`, `OrderItem`, `Payment`, `Voucher`, `Review`, `EmailVerification`).
-   - `vn.edu.fpt.savora.enums.*`: 11 status and type Enums.
-3. **Authentication Module (Email/Password + Google OAuth2 + Facebook OAuth2)**:
-   - Backend: [`SecurityConfig.java`](src/main/java/vn/edu/fpt/savora/config/SecurityConfig.java), [`AuthController.java`](src/main/java/vn/edu/fpt/savora/controller/auth/AuthController.java), [`AuthService.java`](src/main/java/vn/edu/fpt/savora/service/AuthService.java), [`UserRepository.java`](src/main/java/vn/edu/fpt/savora/repository/UserRepository.java), [`RoleRepository.java`](src/main/java/vn/edu/fpt/savora/repository/RoleRepository.java).
-   - Frontend: [`login.html`](src/main/resources/static/public/auth/login.html), [`view-home.html`](src/main/resources/static/public/home/view-home.html), [`login.css`](src/main/resources/static/assets/css/public/login.css), [`auth.js`](src/main/resources/static/assets/js/public/auth.js), [`api.js`](src/main/resources/static/assets/js/common/api.js).
+---
 
-## 2. Module Directory Structure for Team Collaboration
-Dedicated package and static folders (`admin/`, `staff/`, `customer/`, `public/menu/`, `public/reservation/`) are pre-initialized with `.gitkeep` so each team member can develop and push their assigned features:
-- `src/main/java/vn/edu/fpt/savora/controller/{admin,customer,staff}/`
-- `src/main/resources/static/{admin,customer,staff}/`
-- `src/main/resources/static/public/{menu,reservation}/`
-- `src/main/resources/static/assets/css/{admin,customer,staff}/`
-- `src/main/resources/static/assets/js/{admin,customer,staff}/`
+## 1. Tech Stack
+
+- **Backend:** Java 21, Spring Boot `4.1.2` (`spring-boot-starter-webmvc`, `spring-boot-starter-thymeleaf`, `spring-boot-starter-data-jpa`, `spring-boot-starter-validation`, `spring-boot-starter-security`, `spring-boot-starter-oauth2-client`)
+- **Database:** MySQL 8.0 (`savora_db`, default profile) and H2 in MySQL compatibility mode (`render` profile & test suite)
+- **Libraries:** Lombok `1.18.46`, MapStruct `1.6.3`, jBCrypt `0.4`, Cloudinary `1.39.0`, Jakarta Mail `2.1.5` / Angus Mail `2.0.3`
+- **Frontend:** Thymeleaf SSR templates, Vanilla CSS & JavaScript (`src/main/resources/static/assets/`)
+- **Server Port:** `http://localhost:8080` (overrideable via `PORT` / `SERVER_PORT`)
+
+---
+
+## 2. Core Features & Portals
+
+- **Public & Customer Experience (`/home`, `/contact`, `/customer/**`):**
+  - Live floor map and real-time table availability filtering by date, arrival time (10:30–21:00, 120m dining + 10m cleaning turnaround), zone, and party size (`adults + children <= capacity`).
+  - Online reservations with optional **Visual Pre-Order Menu** (50% dish deposit), VIP / group (`>= 6` guests) 200,000 VND hold deposit, event/occasion discounts (`Birthday -15%`, `Anniversary -10%`, `Business -10%`, `Dating -5%`), and active promotional vouchers.
+  - **Savora Wallet (`/customer/wallet`):** MBBank VietQR top-up with SePay webhook auto-verification (`1–2s` silent polling & confirmation animation), instant deposit settlement, and automatic `100%` refund to Wallet on cancellations `>= 2` hours prior.
+  - **Dedicated Customer Account Profile (`/customer/profile`)** and **3-step Email OTP Password Reset (`/forgot-password`)**, plus **Email/Password** and **Google OAuth2** sign-in.
+  - **Domain-Locked Savora AI Concierge:** Gemini-powered + local fallback assistant with live menu/table/voucher awareness and signed-in customer recognition.
+- **Table QR Dine-In Ordering (`/qr/table/{tableCode}?token=...`):**
+  - Token-secured table menu with mobile-first 2-column dish grid, sticky glass order bar & drawer, sold-out visibility (`OUT_OF_STOCK` disabled), live kitchen progress polling, VietQR / Cash settlement, and **1–5★ Dish Ratings** after serving.
+- **Waiter Portal (`/staff/tables`) & Chef Kitchen Display (`/staff/kitchen`):**
+  - Role-separated Waiter floor management (Today & Upcoming bookings, Walk-in 60m safety lock, Early check-in, Voucher & Event Discount billing modal, VietQR / Cash checkout) and Chef KDS (Kanban + Group by Table views, KPI status filters, batch cook controls).
+- **Admin Dashboard (`/admin/dashboard`):**
+  - Style 3 gallery views for Menu Dishes & Tables/QR with pagination and modal editors, Voucher management, Live Table Orders monitor, Wallet & Deposit queue, Analytics, User Activity Logs, and AI configuration/usage logs.
+
+---
+
+## 3. Project Structure
+
+```text
+src/main/java/vn/edu/fpt/savora/
+├── common/         # Shared API response wrapper
+├── config/         # SecurityConfig, WebMvcConfig, SavoraDatabaseSeeder, schema migration
+├── controller/     # auth/, customer/, publicpage/, qr/, staff/, admin/
+├── dto/            # request/, response/
+├── entity/         # 19 JPA entities
+├── enums/          # 16 domain enums
+├── exception/      # AppException, ErrorCode, GlobalExceptionHandler
+├── mapper/         # MapStruct mappers
+├── repository/     # 18 Spring Data JPA repositories
+├── scheduler/      # Scheduled reservation/payment/voucher expiration jobs
+├── security/       # AuthInterceptor, SessionSecurityBridgeFilter, CSRF filter, PasswordUtils
+└── service/        # 14 business & integration services
+
+src/main/resources/
+├── application.yml           # Default MySQL config (port 8080)
+├── application-render.yml    # H2 file DB profile (`SPRING_PROFILES_ACTIVE=render`)
+├── application-oauth2.yml    # Google OAuth2 client settings
+├── static/assets/            # css/, js/, images/
+└── templates/                # Thymeleaf pages & fragments
+```
+
+---
+
+## 4. Running Locally & Testing
+
+### Prerequisites
+- JDK 21+
+- Maven 3.9+
+- MySQL 8.0+ (for default profile) or run with `-Dspring-boot.run.profiles=render` for zero-setup H2
+
+### Run Application
+```bash
+# Default MySQL profile (jdbc:mysql://localhost:3306/savora_db)
+mvn spring-boot:run
+
+# Quick H2 profile without local MySQL
+mvn spring-boot:run -Dspring-boot.run.profiles=render
+```
+
+Open `http://localhost:8080`. Sensitive local overrides (such as `GOOGLE_CLIENT_SECRET`, `email.sender`, `email.password`) belong in gitignored `src/main/resources/application-local.properties` or environment variables (`DB_PASSWORD`, `GEMINI_API_KEY`, `MODA_EMAIL_SENDER`, `MODA_EMAIL_PASSWORD`, `SAVORA_SEPAY_WEBHOOK_API_KEY`).
+
+### Demo Accounts (Seeded on Empty DB, Password: `123456`)
+- **Admin:** `admin@savora.vn`
+- **Staff (Waiter):** `staff@savora.vn`
+- **Chef:** `chef@savora.vn`
+- **Customer:** `customer@savora.vn`
+
+### Run Test Suite
+```bash
+mvn test -B
+```

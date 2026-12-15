@@ -20,6 +20,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const MAX_STORED_TURNS = 12;
     let conversationHistory = [];
     let isSending = false;
+    let currentGuestName = '';
+    let currentGuestAuthenticated = false;
 
     const escapeHtml = (str) => String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -106,11 +108,15 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const renderWelcomeMessage = () => {
+        const welcomeText = (currentGuestAuthenticated && currentGuestName)
+            ? `👋 Welcome back, **${currentGuestName}**!\nIt is always our pleasure to host a **valued customer** of **Savora Fine Dining & Lounge**. I can assist you with your **bookings & wallet**, **signature menu dishes**, **live tables**, **pre-order deposits & event discounts**, **Table QR ordering**, and **feedback**.\n\nHow may I assist you today?`
+            : '👋 Welcome to **Savora AI**!\nI am dedicated exclusively to **Savora Restaurant’s website** (available & sold-out menu dishes, live tables, pre-order menu & booking deposits, Birthday & Event discounts, Savora Wallet 1.5s VietQR top-up, Table QR ordering & 1–5★ dish ratings, VietQR/Cash checkout, vouchers, OTP password reset, and feedback).\n\nHow can I help you with Savora today?';
         appendMessage(
             'bot',
-            '👋 Welcome to **Savora AI**!\nI am dedicated exclusively to **Savora Restaurant’s website** (available & sold-out menu dishes, live tables, pre-order menu & booking deposits, Birthday & Event discounts, Savora Wallet 1.5s VietQR top-up, Table QR ordering & 1–5★ dish ratings, VietQR/Cash checkout, vouchers, OTP password reset, and feedback).\n\nHow can I help you with Savora today?',
+            welcomeText,
             [
                 { label: '🪑 Book a Table', url: '/home#tables-section' },
+                ...(currentGuestAuthenticated ? [{ label: '📅 My Bookings', url: '/customer/reservations' }] : []),
                 { label: '💳 Savora Wallet', url: '/customer/wallet' },
                 { label: '🍽️ Signature Menu', url: '/home#menu' },
                 { label: '🎁 Voucher & Event Deals', url: '/home#deals' },
@@ -131,9 +137,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const refreshAiStatus = async () => {
         if (!subtitleEl || typeof SavoraApp === 'undefined') return;
         try {
-            await SavoraApp.fetchApi('/api/public/chatbot/status');
-            subtitleEl.textContent = '🟢 Savora AI • Online';
+            const res = await SavoraApp.fetchApi('/api/public/chatbot/status');
+            const data = res?.data || {};
+            const prevName = currentGuestName;
+            const prevAuth = currentGuestAuthenticated;
+            currentGuestAuthenticated = Boolean(data.authenticated && data.guestName);
+            currentGuestName = currentGuestAuthenticated ? String(data.guestName).trim() : '';
+
+            subtitleEl.textContent = currentGuestAuthenticated
+                ? `🟢 Savora AI • Welcome, ${currentGuestName}`
+                : '🟢 Savora AI • Online';
             subtitleEl.style.color = '#a5d6a7';
+
+            if (conversationHistory.length === 0 && (prevName !== currentGuestName || prevAuth !== currentGuestAuthenticated)) {
+                restoreOrWelcome();
+            }
         } catch {
             subtitleEl.textContent = '🟢 Savora AI • Online';
             subtitleEl.style.color = '#a5d6a7';
@@ -143,6 +161,32 @@ document.addEventListener('DOMContentLoaded', () => {
     const clientFallbackReply = (question) => {
         const lower = question.toLowerCase();
         const isVi = /[^\x00-\x7F]/.test(question) || /(anh|em|nạp|ví|cọc|món|bàn|thanh toán|đánh giá|quên mật khẩu|sinh nhật|kỷ niệm|hẹn hò)/i.test(lower);
+
+        if (/(you know me|know me|recognize me|recognise me|remember me|who am i|what'?s my name|my name|biết tôi|biết anh|biết chị|biết em|biết mình|tôi là ai|anh là ai|tên tôi|tên anh|khách hàng trân quý|khách hàng chân quý)/i.test(lower)) {
+            if (currentGuestAuthenticated && currentGuestName) {
+                return {
+                    blocked: false,
+                    answer: isVi
+                        ? `✨ Dạ tất nhiên rồi ạ! Chào mừng **${currentGuestName}** — bạn luôn là **khách hàng trân quý** của **Savora Fine Dining & Lounge**! Rất hân hạnh được đồng hành cùng bạn hôm nay.`
+                        : `✨ Yes, of course! Welcome back, **${currentGuestName}** — you are a **valued guest** of **Savora Fine Dining & Lounge**! How may I assist you today?`,
+                    links: [
+                        { label: '📅 My Bookings', url: '/customer/reservations' },
+                        { label: '💳 Savora Wallet', url: '/customer/wallet' },
+                        { label: '🪑 Book a Table', url: '/home#tables-section' }
+                    ]
+                };
+            }
+            return {
+                blocked: false,
+                answer: isVi
+                    ? '✨ Bạn luôn là **vị khách trân quý** của **Savora Fine Dining & Lounge**! Hãy **Đăng nhập** để mình nhận ra tên và kiểm tra **Ví Savora / Đặt bàn** giúp bạn nhé.'
+                    : '✨ You are always a **valued guest** of **Savora Fine Dining & Lounge**! Please **Sign In** so I can greet you by name and access your **Wallet & Bookings**.',
+                links: [
+                    { label: '🔐 Sign In', url: '/login' },
+                    { label: '🪑 Book a Table', url: '/home#tables-section' }
+                ]
+            };
+        }
 
         if (/(birthday|sinh nhật|sinh nhat|anniversary|kỷ niệm|ky niem|dating|hẹn hò|business|corporate|event discount|giảm giá sự kiện|sự kiện)/i.test(lower)) {
             return {

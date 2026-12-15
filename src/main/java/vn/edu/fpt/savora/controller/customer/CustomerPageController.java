@@ -48,7 +48,11 @@ public class CustomerPageController {
             return "redirect:/login";
         }
         User user = userRepository.findById(userId).orElse(null);
-        model.addAttribute("staffUser", user);
-        return "staff/profile/waiter-profile";
+        if (user == null) {
+            return "redirect:/login";
+        }
+        model.addAttribute("customerUser", user);
+        model.addAttribute("walletBalance", walletService.getCustomerBalance(userId));
+        return "customer/account/profile";
     }
 }

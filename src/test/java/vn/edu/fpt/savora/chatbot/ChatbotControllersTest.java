@@ -120,4 +120,35 @@ class ChatbotControllersTest {
                 .andExpect(jsonPath("$.success").value(true));
         verify(chatbotService).clearUsageLogs();
     }
+
+    @Test
+    void signedInCustomerSessionPassesUserIdToStatusAndAskEndpoints() throws Exception {
+        MockHttpSession customerSession = new MockHttpSession();
+        customerSession.setAttribute("userId", 42);
+
+        when(chatbotService.getPublicAiStatus(42)).thenReturn(Map.of(
+                "aiActive", true,
+                "authenticated", true,
+                "guestName", "Long Nguyen"
+        ));
+        when(chatbotService.processCustomerMessage(eq("you know me"), anyList(), eq(42))).thenReturn(Map.of(
+                "blocked", false,
+                "mode", "GEMINI",
+                "answer", "Welcome back, Long Nguyen!",
+                "links", List.of()
+        ));
+
+        mockMvc.perform(get("/api/public/chatbot/status").session(customerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.authenticated").value(true))
+                .andExpect(jsonPath("$.data.guestName").value("Long Nguyen"));
+
+        mockMvc.perform(post("/api/public/chatbot/ask")
+                        .session(customerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"you know me\",\"history\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.blocked").value(false))
+                .andExpect(jsonPath("$.data.answer").value("Welcome back, Long Nguyen!"));
+    }
 }

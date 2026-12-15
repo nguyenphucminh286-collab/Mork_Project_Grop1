@@ -59,7 +59,7 @@ class SavoraIntegrationTest {
         MvcResult result = mockMvc.perform(get("/home"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("/assets/css/public/global.css?v=4")))
-                .andExpect(content().string(containsString("/assets/js/public/chatbot.js?v=5")))
+                .andExpect(content().string(containsString("/assets/js/public/chatbot.js?v=6")))
                 .andExpect(content().string(containsString("savora-chat-clear")))
                 .andReturn();
 
@@ -163,5 +163,31 @@ class SavoraIntegrationTest {
                 .andExpect(jsonPath("$.data.bankId").value("MB"))
                 .andExpect(jsonPath("$.data.accountNo").value("68686888686888"))
                 .andExpect(jsonPath("$.data.accountName").value("NGUYEN THANH LONG"));
+    }
+
+    @Test
+    void signedInCustomerChatbotRecognizesValuedGuestEndToEnd() throws Exception {
+        User customer = userRepository.findByEmailIgnoreCase("customer@savora.vn").orElseThrow();
+        MockHttpSession customerSession = new MockHttpSession();
+        customerSession.setAttribute("userId", customer.getUserId());
+        customerSession.setAttribute("roleId", 2);
+        customerSession.setAttribute("roleName", "CUSTOMER");
+
+        String expectedFullName = (customer.getFirstName() + " " + customer.getLastName()).trim();
+
+        mockMvc.perform(get("/api/public/chatbot/status").session(customerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.authenticated").value(true))
+                .andExpect(jsonPath("$.data.guestName").value(expectedFullName));
+
+        mockMvc.perform(post("/api/public/chatbot/ask")
+                        .session(customerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"you know me\",\"history\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.blocked").value(false))
+                .andExpect(jsonPath("$.data.answer", containsString(expectedFullName)))
+                .andExpect(jsonPath("$.data.answer", containsString("customer@savora.vn")));
     }
 }

@@ -6,6 +6,7 @@ target/
 
 # Local environment / sensitive configs
 **/application-local.properties
+**/application-local.yml
 .env
 
 # Uploads directory (nếu lưu local tạm thời)
@@ -37,8 +38,3 @@ uploads/*
 ### OS ###
 .DS_Store
 Thumbs.db
-
-.env
-application-local.properties
-application-local.yml
-target/
