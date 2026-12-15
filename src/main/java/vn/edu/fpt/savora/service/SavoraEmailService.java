@@ -5,18 +5,37 @@ import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 /**
- * Spring Boot SMTP email service for feedback confirmations and replies.
+ * Email service supporting HTTPS API/Webhook transport (for Render Free / port 443)
+ * and Gmail SMTP fallback (for local development).
  */
 @Service
 public class SavoraEmailService {
 
     private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final String DEFAULT_BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
+    private static final String DEFAULT_SENDER_NAME = "Savora Fine Dining & Lounge";
+
+    private final HttpClient httpClient;
+    private final JsonMapper jsonMapper = JsonMapper.shared();
 
     @Value("${email.sender:facc6604@gmail.com}")
     private String senderEmail;
@@ -24,7 +43,176 @@ public class SavoraEmailService {
     @Value("${email.password:edav mted bvdh tjhu}")
     private String senderPassword;
 
+    @Value("${email.brevo-api-key:}")
+    private String brevoApiKey;
+
+    @Value("${email.webhook-url:}")
+    private String webhookUrl;
+
+    @Value("${email.webhook-secret:}")
+    private String webhookSecret;
+
+    private String brevoApiUrl = DEFAULT_BREVO_API_URL;
+
+    public SavoraEmailService() {
+        this(HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build());
+    }
+
+    SavoraEmailService(HttpClient httpClient) {
+        this.httpClient = httpClient;
+    }
+
+    void setSenderEmail(String senderEmail) {
+        this.senderEmail = senderEmail;
+    }
+
+    void setSenderPassword(String senderPassword) {
+        this.senderPassword = senderPassword;
+    }
+
+    void setBrevoApiKey(String brevoApiKey) {
+        this.brevoApiKey = brevoApiKey;
+    }
+
+    void setBrevoApiUrl(String brevoApiUrl) {
+        this.brevoApiUrl = brevoApiUrl;
+    }
+
+    void setWebhookUrl(String webhookUrl) {
+        this.webhookUrl = webhookUrl;
+    }
+
+    void setWebhookSecret(String webhookSecret) {
+        this.webhookSecret = webhookSecret;
+    }
+
     public void sendEmail(String to, String subject, String htmlContent) throws MessagingException {
+        String finalSender = resolveValue(senderEmail, "MODA_EMAIL_SENDER");
+        String resolvedBrevoKey = resolveValue(brevoApiKey, "BREVO_API_KEY");
+        if (!resolvedBrevoKey.isEmpty()) {
+            sendViaBrevoApi(finalSender, to, subject, htmlContent, resolvedBrevoKey);
+            return;
+        }
+
+        String resolvedWebhookUrl = resolveValue(webhookUrl, "EMAIL_WEBHOOK_URL");
+        if (!resolvedWebhookUrl.isEmpty()) {
+            String resolvedSecret = resolveValue(webhookSecret, "EMAIL_WEBHOOK_SECRET");
+            sendViaWebhookRelay(resolvedWebhookUrl, resolvedSecret, finalSender, to, subject, htmlContent);
+            return;
+        }
+
+        sendViaGmailSmtp(finalSender, to, subject, htmlContent);
+    }
+
+    private void sendViaBrevoApi(
+            String finalSender,
+            String to,
+            String subject,
+            String htmlContent,
+            String apiKey
+    ) throws MessagingException {
+        if (finalSender.isEmpty()) {
+            throw new MessagingException("Missing sender email (MODA_EMAIL_SENDER) for Brevo API delivery.");
+        }
+        String endpoint = (brevoApiUrl != null && !brevoApiUrl.isBlank()) ? brevoApiUrl.trim() : DEFAULT_BREVO_API_URL;
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("sender", Map.of("name", DEFAULT_SENDER_NAME, "email", finalSender));
+        body.put("to", List.of(Map.of("email", to)));
+        body.put("subject", subject);
+        body.put("htmlContent", htmlContent);
+
+        try {
+            String json = jsonMapper.writeValueAsString(body);
+            HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .header("api-key", apiKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(json))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new MessagingException("Brevo HTTP " + response.statusCode() + ": " + safeSnippet(response.body()));
+            }
+        } catch (MessagingException me) {
+            throw me;
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new MessagingException("Brevo email delivery interrupted.", ie);
+        } catch (IOException | RuntimeException ex) {
+            throw new MessagingException("Brevo HTTPS email error: " + ex.getMessage(), ex);
+        }
+    }
+
+    private void sendViaWebhookRelay(
+            String endpointUrl,
+            String secret,
+            String finalSender,
+            String to,
+            String subject,
+            String htmlContent
+    ) throws MessagingException {
+        Map<String, Object> body = new LinkedHashMap<>();
+        if (!secret.isEmpty()) {
+            body.put("secret", secret);
+        }
+        body.put("fromName", DEFAULT_SENDER_NAME);
+        if (!finalSender.isEmpty()) {
+            body.put("replyTo", finalSender);
+        }
+        body.put("to", to);
+        body.put("subject", subject);
+        body.put("html", htmlContent);
+
+        try {
+            String json = jsonMapper.writeValueAsString(body);
+            HttpRequest.Builder reqBuilder = HttpRequest.newBuilder(URI.create(endpointUrl))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json));
+            if (!secret.isEmpty()) {
+                reqBuilder.header("X-Email-Secret", secret);
+            }
+
+            HttpResponse<String> response = httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofString());
+            int status = response.statusCode();
+            String respBody = response.body() != null ? response.body().trim() : "";
+            if (status < 200 || status >= 300) {
+                throw new MessagingException("Email webhook HTTP " + status + ": " + safeSnippet(respBody));
+            }
+            if (respBody.startsWith("<")) {
+                String lower = respBody.toLowerCase();
+                if (lower.contains("servicelogin") || lower.contains("accounts.google.com") || lower.contains("<html")) {
+                    throw new MessagingException("Email webhook returned HTML instead of JSON — ensure Google Apps Script Web App access is set to 'Anyone'.");
+                }
+            }
+            if (respBody.startsWith("{")) {
+                JsonNode node = jsonMapper.readTree(respBody);
+                if (node.has("ok") && !node.get("ok").asBoolean()) {
+                    throw new MessagingException("Email webhook rejected delivery: " + node.path("error").asString("unknown error"));
+                }
+            }
+        } catch (MessagingException me) {
+            throw me;
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new MessagingException("Email webhook delivery interrupted.", ie);
+        } catch (IOException | RuntimeException ex) {
+            throw new MessagingException("HTTPS email webhook error: " + ex.getMessage(), ex);
+        }
+    }
+
+    private void sendViaGmailSmtp(
+            String finalSender,
+            String to,
+            String subject,
+            String htmlContent
+    ) throws MessagingException {
         Properties props = new Properties();
         props.put("mail.smtp.auth", "true");
         props.put("mail.smtp.starttls.enable", "true");
@@ -36,15 +224,9 @@ public class SavoraEmailService {
         props.put("mail.smtp.timeout", "10000");
         props.put("mail.smtp.writetimeout", "10000");
 
-        final String finalSender = (senderEmail != null && !senderEmail.isBlank())
-                ? senderEmail.trim()
-                : System.getenv("MODA_EMAIL_SENDER");
-        final String finalPass = (senderPassword != null && !senderPassword.isBlank())
-                ? senderPassword.trim()
-                : System.getenv("MODA_EMAIL_PASSWORD");
-
-        if (finalSender == null || finalSender.isBlank() || finalPass == null || finalPass.isBlank()) {
-            throw new MessagingException("Missing Gmail SMTP credentials (email.sender / email.password).");
+        String finalPass = resolveValue(senderPassword, "MODA_EMAIL_PASSWORD");
+        if (finalSender.isEmpty() || finalPass.isEmpty()) {
+            throw new MessagingException("Missing email delivery credentials (configure EMAIL_WEBHOOK_URL, BREVO_API_KEY, or Gmail SMTP).");
         }
 
         Session session = Session.getInstance(props, new Authenticator() {
@@ -60,7 +242,48 @@ public class SavoraEmailService {
         email.setSubject(subject);
         email.setContent(htmlContent, "text/html; charset=UTF-8");
 
-        Transport.send(email);
+        try {
+            Transport.send(email);
+        } catch (MessagingException ex) {
+            if (isTimeoutOrConnectFailure(ex)) {
+                throw new MessagingException(
+                        ex.getMessage() + " (Outbound SMTP port 587 timed out — if hosted on Render Free, configure EMAIL_WEBHOOK_URL or BREVO_API_KEY to send via HTTPS 443.)",
+                        ex
+                );
+            }
+            throw ex;
+        }
+    }
+
+    private static boolean isTimeoutOrConnectFailure(Throwable ex) {
+        Throwable cur = ex;
+        while (cur != null) {
+            if (cur instanceof SocketTimeoutException || cur instanceof ConnectException) {
+                return true;
+            }
+            String msg = cur.getMessage();
+            if (msg != null && (msg.toLowerCase().contains("timeout") || msg.toLowerCase().contains("couldn't connect"))) {
+                return true;
+            }
+            cur = cur.getCause();
+        }
+        return false;
+    }
+
+    private static String resolveValue(String injected, String envName) {
+        if (injected != null && !injected.isBlank()) {
+            return injected.trim();
+        }
+        String env = System.getenv(envName);
+        return env != null ? env.trim() : "";
+    }
+
+    private static String safeSnippet(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "(empty response)";
+        }
+        String singleLine = raw.replaceAll("\\s+", " ").trim();
+        return singleLine.length() <= 180 ? singleLine : singleLine.substring(0, 179) + "…";
     }
 
     public void sendFeedbackConfirmationEmail(String userName, String userEmail, String userMessage) {
