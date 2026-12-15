@@ -1225,3 +1225,426 @@
   padding-top: 6px;
   border-top: 1px dashed var(--border-color);
 }
+
+/* ==========================================================================
+   Style 3: Gallery Card Grid + View Switch + Quick Create (+) & CRUD Modals
+   ========================================================================== */
+.adm-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.adm-view-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-white);
+  gap: 2px;
+}
+.adm-view-switch[hidden] {
+  display: none !important;
+}
+.adm-view-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.adm-view-btn.active {
+  background: var(--primary-color);
+  color: #ffffff;
+}
+
+.adm-quick-add-btn {
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #b85c38 0%, #8f4223 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(184, 92, 56, 0.28);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.adm-quick-add-btn[hidden] {
+  display: none !important;
+}
+.adm-quick-add-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 9px 22px rgba(184, 92, 56, 0.36);
+}
+
+/* Enlarged Dish Thumbnails in Fallback Table View */
+#tab-dishes .admin-dish-thumb {
+  width: 74px;
+  height: 74px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* Gallery Card Grid for Menu (#tab-dishes) */
+.adm-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.adm-gallery-grid[hidden],
+.adm-tables-grid[hidden],
+.admin-table-wrap[hidden] {
+  display: none !important;
+}
+
+.adm-dish-card {
+  border-radius: 16px;
+  border: 1.5px solid var(--border-color);
+  background: var(--subtle-surface);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.adm-dish-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+  border-color: var(--primary-color);
+}
+.adm-dish-card.is-sold-out {
+  opacity: 0.82;
+}
+.adm-dish-card__media {
+  position: relative;
+  height: 175px;
+  overflow: hidden;
+  background: var(--bg-white);
+}
+.adm-dish-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+.adm-dish-card:hover .adm-dish-card__media img {
+  transform: scale(1.03);
+}
+.adm-dish-card.is-sold-out .adm-dish-card__media img {
+  filter: grayscale(85%) brightness(0.88);
+}
+.adm-dish-card__sig {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(24, 21, 18, 0.84);
+  color: #f3c68f;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.adm-dish-card__status {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.adm-dish-card__body {
+  padding: 14px 15px 15px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 8px;
+}
+.adm-dish-card__meta {
+  font-size: 0.73rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--primary-color);
+}
+.adm-dish-card__title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--text-main);
+}
+.adm-dish-card__desc {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.48;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+}
+.adm-dish-card__price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-color);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.adm-dish-card__price {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #c62828;
+}
+:root[data-theme="dark"] .adm-dish-card__price {
+  color: #ff8a80;
+}
+.adm-dish-card__old-price {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.adm-dish-card__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+}
+.adm-dish-card__actions .adm-btn-xs {
+  justify-content: center;
+  padding: 7px 8px;
+}
+
+/* Gallery Card Grid for Dining Tables & QR (#tab-tables) */
+.adm-tables-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.adm-table-card {
+  border-radius: 16px;
+  border: 1.5px solid var(--border-color);
+  background: var(--subtle-surface);
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.adm-table-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+  border-color: var(--primary-color);
+}
+.adm-table-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.adm-table-card__ident {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.adm-table-card__code {
+  min-width: 56px;
+  height: 50px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #d32f2f 0%, #9a1414 100%);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(211, 47, 47, 0.25);
+}
+.adm-table-card__name {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.3;
+}
+.adm-table-card__meta {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-top: 2px;
+}
+.adm-table-card__note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--bg-white);
+  border: 1px solid var(--border-color);
+}
+.adm-table-card__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-color);
+}
+.adm-table-card__actions .adm-btn-xs {
+  justify-content: center;
+  padding: 7px 10px;
+}
+
+/* Create / Edit CRUD Modals (Distinct Create Copper vs Edit Royal Blue Headers) */
+.adm-crud-backdrop {
+  z-index: 3100;
+}
+.adm-crud-card {
+  width: 100%;
+  max-width: 540px;
+  max-height: 92vh;
+  background: var(--bg-white);
+  color: var(--text-main);
+  border-radius: 20px;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.adm-crud-card--wide {
+  max-width: 820px;
+}
+.adm-crud-head {
+  padding: 16px 22px;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.adm-crud-head.is-create-mode {
+  background: linear-gradient(135deg, #b85c38 0%, #8f4223 100%);
+}
+.adm-crud-head.is-edit-mode {
+  background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+}
+.adm-crud-head h3 {
+  margin: 3px 0 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+.adm-crud-mode-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.adm-crud-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.adm-crud-body {
+  padding: 20px 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.adm-crud-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.35fr);
+  gap: 20px;
+  align-items: start;
+}
+.adm-dish-preview-frame {
+  width: 100%;
+  height: 210px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid var(--border-color);
+  background: var(--subtle-surface);
+  margin-bottom: 12px;
+}
+.adm-dish-preview-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.adm-table-qr-banner {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--subtle-surface);
+  border: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.adm-crud-footer {
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.adm-crud-footer__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+@media (max-width: 1150px) {
+  .adm-gallery-grid,
+  .adm-tables-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .adm-crud-grid {
+    grid-template-columns: 1fr;
+  }
+  .adm-dish-preview-frame {
+    height: 170px;
+  }
+}
+
+@media (max-width: 640px) {
+  .adm-gallery-grid,
+  .adm-tables-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="/assets/css/public/global.css?v=4">
     <link rel="stylesheet" href="/assets/css/public/home.css?v=4">
     <link rel="stylesheet" href="/assets/css/staff/waiter.css?v=5">
-    <link rel="stylesheet" href="/assets/css/admin/admin.css?v=14">
+    <link rel="stylesheet" href="/assets/css/admin/admin.css?v=15">
 </head>
 <body class="admin-workspace">
 <div th:replace="~{fragments/header :: siteHeader}"></div>
@@ -103,14 +103,26 @@
                 <p id="admin-section-group">Operations</p>
                 <h1 id="admin-page-title" tabindex="-1">Overview</h1>
             </div>
-            <button type="button" class="adm-refresh btn-icon-refresh" id="btn-admin-refresh" title="Refresh" aria-label="Refresh">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>
-                    <path d="M21 3v5h-5"/>
-                    <path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>
-                    <path d="M8 16H3v5"/>
-                </svg>
-            </button>
+            <div class="adm-heading-actions">
+                <div class="adm-view-switch" id="adm-view-mode-switch" hidden>
+                    <button type="button" class="adm-view-btn active" data-view="grid" id="btn-adm-view-grid" title="Gallery Grid View">⊞ Grid</button>
+                    <button type="button" class="adm-view-btn" data-view="table" id="btn-adm-view-table" title="Compact Table View">☰ Table</button>
+                </div>
+                <button type="button" class="adm-quick-add-btn" id="btn-adm-quick-create" hidden title="Create new item" aria-label="Create new item">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 5v14"/><path d="M5 12h14"/>
+                    </svg>
+                    <span id="btn-adm-quick-create-label">Add Dish</span>
+                </button>
+                <button type="button" class="adm-refresh btn-icon-refresh" id="btn-admin-refresh" title="Refresh" aria-label="Refresh">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>
+                        <path d="M21 3v5h-5"/>
+                        <path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>
+                        <path d="M8 16H3v5"/>
+                    </svg>
+                </button>
+            </div>
         </header>
 
     <section class="admin-tab-pane active" id="tab-overview" aria-label="Overview">
@@ -267,183 +279,113 @@
         </div>
     </section>
 
-    <!-- TAB 3: Menu & Dish Management -->
+    <!-- TAB 3: Menu & Dish Management (Full-Width Gallery Grid / Table + Pagination) -->
     <section class="admin-tab-pane" id="tab-dishes">
-        <div class="admin-split-grid">
-            <!-- Left Form: Add / Edit Dish -->
-            <div class="admin-panel">
-                <div class="admin-panel-title">
-                    <span id="adm-dish-form-title">Dish details</span>
-                    <button type="button" class="adm-btn-xs" id="btn-adm-dish-reset">Clear Form</button>
+        <div class="admin-panel">
+            <div class="admin-panel-title">
+                <div>
+                    <span>Menu items <small class="adm-chart-pill" id="adm-kpi-dishes-sub"></small></span>
+                    <div style="font-size:0.75rem;color:var(--text-muted);font-weight:600;margin-top:2px;">
+                        Visual menu showcase — click <strong>+ Add Dish</strong> beside Refresh to create, or <strong>Edit</strong> on any dish to customize details &amp; photo
+                    </div>
                 </div>
-                <form id="adm-dish-form">
-                    <input type="hidden" id="adm-dish-id">
-                    <div class="pasgo-field">
-                        <label>Dish Name *</label>
-                        <input type="text" id="adm-dish-name" class="pasgo-control" required placeholder="e.g. Wagyu Ribeye Steak">
-                    </div>
-                    <div class="pasgo-row-2">
-                        <div class="pasgo-field">
-                            <label>Category *</label>
-                            <select id="adm-dish-category" class="pasgo-control"></select>
-                        </div>
-                        <div class="pasgo-field">
-                            <label>Prep Time (Mins)</label>
-                            <input type="number" id="adm-dish-prep" class="pasgo-control" value="15" min="1">
-                        </div>
-                    </div>
-                    <div class="pasgo-row-2">
-                        <div class="pasgo-field">
-                            <label>Original Price (VND) *</label>
-                            <input type="number" id="adm-dish-price" class="pasgo-control" required placeholder="350000" min="1000">
-                        </div>
-                        <div class="pasgo-field">
-                            <label>Sale Price (VND)</label>
-                            <input type="number" id="adm-dish-discount" class="pasgo-control" placeholder="Optional">
-                        </div>
-                    </div>
-                    <div class="pasgo-row-2">
-                        <div class="pasgo-field">
-                            <label>Status</label>
-                            <select id="adm-dish-status" class="pasgo-control">
-                                <option value="AVAILABLE">Available</option>
-                                <option value="OUT_OF_STOCK">Sold Out</option>
-                                <option value="HIDDEN">Hidden</option>
-                            </select>
-                        </div>
-                        <div class="pasgo-field">
-                            <label>Signature Dish?</label>
-                            <select id="adm-dish-signature" class="pasgo-control">
-                                <option value="true">★ Yes (Signature)</option>
-                                <option value="false">Standard Dish</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="pasgo-field">
-                        <label class="adm-label-icon">
-                            <svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-                            <span>Upload Dish Photo (Cloudinary — Max 5MB)</span>
-                        </label>
-                        <input type="file" id="adm-dish-file" accept="image/*" class="pasgo-control" style="padding:7px;">
-                        <div id="adm-upload-status" style="font-size:0.74rem;color:var(--primary-color);font-weight:700;margin-top:4px;display:none;"></div>
-                    </div>
-                    <div class="pasgo-field">
-                        <label>Or Image URL (Auto-filled after Cloudinary Upload)</label>
-                        <div style="display:flex;gap:10px;align-items:center;">
-                            <input type="text" id="adm-dish-thumb" class="pasgo-control" placeholder="https://res.cloudinary.com/dej5mxdrt/...">
-                            <img id="adm-dish-preview" src="https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=300&q=80" alt="Preview" class="admin-dish-thumb" style="width:42px;height:42px;flex-shrink:0;">
-                        </div>
-                    </div>
-                    <div class="pasgo-field">
-                        <label>Culinary Description</label>
-                        <input type="text" id="adm-dish-desc" class="pasgo-control" placeholder="Short description of ingredients...">
-                    </div>
-                    <button type="submit" class="btn btn-primary adm-submit-btn" id="btn-adm-dish-save">
-                        <svg class="adm-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                        <span>Save Menu Dish</span>
-                    </button>
-                </form>
+                <div class="adm-toolbar-controls">
+                    <input type="text" id="adm-dish-search" class="pasgo-control adm-filter-search" placeholder="Search dishes or ingredients...">
+                    <select id="adm-dish-filter-cat" class="pasgo-control adm-filter-select">
+                        <option value="ALL">All Categories</option>
+                    </select>
+                    <select id="adm-dish-filter-status" class="pasgo-control adm-filter-select">
+                        <option value="ALL">All Statuses</option>
+                        <option value="AVAILABLE">Available</option>
+                        <option value="OUT_OF_STOCK">Sold Out</option>
+                        <option value="HIDDEN">Hidden</option>
+                        <option value="SIGNATURE">★ Signature Only</option>
+                    </select>
+                    <select id="adm-dishes-page-size" class="pasgo-control" style="width:auto;padding:7px 10px;font-size:0.8rem;">
+                        <option value="4">4 / page</option>
+                        <option value="6" selected>6 / page</option>
+                        <option value="9">9 / page</option>
+                        <option value="12">12 / page</option>
+                    </select>
+                </div>
             </div>
 
-            <!-- Right Table: All Dishes -->
-            <div class="admin-panel">
-                <div class="admin-panel-title">
-                    <span>Menu items <small class="adm-chart-pill" id="adm-kpi-dishes-sub"></small></span>
-                </div>
-                <div class="admin-table-wrap">
-                    <table class="admin-table">
-                        <thead>
-                            <tr>
-                                <th>Dish</th>
-                                <th>Category</th>
-                                <th>Price</th>
-                                <th>Prep</th>
-                                <th>Status</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="adm-dishes-tbody"></tbody>
-                    </table>
-                </div>
+            <div class="adm-gallery-grid" id="adm-dishes-grid"></div>
+
+            <div class="admin-table-wrap" id="adm-dishes-table-wrap" hidden>
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Dish</th>
+                            <th>Category</th>
+                            <th>Price</th>
+                            <th>Prep</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adm-dishes-tbody"></tbody>
+                </table>
             </div>
+
+            <div class="adm-pagination-bar" id="adm-dishes-pagination"></div>
         </div>
     </section>
 
-    <!-- TAB 3: Dining Tables & QR -->
+    <!-- TAB 3: Dining Tables & QR (Full-Width Card Grid / Table + Pagination) -->
     <section class="admin-tab-pane" id="tab-tables">
-        <div class="admin-split-grid">
-            <div class="admin-panel">
-                <div class="admin-panel-title">
-                    <span id="adm-table-form-title">Table details</span>
-                    <button type="button" class="adm-btn-xs" id="btn-adm-table-reset">Clear Form</button>
+        <div class="admin-panel">
+            <div class="admin-panel-title">
+                <div>
+                    <span>Dining tables <small class="adm-chart-pill" id="adm-kpi-tables-sub"></small></span>
+                    <div style="font-size:0.75rem;color:var(--text-muted);font-weight:600;margin-top:2px;">
+                        Floor zones, seating capacity &amp; live Table QR links — click <strong>+ Add Table</strong> beside Refresh or <strong>Edit</strong> on any table
+                    </div>
                 </div>
-                <form id="adm-table-form">
-                    <input type="hidden" id="adm-table-id">
-                    <div class="pasgo-row-2">
-                        <div class="pasgo-field">
-                            <label>Table Code *</label>
-                            <input type="text" id="adm-table-code" class="pasgo-control" required placeholder="e.g. T1-B05">
-                        </div>
-                        <div class="pasgo-field">
-                            <label>Max Seats *</label>
-                            <input type="number" id="adm-table-capacity" class="pasgo-control" value="4" min="1" max="30" required>
-                        </div>
-                    </div>
-                    <div class="pasgo-field">
-                        <label>Table Name *</label>
-                        <input type="text" id="adm-table-name" class="pasgo-control" required placeholder="e.g. Table 05 — Window Side">
-                    </div>
-                    <div class="pasgo-row-2">
-                        <div class="pasgo-field">
-                            <label>Floor / Zone *</label>
-                            <select id="adm-table-area" class="pasgo-control">
-                                <option value="1st Floor">1st Floor</option>
-                                <option value="2nd Floor">2nd Floor</option>
-                                <option value="VIP Zone">VIP Zone</option>
-                            </select>
-                        </div>
-                        <div class="pasgo-field">
-                            <label>Operational Status</label>
-                            <select id="adm-table-status" class="pasgo-control">
-                                <option value="AVAILABLE">AVAILABLE</option>
-                                <option value="RESERVED">RESERVED</option>
-                                <option value="OCCUPIED">OCCUPIED</option>
-                                <option value="CLEANING">CLEANING</option>
-                                <option value="MAINTENANCE">MAINTENANCE</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="pasgo-field">
-                        <label>Table Note / Description</label>
-                        <input type="text" id="adm-table-note" class="pasgo-control" placeholder="e.g. Romantic window view for couples">
-                    </div>
-                    <button type="submit" class="btn btn-primary adm-submit-btn">
-                        <svg class="adm-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                        <span>Save Dining Table</span>
-                    </button>
-                </form>
+                <div class="adm-toolbar-controls">
+                    <input type="text" id="adm-table-search" class="pasgo-control adm-filter-search" placeholder="Search table code, name, or note...">
+                    <select id="adm-table-filter-zone" class="pasgo-control adm-filter-select">
+                        <option value="ALL">All Zones</option>
+                        <option value="1st Floor">1st Floor</option>
+                        <option value="2nd Floor">2nd Floor</option>
+                        <option value="VIP Zone">VIP Zone</option>
+                    </select>
+                    <select id="adm-table-filter-status" class="pasgo-control adm-filter-select">
+                        <option value="ALL">All Statuses</option>
+                        <option value="AVAILABLE">AVAILABLE</option>
+                        <option value="RESERVED">RESERVED</option>
+                        <option value="OCCUPIED">OCCUPIED</option>
+                        <option value="CLEANING">CLEANING</option>
+                        <option value="MAINTENANCE">MAINTENANCE</option>
+                    </select>
+                    <select id="adm-tables-page-size" class="pasgo-control" style="width:auto;padding:7px 10px;font-size:0.8rem;">
+                        <option value="4">4 / page</option>
+                        <option value="6" selected>6 / page</option>
+                        <option value="9">9 / page</option>
+                        <option value="12">12 / page</option>
+                    </select>
+                </div>
             </div>
 
-            <div class="admin-panel">
-                <div class="admin-panel-title">
-                    <span>Dining tables <small class="adm-chart-pill" id="adm-kpi-tables-sub"></small></span>
-                </div>
-                <div class="admin-table-wrap">
-                    <table class="admin-table">
-                        <thead>
-                            <tr>
-                                <th>Table Code</th>
-                                <th>Table Name</th>
-                                <th>Zone</th>
-                                <th>Seats</th>
-                                <th>Status</th>
-                                <th>Actions &amp; QR</th>
-                            </tr>
-                        </thead>
-                        <tbody id="adm-tables-tbody"></tbody>
-                    </table>
-                </div>
+            <div class="adm-tables-grid" id="adm-tables-grid"></div>
+
+            <div class="admin-table-wrap" id="adm-tables-table-wrap" hidden>
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Table Code</th>
+                            <th>Table Name</th>
+                            <th>Zone</th>
+                            <th>Seats</th>
+                            <th>Status</th>
+                            <th>Actions &amp; QR</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adm-tables-tbody"></tbody>
+                </table>
             </div>
+
+            <div class="adm-pagination-bar" id="adm-tables-pagination"></div>
         </div>
     </section>
 
@@ -1219,11 +1161,178 @@
     </div>
 </div>
 
+<!-- Style 3 Create / Edit Menu Dish Modal (2-Column Popup with Large Photo Preview) -->
+<div id="adm-dish-modal" class="bill-modal-backdrop adm-crud-backdrop no-print" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="adm-dish-form-title">
+    <div class="adm-crud-card adm-crud-card--wide">
+        <div class="adm-crud-head is-create-mode" id="adm-dish-modal-head">
+            <div>
+                <span class="adm-crud-mode-pill" id="adm-dish-mode-pill">NEW DISH</span>
+                <h3 id="adm-dish-form-title">Add Menu Dish</h3>
+            </div>
+            <button type="button" class="adm-crud-close" id="btn-adm-dish-modal-close" aria-label="Close dish dialog">✕</button>
+        </div>
+        <form id="adm-dish-form" class="adm-crud-body">
+            <input type="hidden" id="adm-dish-id">
+            <div class="adm-crud-grid">
+                <!-- Left: Big Image Preview & Cloudinary Upload -->
+                <div class="adm-crud-media-col">
+                    <div class="adm-dish-preview-frame">
+                        <img id="adm-dish-preview" src="https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=80" alt="Dish Photo Preview">
+                    </div>
+                    <div class="pasgo-field" style="margin-bottom:8px;">
+                        <label class="adm-label-icon">
+                            <svg class="adm-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                            <span>Upload Dish Photo (Cloudinary — Max 5MB)</span>
+                        </label>
+                        <input type="file" id="adm-dish-file" accept="image/*" class="pasgo-control" style="padding:7px;">
+                        <div id="adm-upload-status" style="font-size:0.74rem;color:var(--primary-color);font-weight:700;margin-top:4px;display:none;"></div>
+                    </div>
+                    <div class="pasgo-field" style="margin-bottom:0;">
+                        <label>Or Image URL (Auto-filled after Upload)</label>
+                        <input type="text" id="adm-dish-thumb" class="pasgo-control" placeholder="https://res.cloudinary.com/dej5mxdrt/...">
+                    </div>
+                </div>
+
+                <!-- Right: Dish Details Fields -->
+                <div class="adm-crud-fields-col">
+                    <div class="pasgo-field">
+                        <label>Dish Name *</label>
+                        <input type="text" id="adm-dish-name" class="pasgo-control" required placeholder="e.g. Wagyu Ribeye Steak">
+                    </div>
+                    <div class="pasgo-row-2">
+                        <div class="pasgo-field">
+                            <label>Category *</label>
+                            <select id="adm-dish-category" class="pasgo-control"></select>
+                        </div>
+                        <div class="pasgo-field">
+                            <label>Prep Time (Mins)</label>
+                            <input type="number" id="adm-dish-prep" class="pasgo-control" value="15" min="1">
+                        </div>
+                    </div>
+                    <div class="pasgo-row-2">
+                        <div class="pasgo-field">
+                            <label>Original Price (VND) *</label>
+                            <input type="number" id="adm-dish-price" class="pasgo-control" required placeholder="350000" min="1000">
+                        </div>
+                        <div class="pasgo-field">
+                            <label>Sale Price (VND)</label>
+                            <input type="number" id="adm-dish-discount" class="pasgo-control" placeholder="Optional">
+                        </div>
+                    </div>
+                    <div class="pasgo-row-2">
+                        <div class="pasgo-field">
+                            <label>Status</label>
+                            <select id="adm-dish-status" class="pasgo-control">
+                                <option value="AVAILABLE">Available</option>
+                                <option value="OUT_OF_STOCK">Sold Out</option>
+                                <option value="HIDDEN">Hidden</option>
+                            </select>
+                        </div>
+                        <div class="pasgo-field">
+                            <label>Signature Dish?</label>
+                            <select id="adm-dish-signature" class="pasgo-control">
+                                <option value="true">★ Yes (Signature)</option>
+                                <option value="false">Standard Dish</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="pasgo-field" style="margin-bottom:0;">
+                        <label>Culinary Description</label>
+                        <textarea id="adm-dish-desc" class="pasgo-control" rows="2" placeholder="Short description of ingredients..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="adm-crud-footer">
+                <button type="button" class="adm-btn-xs" id="btn-adm-dish-reset">Clear Form</button>
+                <div class="adm-crud-footer__right">
+                    <button type="button" class="btn btn-outline" id="btn-adm-dish-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-adm-dish-save">
+                        <svg class="adm-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                        <span id="btn-adm-dish-save-label">Save Menu Dish</span>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Style 3 Create / Edit Dining Table Modal -->
+<div id="adm-table-modal" class="bill-modal-backdrop adm-crud-backdrop no-print" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="adm-table-form-title">
+    <div class="adm-crud-card">
+        <div class="adm-crud-head is-create-mode" id="adm-table-modal-head">
+            <div>
+                <span class="adm-crud-mode-pill" id="adm-table-mode-pill">NEW TABLE</span>
+                <h3 id="adm-table-form-title">Add Dining Table</h3>
+            </div>
+            <button type="button" class="adm-crud-close" id="btn-adm-table-modal-close" aria-label="Close table dialog">✕</button>
+        </div>
+        <form id="adm-table-form" class="adm-crud-body">
+            <input type="hidden" id="adm-table-id">
+            <div id="adm-table-qr-banner" class="adm-table-qr-banner" hidden>
+                <div>
+                    <strong>Table QR Ordering Link</strong>
+                    <div id="adm-table-qr-url-preview" style="font-size:0.74rem;color:var(--text-muted);font-family:monospace;word-break:break-all;"></div>
+                </div>
+                <a id="adm-table-qr-open-link" href="#" target="_blank" class="adm-btn-xs" style="text-decoration:none;flex-shrink:0;">📱 Open Table QR</a>
+            </div>
+            <div class="pasgo-row-2">
+                <div class="pasgo-field">
+                    <label>Table Code *</label>
+                    <input type="text" id="adm-table-code" class="pasgo-control" required placeholder="e.g. T1-B05">
+                </div>
+                <div class="pasgo-field">
+                    <label>Max Seats *</label>
+                    <input type="number" id="adm-table-capacity" class="pasgo-control" value="4" min="1" max="30" required>
+                </div>
+            </div>
+            <div class="pasgo-field">
+                <label>Table Name *</label>
+                <input type="text" id="adm-table-name" class="pasgo-control" required placeholder="e.g. Table 05 — Window Side">
+            </div>
+            <div class="pasgo-row-2">
+                <div class="pasgo-field">
+                    <label>Floor / Zone *</label>
+                    <select id="adm-table-area" class="pasgo-control">
+                        <option value="1st Floor">1st Floor</option>
+                        <option value="2nd Floor">2nd Floor</option>
+                        <option value="VIP Zone">VIP Zone</option>
+                    </select>
+                </div>
+                <div class="pasgo-field">
+                    <label>Operational Status</label>
+                    <select id="adm-table-status" class="pasgo-control">
+                        <option value="AVAILABLE">AVAILABLE</option>
+                        <option value="RESERVED">RESERVED</option>
+                        <option value="OCCUPIED">OCCUPIED</option>
+                        <option value="CLEANING">CLEANING</option>
+                        <option value="MAINTENANCE">MAINTENANCE</option>
+                    </select>
+                </div>
+            </div>
+            <div class="pasgo-field" style="margin-bottom:0;">
+                <label>Table Note / Description</label>
+                <input type="text" id="adm-table-note" class="pasgo-control" placeholder="e.g. Romantic window view for couples">
+            </div>
+            <div class="adm-crud-footer">
+                <button type="button" class="adm-btn-xs" id="btn-adm-table-reset">Clear Form</button>
+                <div class="adm-crud-footer__right">
+                    <button type="button" class="btn btn-outline" id="btn-adm-table-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-adm-table-save">
+                        <svg class="adm-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                        <span id="btn-adm-table-save-label">Save Dining Table</span>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div id="home-toast" class="toast-notification" role="status"></div>
 
 
 
 <script src="/assets/js/common/api.js?v=8"></script>
-<script src="/assets/js/admin/admin.js?v=20"></script>
+<script src="/assets/js/admin/admin.js?v=21"></script>
 </body>
 </html>

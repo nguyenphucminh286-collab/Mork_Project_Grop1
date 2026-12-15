@@ -73,6 +73,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const sectionLinks = [...document.querySelectorAll('#admin-tabs-nav [data-tab]')];
     const menuToggle = $('admin-nav-toggle');
     let activeSection;
+    let dishesCurrentPage = 1;
+    let tablesCurrentPage = 1;
+    let dishesViewMode = 'grid';
+    let tablesViewMode = 'grid';
+    let lastDishCatSig = '';
+    const DEFAULT_DISH_PREVIEW = 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=80';
+
+    const syncViewModeButtons = () => {
+        const mode = activeSection === 'tab-tables' ? tablesViewMode : dishesViewMode;
+        $('btn-adm-view-grid')?.classList.toggle('active', mode === 'grid');
+        $('btn-adm-view-table')?.classList.toggle('active', mode === 'table');
+    };
+
     function openSection(id, focusHeading = false) {
         const link = sectionLinks.find(item => item.dataset.tab === id) || sectionLinks[0];
         activeSection = link.dataset.tab;
@@ -89,6 +102,22 @@ document.addEventListener('DOMContentLoaded', () => {
         $('admin-page-title').textContent = title;
         document.title = title + ' — Savora Admin';
         menuToggle.setAttribute('aria-expanded', 'false');
+
+        const isDishesOrTables = activeSection === 'tab-dishes' || activeSection === 'tab-tables';
+        const quickCreateBtn = $('btn-adm-quick-create');
+        const quickCreateLabel = $('btn-adm-quick-create-label');
+        const viewSwitch = $('adm-view-mode-switch');
+        if (quickCreateBtn) {
+            quickCreateBtn.hidden = !isDishesOrTables;
+            if (quickCreateLabel) {
+                quickCreateLabel.textContent = activeSection === 'tab-tables' ? 'Add Table' : 'Add Dish';
+            }
+        }
+        if (viewSwitch) {
+            viewSwitch.hidden = !isDishesOrTables;
+            syncViewModeButtons();
+        }
+
         if (focusHeading) {
             $('admin-page-title').focus({preventScroll: true});
             window.scrollTo(0, 0);
@@ -726,76 +755,153 @@ document.addEventListener('DOMContentLoaded', () => {
         renderReservationsTable();
     });
 
-    // 2. Menu & Dishes
-    const renderCategoryOptions = () => {
-        const sel = $('adm-dish-category');
-        if (!sel) return;
-        sel.innerHTML = (overviewData.categories || []).map((c) =>
-            `<option value="${Number(c.categoryId)}">${escapeHtml(c.categoryName)}</option>`
-        ).join('');
+    const buildPaginationHtml = (containerId, totalItems, currentPage, pageSize, labelNoun, onPageSelect) => {
+        const box = $(containerId);
+        if (!box) return;
+        if (totalItems === 0) {
+            box.innerHTML = '';
+            return;
+        }
+        const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+        const safePage = Math.min(totalPages, Math.max(1, currentPage));
+        const startIdx = (safePage - 1) * pageSize + 1;
+        const endIdx = Math.min(totalItems, safePage * pageSize);
+
+        const pageButtons = [];
+        pageButtons.push(`<button type="button" class="adm-page-btn" data-page="${safePage - 1}" ${safePage <= 1 ? 'disabled' : ''}>« Prev</button>`);
+
+        const maxVisible = 5;
+        let startPage = Math.max(1, safePage - 2);
+        let endPage = Math.min(totalPages, startPage + maxVisible - 1);
+        if (endPage - startPage + 1 < maxVisible) {
+            startPage = Math.max(1, endPage - maxVisible + 1);
+        }
+
+        for (let p = startPage; p <= endPage; p++) {
+            pageButtons.push(`<button type="button" class="adm-page-btn ${p === safePage ? 'active' : ''}" data-page="${p}">${p}</button>`);
+        }
+
+        pageButtons.push(`<button type="button" class="adm-page-btn" data-page="${safePage + 1}" ${safePage >= totalPages ? 'disabled' : ''}>Next »</button>`);
+
+        box.innerHTML = `
+            <div class="adm-page-info">
+                Showing <strong>${startIdx}–${endIdx}</strong> of <strong>${totalItems}</strong> ${labelNoun} (Page ${safePage}/${totalPages})
+            </div>
+            <div class="adm-page-controls">
+                ${pageButtons.join('')}
+            </div>
+        `;
+
+        box.querySelectorAll('.adm-page-btn').forEach((btn) => {
+            btn.onclick = () => {
+                if (btn.disabled) return;
+                const targetPage = parseInt(btn.dataset.page, 10);
+                if (targetPage >= 1 && targetPage <= totalPages) {
+                    onPageSelect(targetPage);
+                }
+            };
+        });
     };
 
-    const renderDishesTable = () => {
-        const tbody = $('adm-dishes-tbody');
-        if (!tbody) return;
-        tbody.innerHTML = (overviewData.dishes || []).map((d) => {
-            const stClass = d.status === 'AVAILABLE' ? 'adm-badge-green' : 'adm-badge-red';
-            const dishIdNum = Number(d.dishId);
-            return `
-                <tr>
-                    <td>
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <img src="${safeImgUrl(d.thumbnailUrl)}" alt="${escapeHtml(d.dishName)}" class="admin-dish-thumb">
-                            <div>
-                                <strong>${escapeHtml(d.dishName)}</strong>
-                                ${d.isSignature ? `<span class="adm-badge adm-badge-amber" style="margin-left:4px;">${SVG_ICONS.sparkles} <span>Signature</span></span>` : ''}
-                            </div>
-                        </div>
-                    </td>
-                    <td>${escapeHtml(d.categoryName)}</td>
-                    <td>
-                        <strong>${SavoraApp.formatCurrency(d.discountPrice || d.price)}</strong>
-                        ${d.discountPrice ? `<div style="font-size:0.72rem;text-decoration:line-through;color:var(--text-muted);">${SavoraApp.formatCurrency(d.price)}</div>` : ''}
-                    </td>
-                    <td>${Number(d.prepTime || 15)}m</td>
-                    <td><span class="adm-badge ${stClass}">${d.status === 'OUT_OF_STOCK' ? 'SOLD OUT' : escapeHtml(d.status)}</span></td>
-                    <td>
-                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                            <button type="button" class="adm-btn-xs btn-edit-dish" data-id="${dishIdNum}">${SVG_ICONS.edit} <span>Edit</span></button>
-                            <button type="button" class="adm-btn-xs btn-toggle-dish" data-id="${dishIdNum}">
-                                ${d.status === 'AVAILABLE' ? `${SVG_ICONS.soldOut} <span>Sold Out</span>` : `${SVG_ICONS.checkCircle} <span>Set Available</span>`}
-                            </button>
-                            <button type="button" class="adm-btn-xs btn-delete-dish" data-id="${dishIdNum}" data-name="${escapeHtml(d.dishName)}" style="color:#c62828;border-color:#ffcdd2;">
-                                ${SVG_ICONS.trash} <span>Delete</span>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }).join('');
+    // 2. Menu & Dishes (Style 3 Gallery Grid + Compact Table + Pagination + Create/Edit Modals)
+    const renderCategoryOptions = () => {
+        const cats = overviewData.categories || [];
+        const catSig = cats.map((c) => `${c.categoryId}:${c.categoryName}`).join('|');
+        if (catSig === lastDishCatSig) return;
+        lastDishCatSig = catSig;
 
-        tbody.querySelectorAll('.btn-edit-dish').forEach((btn) => {
+        const formSel = $('adm-dish-category');
+        if (formSel) {
+            const prevFormVal = formSel.value;
+            formSel.innerHTML = cats.map((c) =>
+                `<option value="${Number(c.categoryId)}">${escapeHtml(c.categoryName)}</option>`
+            ).join('');
+            if (prevFormVal && cats.some((c) => String(c.categoryId) === String(prevFormVal))) {
+                formSel.value = prevFormVal;
+            }
+        }
+
+        const filterSel = $('adm-dish-filter-cat');
+        if (filterSel) {
+            const prevFilterVal = filterSel.value || 'ALL';
+            filterSel.innerHTML = '<option value="ALL">All Categories</option>' + cats.map((c) =>
+                `<option value="${escapeHtml(c.categoryName)}">${escapeHtml(c.categoryName)}</option>`
+            ).join('');
+            if (cats.some((c) => c.categoryName === prevFilterVal)) {
+                filterSel.value = prevFilterVal;
+            } else {
+                filterSel.value = 'ALL';
+            }
+        }
+    };
+
+    const resetDishFormToCreateMode = () => {
+        $('adm-dish-form')?.reset();
+        if ($('adm-dish-id')) $('adm-dish-id').value = '';
+        if ($('adm-dish-file')) $('adm-dish-file').value = '';
+        if ($('adm-upload-status')) $('adm-upload-status').style.display = 'none';
+        if ($('adm-dish-preview')) $('adm-dish-preview').src = DEFAULT_DISH_PREVIEW;
+        const head = $('adm-dish-modal-head');
+        if (head) {
+            head.classList.remove('is-edit-mode');
+            head.classList.add('is-create-mode');
+        }
+        if ($('adm-dish-mode-pill')) $('adm-dish-mode-pill').textContent = 'NEW DISH';
+        if ($('adm-dish-form-title')) $('adm-dish-form-title').textContent = 'Add New Menu Dish';
+        if ($('btn-adm-dish-save-label')) $('btn-adm-dish-save-label').textContent = 'Create Menu Dish';
+    };
+
+    const openDishModal = (dish = null) => {
+        const modal = $('adm-dish-modal');
+        if (!modal) return;
+        if (!dish) {
+            resetDishFormToCreateMode();
+        } else {
+            if ($('adm-dish-file')) $('adm-dish-file').value = '';
+            if ($('adm-upload-status')) $('adm-upload-status').style.display = 'none';
+            if ($('adm-dish-id')) $('adm-dish-id').value = dish.dishId;
+            if ($('adm-dish-name')) $('adm-dish-name').value = dish.dishName || '';
+            if ($('adm-dish-category')) $('adm-dish-category').value = dish.categoryId || '';
+            if ($('adm-dish-prep')) $('adm-dish-prep').value = dish.prepTime || 15;
+            if ($('adm-dish-price')) $('adm-dish-price').value = dish.price || '';
+            if ($('adm-dish-discount')) $('adm-dish-discount').value = dish.discountPrice || '';
+            if ($('adm-dish-status')) $('adm-dish-status').value = dish.status || 'AVAILABLE';
+            if ($('adm-dish-signature')) $('adm-dish-signature').value = String(Boolean(dish.isSignature));
+            if ($('adm-dish-thumb')) $('adm-dish-thumb').value = dish.thumbnailUrl || '';
+            if ($('adm-dish-preview')) {
+                $('adm-dish-preview').src = dish.thumbnailUrl
+                    ? (window.SavoraApp?.safeMediaUrl ? window.SavoraApp.safeMediaUrl(dish.thumbnailUrl) : dish.thumbnailUrl)
+                    : DEFAULT_DISH_PREVIEW;
+            }
+            if ($('adm-dish-desc')) $('adm-dish-desc').value = dish.description || '';
+
+            const head = $('adm-dish-modal-head');
+            if (head) {
+                head.classList.remove('is-create-mode');
+                head.classList.add('is-edit-mode');
+            }
+            if ($('adm-dish-mode-pill')) $('adm-dish-mode-pill').textContent = `EDIT DISH #${dish.dishId}`;
+            if ($('adm-dish-form-title')) $('adm-dish-form-title').textContent = `Edit Dish — ${dish.dishName || `#${dish.dishId}`}`;
+            if ($('btn-adm-dish-save-label')) $('btn-adm-dish-save-label').textContent = 'Update Menu Dish';
+        }
+        modal.style.display = 'flex';
+        $('adm-dish-name')?.focus();
+    };
+
+    const closeDishModal = () => {
+        if ($('adm-dish-modal')) $('adm-dish-modal').style.display = 'none';
+    };
+
+    const wireDishActionButtons = (containerEl) => {
+        if (!containerEl) return;
+        containerEl.querySelectorAll('.btn-edit-dish').forEach((btn) => {
             btn.onclick = () => {
                 const d = (overviewData.dishes || []).find((x) => String(x.dishId) === String(btn.dataset.id));
-                if (!d) return;
-                $('adm-dish-id').value = d.dishId;
-                $('adm-dish-name').value = d.dishName || '';
-                $('adm-dish-category').value = d.categoryId || '';
-                $('adm-dish-prep').value = d.prepTime || 15;
-                $('adm-dish-price').value = d.price || '';
-                $('adm-dish-discount').value = d.discountPrice || '';
-                $('adm-dish-status').value = d.status || 'AVAILABLE';
-                $('adm-dish-signature').value = String(Boolean(d.isSignature));
-                $('adm-dish-thumb').value = d.thumbnailUrl || '';
-                if ($('adm-dish-preview') && d.thumbnailUrl) {
-                    $('adm-dish-preview').src = d.thumbnailUrl;
-                }
-                $('adm-dish-desc').value = d.description || '';
-                $('adm-dish-form-title').textContent = `Edit Dish #${d.dishId}`;
+                if (d) openDishModal(d);
             };
         });
 
-        tbody.querySelectorAll('.btn-toggle-dish').forEach((btn) => {
+        containerEl.querySelectorAll('.btn-toggle-dish').forEach((btn) => {
             btn.onclick = async () => {
                 try {
                     await SavoraApp.fetchApi(`/api/admin/dishes/${btn.dataset.id}/toggle`, { method: 'POST' });
@@ -807,7 +913,7 @@ document.addEventListener('DOMContentLoaded', () => {
             };
         });
 
-        tbody.querySelectorAll('.btn-delete-dish').forEach((btn) => {
+        containerEl.querySelectorAll('.btn-delete-dish').forEach((btn) => {
             btn.onclick = async () => {
                 const dishName = btn.dataset.name || 'this dish';
                 if (!window.confirm(`Are you sure you want to delete dish "${dishName}"?`)) return;
@@ -821,6 +927,132 @@ document.addEventListener('DOMContentLoaded', () => {
             };
         });
     };
+
+    const renderDishesTable = () => {
+        const gridEl = $('adm-dishes-grid');
+        const tableWrapEl = $('adm-dishes-table-wrap');
+        const tbody = $('adm-dishes-tbody');
+        if (!gridEl && !tbody) return;
+
+        const keyword = ($('adm-dish-search')?.value || '').trim().toLowerCase();
+        const catFilter = $('adm-dish-filter-cat')?.value || 'ALL';
+        const statusFilter = $('adm-dish-filter-status')?.value || 'ALL';
+
+        const filtered = (overviewData.dishes || []).filter((d) => {
+            if (catFilter !== 'ALL' && d.categoryName !== catFilter) return false;
+            if (statusFilter === 'SIGNATURE' && !d.isSignature) return false;
+            if (statusFilter !== 'ALL' && statusFilter !== 'SIGNATURE' && d.status !== statusFilter) return false;
+            if (keyword && !`${d.dishName || ''} ${d.categoryName || ''} ${d.description || ''}`.toLowerCase().includes(keyword)) {
+                return false;
+            }
+            return true;
+        });
+
+        const pageSize = Math.max(1, parseInt($('adm-dishes-page-size')?.value || '6', 10));
+        const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+        if (dishesCurrentPage > totalPages) dishesCurrentPage = totalPages;
+        const paged = filtered.slice((dishesCurrentPage - 1) * pageSize, dishesCurrentPage * pageSize);
+
+        const isGrid = dishesViewMode === 'grid';
+        if (gridEl) gridEl.hidden = !isGrid;
+        if (tableWrapEl) tableWrapEl.hidden = isGrid;
+
+        if (isGrid && gridEl) {
+            gridEl.innerHTML = paged.length ? paged.map((d) => {
+                const isSoldOut = d.status === 'OUT_OF_STOCK';
+                const stClass = d.status === 'AVAILABLE' ? 'adm-badge-green' : (isSoldOut ? 'adm-badge-red' : 'adm-badge-gray');
+                const dishIdNum = Number(d.dishId);
+                return `
+                    <article class="adm-dish-card ${isSoldOut ? 'is-sold-out' : ''}">
+                        <div class="adm-dish-card__media">
+                            <img src="${safeImgUrl(d.thumbnailUrl)}" alt="${escapeHtml(d.dishName)}" loading="lazy">
+                            ${d.isSignature ? `<span class="adm-dish-card__sig">★ Signature</span>` : ''}
+                            <span class="adm-badge ${stClass} adm-dish-card__status">${isSoldOut ? 'SOLD OUT' : escapeHtml(d.status)}</span>
+                        </div>
+                        <div class="adm-dish-card__body">
+                            <div class="adm-dish-card__meta">${escapeHtml(d.categoryName)} • ${Number(d.prepTime || 15)}m</div>
+                            <h4 class="adm-dish-card__title">${escapeHtml(d.dishName)}</h4>
+                            <p class="adm-dish-card__desc">${escapeHtml(d.description || 'Prepared fresh to order by Savora Executive Chef.')}</p>
+                            <div class="adm-dish-card__price-row">
+                                <span class="adm-dish-card__price">${SavoraApp.formatCurrency(d.discountPrice || d.price)}</span>
+                                ${d.discountPrice ? `<span class="adm-dish-card__old-price">${SavoraApp.formatCurrency(d.price)}</span>` : ''}
+                            </div>
+                            <div class="adm-dish-card__actions">
+                                <button type="button" class="adm-btn-xs btn-edit-dish" data-id="${dishIdNum}">${SVG_ICONS.edit} <span>Edit</span></button>
+                                <button type="button" class="adm-btn-xs btn-toggle-dish" data-id="${dishIdNum}">
+                                    ${d.status === 'AVAILABLE' ? `${SVG_ICONS.soldOut} <span>Sold Out</span>` : `${SVG_ICONS.checkCircle} <span>Available</span>`}
+                                </button>
+                                <button type="button" class="adm-btn-xs adm-btn-danger btn-delete-dish" data-id="${dishIdNum}" data-name="${escapeHtml(d.dishName)}" title="Delete dish">
+                                    ${SVG_ICONS.trash}
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('') : `<p style="grid-column:1/-1;text-align:center;padding:28px 0;color:var(--text-muted);font-weight:600;">No dishes match your filter.</p>`;
+            wireDishActionButtons(gridEl);
+        } else if (tbody) {
+            tbody.innerHTML = paged.length ? paged.map((d) => {
+                const stClass = d.status === 'AVAILABLE' ? 'adm-badge-green' : (d.status === 'OUT_OF_STOCK' ? 'adm-badge-red' : 'adm-badge-gray');
+                const dishIdNum = Number(d.dishId);
+                return `
+                    <tr>
+                        <td>
+                            <div style="display:flex;align-items:center;gap:12px;">
+                                <img src="${safeImgUrl(d.thumbnailUrl)}" alt="${escapeHtml(d.dishName)}" class="admin-dish-thumb">
+                                <div>
+                                    <strong>${escapeHtml(d.dishName)}</strong>
+                                    ${d.isSignature ? `<span class="adm-badge adm-badge-amber" style="margin-left:4px;">${SVG_ICONS.sparkles} <span>Signature</span></span>` : ''}
+                                    ${d.description ? `<div style="font-size:0.74rem;color:var(--text-muted);max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escapeHtml(d.description)}</div>` : ''}
+                                </div>
+                            </div>
+                        </td>
+                        <td>${escapeHtml(d.categoryName)}</td>
+                        <td>
+                            <strong>${SavoraApp.formatCurrency(d.discountPrice || d.price)}</strong>
+                            ${d.discountPrice ? `<div style="font-size:0.72rem;text-decoration:line-through;color:var(--text-muted);">${SavoraApp.formatCurrency(d.price)}</div>` : ''}
+                        </td>
+                        <td>${Number(d.prepTime || 15)}m</td>
+                        <td><span class="adm-badge ${stClass}">${d.status === 'OUT_OF_STOCK' ? 'SOLD OUT' : escapeHtml(d.status)}</span></td>
+                        <td>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                <button type="button" class="adm-btn-xs btn-edit-dish" data-id="${dishIdNum}">${SVG_ICONS.edit} <span>Edit</span></button>
+                                <button type="button" class="adm-btn-xs btn-toggle-dish" data-id="${dishIdNum}">
+                                    ${d.status === 'AVAILABLE' ? `${SVG_ICONS.soldOut} <span>Sold Out</span>` : `${SVG_ICONS.checkCircle} <span>Set Available</span>`}
+                                </button>
+                                <button type="button" class="adm-btn-xs adm-btn-danger btn-delete-dish" data-id="${dishIdNum}" data-name="${escapeHtml(d.dishName)}">
+                                    ${SVG_ICONS.trash} <span>Delete</span>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('') : `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">No dishes match your filter.</td></tr>`;
+            wireDishActionButtons(tbody);
+        }
+
+        buildPaginationHtml('adm-dishes-pagination', filtered.length, dishesCurrentPage, pageSize, 'dishes', (newPage) => {
+            dishesCurrentPage = newPage;
+            renderDishesTable();
+        });
+    };
+
+    $('adm-dish-search')?.addEventListener('input', () => {
+        dishesCurrentPage = 1;
+        renderDishesTable();
+    });
+    $('adm-dish-filter-cat')?.addEventListener('change', () => {
+        dishesCurrentPage = 1;
+        renderDishesTable();
+    });
+    $('adm-dish-filter-status')?.addEventListener('change', () => {
+        dishesCurrentPage = 1;
+        renderDishesTable();
+    });
+    $('adm-dishes-page-size')?.addEventListener('change', () => {
+        dishesCurrentPage = 1;
+        renderDishesTable();
+    });
 
     // Cloudinary Automatic Image File Upload Handler
     $('adm-dish-file')?.addEventListener('change', async (e) => {
@@ -866,20 +1098,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
     $('adm-dish-thumb')?.addEventListener('input', (e) => {
         const val = e.target.value.trim();
-        if (val && $('adm-dish-preview')) {
-            $('adm-dish-preview').src = val;
+        if ($('adm-dish-preview')) {
+            $('adm-dish-preview').src = val
+                ? (window.SavoraApp?.safeMediaUrl ? window.SavoraApp.safeMediaUrl(val) : val)
+                : DEFAULT_DISH_PREVIEW;
         }
     });
 
-    $('btn-adm-dish-reset')?.addEventListener('click', () => {
-        $('adm-dish-form')?.reset();
-        $('adm-dish-id').value = '';
-        if ($('adm-upload-status')) $('adm-upload-status').style.display = 'none';
-        $('adm-dish-form-title').textContent = 'Add / Edit Menu Dish';
+    $('btn-adm-dish-reset')?.addEventListener('click', resetDishFormToCreateMode);
+    $('btn-adm-dish-modal-close')?.addEventListener('click', closeDishModal);
+    $('btn-adm-dish-cancel')?.addEventListener('click', closeDishModal);
+    $('adm-dish-modal')?.addEventListener('click', (e) => {
+        if (e.target === $('adm-dish-modal')) closeDishModal();
     });
 
     $('adm-dish-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const wasCreate = !$('adm-dish-id')?.value;
         try {
             await SavoraApp.fetchApi('/api/admin/dishes', {
                 method: 'POST',
@@ -896,37 +1131,70 @@ document.addEventListener('DOMContentLoaded', () => {
                     description: $('adm-dish-desc').value
                 })
             });
-            showToast('Saved dish successfully!');
-            $('btn-adm-dish-reset')?.click();
+            showToast(wasCreate ? 'Created new dish successfully!' : 'Updated dish successfully!');
+            closeDishModal();
+            resetDishFormToCreateMode();
+            if (wasCreate) dishesCurrentPage = 1;
             await loadAdminOverview();
         } catch (err) {
             showToast(err.message);
         }
     });
 
-    // 3. Dining Tables
-    const renderTablesTable = () => {
-        const tbody = $('adm-tables-tbody');
-        if (!tbody) return;
-        tbody.innerHTML = (overviewData.tables || []).map((t) => `
-            <tr>
-                <td><strong>${escapeHtml(t.tableCode)}</strong></td>
-                <td>${escapeHtml(t.tableName)}</td>
-                <td>${escapeHtml(t.area)}</td>
-                <td><span class="adm-inline-icon" style="white-space:nowrap;">${SVG_ICONS.users} <span>${Number(t.capacity)} Seats</span></span></td>
-                <td><span class="table-status-badge badge-status-${escapeHtml(t.status)}">${escapeHtml(t.status)}</span></td>
-                <td>
-                    <div class="adm-table-actions-grid">
-                        <button type="button" class="adm-btn-xs adm-btn-info btn-view-table-bookings" data-code="${escapeHtml(t.tableCode)}">${SVG_ICONS.calendar} <span>Bookings</span></button>
-                        <button type="button" class="adm-btn-xs btn-edit-table" data-id="${Number(t.tableId)}">${SVG_ICONS.edit} <span>Edit</span></button>
-                        <a href="/qr/table/${encodeURIComponent(t.tableCode || '')}?token=${encodeURIComponent(t.qrToken || '')}" target="_blank" class="adm-btn-xs" style="text-decoration:none;">${SVG_ICONS.qr} <span>Table QR</span></a>
-                        <button type="button" class="adm-btn-xs adm-btn-danger btn-delete-table" data-id="${Number(t.tableId)}" data-code="${escapeHtml(t.tableCode)}">${SVG_ICONS.trash} <span>Delete</span></button>
-                    </div>
-                </td>
-            </tr>
-        `).join('');
+    // 3. Dining Tables & QR (Style 3 Card Grid + Compact Table + Pagination + Create/Edit Modals)
+    const resetTableFormToCreateMode = () => {
+        $('adm-table-form')?.reset();
+        if ($('adm-table-id')) $('adm-table-id').value = '';
+        if ($('adm-table-qr-banner')) $('adm-table-qr-banner').hidden = true;
+        const head = $('adm-table-modal-head');
+        if (head) {
+            head.classList.remove('is-edit-mode');
+            head.classList.add('is-create-mode');
+        }
+        if ($('adm-table-mode-pill')) $('adm-table-mode-pill').textContent = 'NEW TABLE';
+        if ($('adm-table-form-title')) $('adm-table-form-title').textContent = 'Add New Dining Table';
+        if ($('btn-adm-table-save-label')) $('btn-adm-table-save-label').textContent = 'Create Dining Table';
+    };
 
-        tbody.querySelectorAll('.btn-view-table-bookings').forEach((btn) => {
+    const openTableModal = (table = null) => {
+        const modal = $('adm-table-modal');
+        if (!modal) return;
+        if (!table) {
+            resetTableFormToCreateMode();
+        } else {
+            if ($('adm-table-id')) $('adm-table-id').value = table.tableId;
+            if ($('adm-table-code')) $('adm-table-code').value = table.tableCode || '';
+            if ($('adm-table-name')) $('adm-table-name').value = table.tableName || '';
+            if ($('adm-table-area')) $('adm-table-area').value = table.area || '1st Floor';
+            if ($('adm-table-capacity')) $('adm-table-capacity').value = table.capacity || 4;
+            if ($('adm-table-status')) $('adm-table-status').value = table.status || 'AVAILABLE';
+            if ($('adm-table-note')) $('adm-table-note').value = table.note || '';
+
+            const qrUrl = `/qr/table/${encodeURIComponent(table.tableCode || '')}?token=${encodeURIComponent(table.qrToken || '')}`;
+            if ($('adm-table-qr-banner')) $('adm-table-qr-banner').hidden = false;
+            if ($('adm-table-qr-url-preview')) $('adm-table-qr-url-preview').textContent = qrUrl;
+            if ($('adm-table-qr-open-link')) $('adm-table-qr-open-link').href = qrUrl;
+
+            const head = $('adm-table-modal-head');
+            if (head) {
+                head.classList.remove('is-create-mode');
+                head.classList.add('is-edit-mode');
+            }
+            if ($('adm-table-mode-pill')) $('adm-table-mode-pill').textContent = `EDIT TABLE`;
+            if ($('adm-table-form-title')) $('adm-table-form-title').textContent = `Edit Table ${table.tableCode}`;
+            if ($('btn-adm-table-save-label')) $('btn-adm-table-save-label').textContent = 'Update Dining Table';
+        }
+        modal.style.display = 'flex';
+        $('adm-table-code')?.focus();
+    };
+
+    const closeTableModal = () => {
+        if ($('adm-table-modal')) $('adm-table-modal').style.display = 'none';
+    };
+
+    const wireTableActionButtons = (containerEl) => {
+        if (!containerEl) return;
+        containerEl.querySelectorAll('.btn-view-table-bookings').forEach((btn) => {
             btn.onclick = () => {
                 const code = btn.dataset.code;
                 const tabBtn = document.querySelector('#admin-tabs-nav .admin-tab-btn[data-tab="tab-reservations"]');
@@ -940,22 +1208,14 @@ document.addEventListener('DOMContentLoaded', () => {
             };
         });
 
-        tbody.querySelectorAll('.btn-edit-table').forEach((btn) => {
+        containerEl.querySelectorAll('.btn-edit-table').forEach((btn) => {
             btn.onclick = () => {
                 const t = (overviewData.tables || []).find((x) => String(x.tableId) === String(btn.dataset.id));
-                if (!t) return;
-                $('adm-table-id').value = t.tableId;
-                $('adm-table-code').value = t.tableCode;
-                $('adm-table-name').value = t.tableName;
-                $('adm-table-area').value = t.area;
-                $('adm-table-capacity').value = t.capacity;
-                $('adm-table-status').value = t.status;
-                $('adm-table-note').value = t.note || '';
-                $('adm-table-form-title').textContent = `Edit Table ${t.tableCode}`;
+                if (t) openTableModal(t);
             };
         });
 
-        tbody.querySelectorAll('.btn-delete-table').forEach((btn) => {
+        containerEl.querySelectorAll('.btn-delete-table').forEach((btn) => {
             btn.onclick = async () => {
                 const code = btn.dataset.code || 'this table';
                 if (!window.confirm(`Are you sure you want to delete Dining Table "${code}"?`)) return;
@@ -970,14 +1230,111 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
-    $('btn-adm-table-reset')?.addEventListener('click', () => {
-        $('adm-table-form')?.reset();
-        $('adm-table-id').value = '';
-        $('adm-table-form-title').textContent = 'Add / Edit Dining Table';
+    const renderTablesTable = () => {
+        const gridEl = $('adm-tables-grid');
+        const tableWrapEl = $('adm-tables-table-wrap');
+        const tbody = $('adm-tables-tbody');
+        if (!gridEl && !tbody) return;
+
+        const keyword = ($('adm-table-search')?.value || '').trim().toLowerCase();
+        const zoneFilter = $('adm-table-filter-zone')?.value || 'ALL';
+        const statusFilter = $('adm-table-filter-status')?.value || 'ALL';
+
+        const filtered = (overviewData.tables || []).filter((t) => {
+            if (zoneFilter !== 'ALL' && t.area !== zoneFilter) return false;
+            if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
+            if (keyword && !`${t.tableCode || ''} ${t.tableName || ''} ${t.area || ''} ${t.note || ''}`.toLowerCase().includes(keyword)) {
+                return false;
+            }
+            return true;
+        });
+
+        const pageSize = Math.max(1, parseInt($('adm-tables-page-size')?.value || '6', 10));
+        const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+        if (tablesCurrentPage > totalPages) tablesCurrentPage = totalPages;
+        const paged = filtered.slice((tablesCurrentPage - 1) * pageSize, tablesCurrentPage * pageSize);
+
+        const isGrid = tablesViewMode === 'grid';
+        if (gridEl) gridEl.hidden = !isGrid;
+        if (tableWrapEl) tableWrapEl.hidden = isGrid;
+
+        if (isGrid && gridEl) {
+            gridEl.innerHTML = paged.length ? paged.map((t) => `
+                <article class="adm-table-card">
+                    <div class="adm-table-card__head">
+                        <div class="adm-table-card__ident">
+                            <span class="adm-table-card__code">${escapeHtml(t.tableCode)}</span>
+                            <div style="min-width:0;">
+                                <div class="adm-table-card__name">${escapeHtml(t.tableName)}</div>
+                                <div class="adm-table-card__meta">${escapeHtml(t.area)} • 👥 ${Number(t.capacity)} Seats</div>
+                            </div>
+                        </div>
+                        <span class="table-status-badge badge-status-${escapeHtml(t.status)}">${escapeHtml(t.status)}</span>
+                    </div>
+                    <p class="adm-table-card__note">${escapeHtml(t.note || 'Standard fine dining table ready for QR service')}</p>
+                    <div class="adm-table-card__actions">
+                        <button type="button" class="adm-btn-xs adm-btn-info btn-view-table-bookings" data-code="${escapeHtml(t.tableCode)}">${SVG_ICONS.calendar} <span>Bookings</span></button>
+                        <button type="button" class="adm-btn-xs btn-edit-table" data-id="${Number(t.tableId)}">${SVG_ICONS.edit} <span>Edit</span></button>
+                        <a href="/qr/table/${encodeURIComponent(t.tableCode || '')}?token=${encodeURIComponent(t.qrToken || '')}" target="_blank" class="adm-btn-xs" style="text-decoration:none;">${SVG_ICONS.qr} <span>Table QR</span></a>
+                        <button type="button" class="adm-btn-xs adm-btn-danger btn-delete-table" data-id="${Number(t.tableId)}" data-code="${escapeHtml(t.tableCode)}">${SVG_ICONS.trash} <span>Delete</span></button>
+                    </div>
+                </article>
+            `).join('') : `<p style="grid-column:1/-1;text-align:center;padding:28px 0;color:var(--text-muted);font-weight:600;">No dining tables match your filter.</p>`;
+            wireTableActionButtons(gridEl);
+        } else if (tbody) {
+            tbody.innerHTML = paged.length ? paged.map((t) => `
+                <tr>
+                    <td><strong>${escapeHtml(t.tableCode)}</strong></td>
+                    <td>${escapeHtml(t.tableName)}</td>
+                    <td>${escapeHtml(t.area)}</td>
+                    <td><span class="adm-inline-icon" style="white-space:nowrap;">${SVG_ICONS.users} <span>${Number(t.capacity)} Seats</span></span></td>
+                    <td><span class="table-status-badge badge-status-${escapeHtml(t.status)}">${escapeHtml(t.status)}</span></td>
+                    <td>
+                        <div class="adm-table-actions-grid">
+                            <button type="button" class="adm-btn-xs adm-btn-info btn-view-table-bookings" data-code="${escapeHtml(t.tableCode)}">${SVG_ICONS.calendar} <span>Bookings</span></button>
+                            <button type="button" class="adm-btn-xs btn-edit-table" data-id="${Number(t.tableId)}">${SVG_ICONS.edit} <span>Edit</span></button>
+                            <a href="/qr/table/${encodeURIComponent(t.tableCode || '')}?token=${encodeURIComponent(t.qrToken || '')}" target="_blank" class="adm-btn-xs" style="text-decoration:none;">${SVG_ICONS.qr} <span>Table QR</span></a>
+                            <button type="button" class="adm-btn-xs adm-btn-danger btn-delete-table" data-id="${Number(t.tableId)}" data-code="${escapeHtml(t.tableCode)}">${SVG_ICONS.trash} <span>Delete</span></button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('') : `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">No dining tables match your filter.</td></tr>`;
+            wireTableActionButtons(tbody);
+        }
+
+        buildPaginationHtml('adm-tables-pagination', filtered.length, tablesCurrentPage, pageSize, 'dining tables', (newPage) => {
+            tablesCurrentPage = newPage;
+            renderTablesTable();
+        });
+    };
+
+    $('adm-table-search')?.addEventListener('input', () => {
+        tablesCurrentPage = 1;
+        renderTablesTable();
+    });
+    $('adm-table-filter-zone')?.addEventListener('change', () => {
+        tablesCurrentPage = 1;
+        renderTablesTable();
+    });
+    $('adm-table-filter-status')?.addEventListener('change', () => {
+        tablesCurrentPage = 1;
+        renderTablesTable();
+    });
+    $('adm-tables-page-size')?.addEventListener('change', () => {
+        tablesCurrentPage = 1;
+        renderTablesTable();
+    });
+
+    $('btn-adm-table-reset')?.addEventListener('click', resetTableFormToCreateMode);
+    $('btn-adm-table-modal-close')?.addEventListener('click', closeTableModal);
+    $('btn-adm-table-cancel')?.addEventListener('click', closeTableModal);
+    $('adm-table-modal')?.addEventListener('click', (e) => {
+        if (e.target === $('adm-table-modal')) closeTableModal();
     });
 
     $('adm-table-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const wasCreate = !$('adm-table-id')?.value;
         try {
             await SavoraApp.fetchApi('/api/admin/tables', {
                 method: 'POST',
@@ -991,12 +1348,47 @@ document.addEventListener('DOMContentLoaded', () => {
                     note: $('adm-table-note').value
                 })
             });
-            showToast('Saved dining table successfully!');
-            $('btn-adm-table-reset')?.click();
+            showToast(wasCreate ? 'Created dining table successfully!' : 'Updated dining table successfully!');
+            closeTableModal();
+            resetTableFormToCreateMode();
+            if (wasCreate) tablesCurrentPage = 1;
             await loadAdminOverview();
         } catch (err) {
             showToast(err.message);
         }
+    });
+
+    // Header + Quick Create & View Switch (Menu / Tables & QR)
+    $('btn-adm-quick-create')?.addEventListener('click', () => {
+        if (activeSection === 'tab-tables') openTableModal(null);
+        else openDishModal(null);
+    });
+    $('btn-adm-view-grid')?.addEventListener('click', () => {
+        if (activeSection === 'tab-tables') {
+            tablesViewMode = 'grid';
+            syncViewModeButtons();
+            renderTablesTable();
+        } else if (activeSection === 'tab-dishes') {
+            dishesViewMode = 'grid';
+            syncViewModeButtons();
+            renderDishesTable();
+        }
+    });
+    $('btn-adm-view-table')?.addEventListener('click', () => {
+        if (activeSection === 'tab-tables') {
+            tablesViewMode = 'table';
+            syncViewModeButtons();
+            renderTablesTable();
+        } else if (activeSection === 'tab-dishes') {
+            dishesViewMode = 'table';
+            syncViewModeButtons();
+            renderDishesTable();
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if ($('adm-dish-modal')?.style.display === 'flex') closeDishModal();
+        else if ($('adm-table-modal')?.style.display === 'flex') closeTableModal();
     });
 
     // 4. Promotional Vouchers
@@ -1362,54 +1754,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (role === 'CHEF') return 'adm-badge-amber';
         if (role === 'CUSTOMER') return 'adm-badge-green';
         return 'adm-badge-purple';
-    };
-
-    const buildPaginationHtml = (containerId, totalItems, currentPage, pageSize, labelNoun, onPageSelect) => {
-        const box = $(containerId);
-        if (!box) return;
-        if (totalItems === 0) {
-            box.innerHTML = '';
-            return;
-        }
-        const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-        const safePage = Math.min(totalPages, Math.max(1, currentPage));
-        const startIdx = (safePage - 1) * pageSize + 1;
-        const endIdx = Math.min(totalItems, safePage * pageSize);
-
-        const pageButtons = [];
-        pageButtons.push(`<button type="button" class="adm-page-btn" data-page="${safePage - 1}" ${safePage <= 1 ? 'disabled' : ''}>« Prev</button>`);
-
-        const maxVisible = 5;
-        let startPage = Math.max(1, safePage - 2);
-        let endPage = Math.min(totalPages, startPage + maxVisible - 1);
-        if (endPage - startPage + 1 < maxVisible) {
-            startPage = Math.max(1, endPage - maxVisible + 1);
-        }
-
-        for (let p = startPage; p <= endPage; p++) {
-            pageButtons.push(`<button type="button" class="adm-page-btn ${p === safePage ? 'active' : ''}" data-page="${p}">${p}</button>`);
-        }
-
-        pageButtons.push(`<button type="button" class="adm-page-btn" data-page="${safePage + 1}" ${safePage >= totalPages ? 'disabled' : ''}>Next »</button>`);
-
-        box.innerHTML = `
-            <div class="adm-page-info">
-                Showing <strong>${startIdx}–${endIdx}</strong> of <strong>${totalItems}</strong> ${labelNoun} (Page ${safePage}/${totalPages})
-            </div>
-            <div class="adm-page-controls">
-                ${pageButtons.join('')}
-            </div>
-        `;
-
-        box.querySelectorAll('.adm-page-btn').forEach((btn) => {
-            btn.onclick = () => {
-                if (btn.disabled) return;
-                const targetPage = parseInt(btn.dataset.page, 10);
-                if (targetPage >= 1 && targetPage <= totalPages) {
-                    onPageSelect(targetPage);
-                }
-            };
-        });
     };
 
     const renderTrackingTables = () => {
