@@ -1,5 +1,6 @@
 package vn.edu.fpt.savora.controller.publicpage;
 
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.fpt.savora.common.ApiResponse;
@@ -17,17 +18,27 @@ public class PublicChatbotApiController {
     private final SavoraAiChatbotService savoraAiChatbotService;
 
     @GetMapping("/status")
-    public ApiResponse<Map<String, Object>> getChatbotStatus() {
-        return ApiResponse.ok(savoraAiChatbotService.getPublicAiStatus());
+    public ApiResponse<Map<String, Object>> getChatbotStatus(HttpSession session) {
+        Integer userId = session != null ? (Integer) session.getAttribute("userId") : null;
+        Map<String, Object> status = userId != null
+                ? savoraAiChatbotService.getPublicAiStatus(userId)
+                : savoraAiChatbotService.getPublicAiStatus();
+        return ApiResponse.ok(status);
     }
 
     @PostMapping("/ask")
-    public ApiResponse<Map<String, Object>> askChatbot(@RequestBody(required = false) Map<String, Object> payload) {
+    public ApiResponse<Map<String, Object>> askChatbot(
+            @RequestBody(required = false) Map<String, Object> payload,
+            HttpSession session
+    ) {
         String message = payload != null && payload.get("message") != null
                 ? String.valueOf(payload.get("message"))
                 : "";
         List<Map<String, String>> history = extractHistory(payload != null ? payload.get("history") : null);
-        Map<String, Object> reply = savoraAiChatbotService.processCustomerMessage(message, history);
+        Integer userId = session != null ? (Integer) session.getAttribute("userId") : null;
+        Map<String, Object> reply = userId != null
+                ? savoraAiChatbotService.processCustomerMessage(message, history, userId)
+                : savoraAiChatbotService.processCustomerMessage(message, history);
         return ApiResponse.ok(reply);
     }
 

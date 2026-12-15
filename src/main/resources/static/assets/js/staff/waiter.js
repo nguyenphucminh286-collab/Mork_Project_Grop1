@@ -470,10 +470,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return `${yyyy}-${mm}-${dd}`;
     };
 
-    const filterTodayBookings = (list) => {
+    const filterUpcomingBookings = (list) => {
         if (!Array.isArray(list)) return [];
         const todayIso = getTodayIsoDate();
-        return list.filter((r) => !r.reservationDate || r.reservationDate === todayIso);
+        return list.filter((r) => !r.reservationDate || r.reservationDate >= todayIso);
     };
 
     const renderTableGrid = () => {
@@ -655,7 +655,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Tab: Guests (Walk-in >=60m Rule + Today's Bookings Selector)
-        const bookings = filterTodayBookings(s.tableReservations);
+        const bookings = filterUpcomingBookings(s.tableReservations);
         if ($('insp-booking-count')) $('insp-booking-count').textContent = String(bookings.length);
 
         const walkinBox = $('insp-walkin-box');
@@ -746,7 +746,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     return `
                         <div class="waiter-booking-card ${isCancelled ? 'is-cancelled' : ''} ${isNoShow ? 'is-noshow' : ''} ${isCurrentlyServing ? 'is-serving' : ''}">
                             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                                <span class="w-card-meta-inline"><strong>${W_SVG.clock}</strong><strong>${escapeHtml(r.timeSlot)} (${escapeHtml(r.reservationCode)})</strong></span>
+                                <span class="w-card-meta-inline"><strong>${W_SVG.clock}</strong><strong>${r.reservationDate ? `<span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:0.68rem;margin-right:4px;background:${r.reservationDate === getTodayIsoDate() ? 'rgba(46,125,50,0.12)' : 'rgba(21,101,192,0.12)'};color:${r.reservationDate === getTodayIsoDate() ? '#2e7d32' : '#1565c0'};">${r.reservationDate === getTodayIsoDate() ? 'Today' : escapeHtml(r.reservationDate)}</span>` : ''}${escapeHtml(r.timeSlot)} (${escapeHtml(r.reservationCode)})</strong></span>
                                 <span style="padding:2px 8px;border-radius:999px;font-size:0.68rem;font-weight:800;${badgeStyle}">${escapeHtml(r.status)}</span>
                             </div>
                             <div style="margin-top:4px;">
@@ -847,7 +847,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     };
                 });
             } else {
-                resBox.innerHTML = '<div style="text-align:center;padding:18px 10px;color:var(--text-muted);font-size:0.78rem;">No bookings scheduled for this table today.</div>';
+                resBox.innerHTML = '<div style="text-align:center;padding:18px 10px;color:var(--text-muted);font-size:0.78rem;">No bookings scheduled for this table today or upcoming.</div>';
             }
         }
 

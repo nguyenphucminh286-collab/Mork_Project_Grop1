@@ -8,14 +8,21 @@ import vn.edu.fpt.savora.entity.AiChatConfig;
 import vn.edu.fpt.savora.entity.AiChatUsageLog;
 import vn.edu.fpt.savora.entity.DiningTable;
 import vn.edu.fpt.savora.entity.Dish;
+import vn.edu.fpt.savora.entity.Reservation;
+import vn.edu.fpt.savora.entity.Role;
+import vn.edu.fpt.savora.entity.User;
 import vn.edu.fpt.savora.entity.Voucher;
 import vn.edu.fpt.savora.enums.DishStatus;
+import vn.edu.fpt.savora.enums.ReservationStatus;
 import vn.edu.fpt.savora.enums.TableStatus;
+import vn.edu.fpt.savora.enums.UserStatus;
 import vn.edu.fpt.savora.enums.VoucherStatus;
 import vn.edu.fpt.savora.repository.AiChatConfigRepository;
 import vn.edu.fpt.savora.repository.AiChatUsageLogRepository;
 import vn.edu.fpt.savora.repository.DiningTableRepository;
 import vn.edu.fpt.savora.repository.DishRepository;
+import vn.edu.fpt.savora.repository.ReservationRepository;
+import vn.edu.fpt.savora.repository.UserRepository;
 import vn.edu.fpt.savora.repository.VoucherRepository;
 
 import java.math.BigDecimal;
@@ -59,6 +66,24 @@ public class SavoraAiChatbotService {
     private final AiChatConfigRepository aiChatConfigRepository;
     private final AiChatUsageLogRepository aiChatUsageLogRepository;
     private final GeminiApiClient geminiApiClient;
+    private final UserRepository userRepository;
+    private final ReservationRepository reservationRepository;
+
+    private record GuestContext(
+            boolean authenticated,
+            Integer userId,
+            String fullName,
+            String email,
+            String roleName,
+            BigDecimal walletBalance,
+            int totalReservations,
+            int completedVisits,
+            List<String> upcomingSummaries
+    ) {
+        static GuestContext anonymous() {
+            return new GuestContext(false, null, null, null, null, BigDecimal.ZERO, 0, 0, List.of());
+        }
+    }
 
     @Value("${ai.gemini.api-key:}")
     private String envApiKey = "";
@@ -96,33 +121,54 @@ public class SavoraAiChatbotService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> getPublicAiStatus() {
+        return getPublicAiStatus(null);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getPublicAiStatus(Integer userId) {
         ResolvedSettings settings = resolveSettings();
         boolean aiActive = settings.aiEnabled() && settings.hasToken();
         Map<String, Object> status = new LinkedHashMap<>();
         status.put("aiActive", aiActive);
         status.put("provider", "GEMINI");
         status.put("model", aiActive ? settings.modelName() : "LOCAL_ASSISTANT");
+
+        GuestContext guest = resolveGuestContext(userId);
+        status.put("authenticated", guest.authenticated());
+        if (guest.authenticated()) {
+            status.put("guestName", guest.fullName());
+            status.put("guestRole", guest.roleName());
+            status.put("completedVisits", guest.completedVisits());
+            status.put("upcomingCount", guest.upcomingSummaries().size());
+        }
         return status;
     }
 
     @Transactional
     public Map<String, Object> processCustomerMessage(String rawMessage) {
-        return processCustomerMessage(rawMessage, List.of());
+        return processCustomerMessage(rawMessage, List.of(), null);
     }
 
     @Transactional
     public Map<String, Object> processCustomerMessage(String rawMessage, List<Map<String, String>> history) {
+        return processCustomerMessage(rawMessage, history, null);
+    }
+
+    @Transactional
+    public Map<String, Object> processCustomerMessage(String rawMessage, List<Map<String, String>> history, Integer userId) {
+        GuestContext guest = resolveGuestContext(userId);
         String msg = rawMessage != null ? rawMessage.trim() : "";
         if (msg.isEmpty()) {
+            String greetingPrefix = guest.authenticated()
+                    ? "Hello **" + guest.fullName() + "**! Welcome back to **Savora Fine Dining & Lounge**. As one of our valued guests, I am delighted to help you with "
+                    : "Hello! I am the **Savora Website AI Assistant**. Please ask me anything about **Savora Restaurant** (";
+            String greetingBody = guest.authenticated()
+                    ? "signature menu dishes, live table availability, your reservations, Savora Wallet (" + fmtVnd(guest.walletBalance()) + "), pre-order deposits, Table QR ordering, or feedback."
+                    : "signature menu dishes, live table availability, reservations & pre-order deposits, Savora Wallet VietQR top-up, vouchers, Table QR ordering & 1–5★ dish ratings, VietQR/Cash payments, or contact/feedback).";
             return buildReply(
                     false,
-                    "Hello! I am the **Savora Website AI Assistant**. Please ask me anything about **Savora Restaurant** (signature menu dishes, live table availability, reservations & pre-order deposits, Savora Wallet VietQR top-up, vouchers, Table QR ordering & 1–5★ dish ratings, VietQR/Cash payments, or contact/feedback).",
-                    List.of(
-                            link("🪑 Book a Table", "/home#tables-section"),
-                            link("🍽️ View Menu", "/home#menu"),
-                            link("💳 Savora Wallet", "/customer/wallet"),
-                            link("✉️ Contact & Feedback", "/contact")
-                    ),
+                    greetingPrefix + greetingBody,
+                    buildGuestAwareWelcomeLinks(guest),
                     "LOCAL",
                     "Savora Local",
                     null
@@ -147,7 +193,7 @@ public class SavoraAiChatbotService {
 
         ResolvedSettings settings = resolveSettings();
         if (settings.aiEnabled() && settings.hasToken()) {
-            String systemPrompt = buildGeminiSystemPrompt(dishes, soldOutDishes, tables, vouchers, settings.customSystemPrompt());
+            String systemPrompt = buildGeminiSystemPrompt(dishes, soldOutDishes, tables, vouchers, settings.customSystemPrompt(), guest);
             List<GeminiApiClient.ChatTurn> turns = buildConversationTurns(history, msg);
 
             String usedModel = settings.modelName();
@@ -213,6 +259,12 @@ public class SavoraAiChatbotService {
                 );
 
                 if (outOfScope) {
+                    if (isGuestIdentityOrRecognitionQuery(msg.toLowerCase(Locale.ROOT))) {
+                        Map<String, Object> rescued = buildGuestRecognitionReply(msg, guest, dishes.size(), tables.size(), "GEMINI", usedModel, usage);
+                        if (rescued != null) {
+                            return rescued;
+                        }
+                    }
                     if (cleanText.isEmpty()) {
                         return buildBlockedReply(msg, "GEMINI", usedModel, usage);
                     }
@@ -226,7 +278,7 @@ public class SavoraAiChatbotService {
                     );
                 }
 
-                List<Map<String, String>> relevantLinks = detectRelevantLinks(msg, cleanText, allDishes);
+                List<Map<String, String>> relevantLinks = detectRelevantLinks(msg, cleanText, allDishes, guest);
                 return buildReply(false, cleanText, relevantLinks, "GEMINI", usedModel, usage);
             }
 
@@ -242,7 +294,7 @@ public class SavoraAiChatbotService {
                     result.errorMessage()
             );
 
-            Map<String, Object> localMatch = tryLocalRestaurantReply(msg, dishes, soldOutDishes, tables, vouchers);
+            Map<String, Object> localMatch = tryLocalRestaurantReply(msg, dishes, soldOutDishes, tables, vouchers, guest);
             if (localMatch != null) {
                 return localMatch;
             }
@@ -251,7 +303,7 @@ public class SavoraAiChatbotService {
         }
 
         // Token not configured or AI disabled -> try live DB local restaurant assistant first
-        Map<String, Object> localMatch = tryLocalRestaurantReply(msg, dishes, soldOutDishes, tables, vouchers);
+        Map<String, Object> localMatch = tryLocalRestaurantReply(msg, dishes, soldOutDishes, tables, vouchers, guest);
         if (localMatch != null) {
             recordUsageLog("LOCAL", "local-restaurant-rules", "FALLBACK", 0, 0, 0, 0L, msg, "Gemini token not active");
             return localMatch;
@@ -479,18 +531,44 @@ public class SavoraAiChatbotService {
             List<Dish> soldOutDishes,
             List<DiningTable> tables,
             List<Voucher> vouchers,
-            String customSystemPrompt
+            String customSystemPrompt,
+            GuestContext guest
     ) {
         StringBuilder sb = new StringBuilder();
         sb.append("You are the official expert AI Concierge for the Savora Fine Dining & Lounge website.\n");
         sb.append("STRICT DOMAIN POLICY (MANDATORY):\n");
         sb.append("1. ONLY answer questions directly related to the Savora Fine Dining & Lounge website and restaurant services: menu dishes (both available and currently sold-out/OUT_OF_STOCK items), ingredients, prep times, prices/discounts, live dining tables, floor zones, online table reservations, pre-order dish selection & booking deposits (200k VIP/6+ guests, 50% dish deposit, 2h refund policy), event/occasion discounts (Birthday -15%, Anniversary -10%, Business -10%, Dating -5%), Savora Wallet & VietQR 1.5s auto-verified top-up (/customer/wallet), promotional vouchers, Table QR ordering (/qr/table/{tableCode}?token=...), instant 1-5 star QR dish ratings on SERVED dishes, kitchen & Admin live table order tracking, payment methods (strictly VietQR Bank Transfer and Cash ONLY — NO Card/VNPay), early check-in rules, opening hours, address, concierge contact & feedback (/contact), password reset via Email OTP (/forgot-password), and member accounts/portals (Login, Google Sign-In, My Bookings, Wallet, Profile).\n");
-        sb.append("2. Simple greetings or introductions (e.g., 'hello', 'xin chào', 'tôi là Long bạn là ai') are allowed: greet the guest warmly as Savora AI Assistant and briefly mention how you can help on the Savora website.\n");
+        sb.append("2. Greetings, personal introductions, and guest-recognition / member questions (e.g., 'hello', 'xin chào', 'you know me', 'do you know me?', 'who am I?', 'tôi là Long bạn là ai', 'bạn biết anh không', 'tôi là ai', 'my bookings', 'my wallet balance') are ALWAYS IN-SCOPE Savora hospitality concierge questions — NEVER refuse them or emit ").append(OUT_OF_SCOPE_MARKER).append(". Welcome every guest warmly, cherish signed-in customers by name using CURRENT GUEST PROFILE below, and assist them graciously.\n");
         sb.append("3. STRICTLY REFUSE any question unrelated to Savora Restaurant or this website (such as programming, math, homework, weather, politics, sports, crypto, celebrities, general trivia, other restaurants, or writing stories/poems).\n");
         sb.append("4. Whenever you refuse an off-topic question, start your response with the exact marker ").append(OUT_OF_SCOPE_MARKER)
                 .append(" followed by a polite explanation in the same language the user used, stating that you only support questions about the Savora Restaurant website.\n");
         sb.append("5. Always reply in the same language the user writes in (Vietnamese or English). Note that all website UI popups, toasts, confirmation animations, and VND currency labels are standardized in English.\n");
         sb.append("6. Base every Savora fact strictly on the LIVE DATABASE SNAPSHOT and SAVORA POLICIES below — never invent prices, vouchers, dishes, or table codes.\n\n");
+
+        sb.append("=== CURRENT GUEST PROFILE ===\n");
+        if (guest != null && guest.authenticated()) {
+            String tierLabel = guest.completedVisits() >= 2
+                    ? "Distinguished Returning Guest"
+                    : "Valued Savora Member";
+            sb.append("Status: SIGNED IN (" + tierLabel + ")\n");
+            sb.append("Full Name: " + guest.fullName() + "\n");
+            sb.append("Email: " + guest.email() + "\n");
+            sb.append("Role: " + guest.roleName() + "\n");
+            sb.append("Savora Wallet Balance: " + fmtVnd(guest.walletBalance()) + "\n");
+            sb.append("Total Reservations: " + guest.totalReservations() + " (Completed/Seated dining visits: " + guest.completedVisits() + ")\n");
+            if (!guest.upcomingSummaries().isEmpty()) {
+                sb.append("Upcoming / Active Bookings:\n");
+                for (String item : guest.upcomingSummaries()) {
+                    sb.append("- ").append(item).append("\n");
+                }
+            } else {
+                sb.append("Upcoming / Active Bookings: None scheduled yet\n");
+            }
+            sb.append("Concierge Instruction: Greet " + guest.fullName() + " warmly as a cherished customer of Savora Fine Dining & Lounge, recognize their identity when asked, and share only their own profile/wallet/booking summary shown above.\n\n");
+        } else {
+            sb.append("Status: ANONYMOUS VISITOR (Not Signed In)\n");
+            sb.append("Concierge Instruction: Treat this visitor as an honored guest of Savora Fine Dining & Lounge. If they ask 'do you know me?' or 'who am I?', warmly greet them as a valued Savora guest, politely note that they are not currently signed in so you cannot see their personal profile yet, and invite them to Sign In (/login) or Sign Up (/register) for personalized booking, wallet, and concierge service.\n\n");
+        }
 
         sb.append("=== SAVORA RESTAURANT LIVE INFO ===\n");
         sb.append("Name: Savora Fine Dining & Lounge\n");
@@ -604,8 +682,11 @@ public class SavoraAiChatbotService {
         return turns;
     }
 
-    private List<Map<String, String>> detectRelevantLinks(String userMsg, String aiReply, List<Dish> dishes) {
+    private List<Map<String, String>> detectRelevantLinks(String userMsg, String aiReply, List<Dish> dishes, GuestContext guest) {
         String combined = ((userMsg != null ? userMsg : "") + " " + (aiReply != null ? aiReply : "")).toLowerCase(Locale.ROOT);
+        if (isGuestIdentityOrRecognitionQuery(combined)) {
+            return buildGuestRecognitionLinks(guest);
+        }
         boolean mentionsDish = (dishes != null && dishes.stream()
                 .anyMatch(d -> d.getDishName() != null && combined.contains(d.getDishName().toLowerCase(Locale.ROOT))))
                 || containsAny(combined, "menu", "dish", "món", "thực đơn", "steak", "wagyu", "kobe", "miyazaki", "tenderloin",
@@ -666,10 +747,17 @@ public class SavoraAiChatbotService {
             List<Dish> dishes,
             List<Dish> soldOutDishes,
             List<DiningTable> tables,
-            List<Voucher> vouchers
+            List<Voucher> vouchers,
+            GuestContext guest
     ) {
         String lower = msg.toLowerCase(Locale.ROOT);
         boolean isVi = looksVietnamese(msg);
+
+        // 0. Valued Guest Recognition & Personal Account Concierge
+        boolean asksHowToTopUp = containsAny(lower, "how to", "cách nạp", "nạp tiền", "nạp ví", "nạp vào ví", "top up", "top-up", "topup");
+        if (isGuestIdentityOrRecognitionQuery(lower) && !asksHowToTopUp) {
+            return buildGuestRecognitionReply(msg, guest, dishes.size(), tables.size(), "FALLBACK", "Local Assistant", null);
+        }
 
         // 1. Savora Wallet & 15-minute VietQR Top-Up (/customer/wallet)
         boolean asksRefundOnly = containsAny(lower, "hoàn cọc", "hoàn tiền", "hủy bàn", "hủy đặt", "refund");
@@ -1030,16 +1118,22 @@ public class SavoraAiChatbotService {
         // 13. Greeting / Savora Overview
         if (containsAny(lower, "hi", "hello", "hey", "xin chào", "chào", "help", "savora", "restaurant", "nhà hàng")) {
             int soldOutCount = soldOutDishes != null ? soldOutDishes.size() : 0;
+            String welcomeVi = guest != null && guest.authenticated()
+                    ? "👋 Chào mừng **" + guest.fullName() + "** quay trở lại với **Savora Fine Dining & Lounge**!\n"
+                    + "Rất hân hạnh được đón tiếp quý khách. Hiện bạn có thể nhờ mình kiểm tra:\n"
+                    : "👋 Chào mừng bạn đến với **Trợ lý AI Nhà hàng Savora**!\nTôi có thể hỗ trợ bạn về:\n";
+            String welcomeEn = guest != null && guest.authenticated()
+                    ? "👋 Welcome back, **" + guest.fullName() + "**! It is a pleasure to assist a valued guest of **Savora Fine Dining & Lounge**.\n"
+                    + "I can help you with:\n"
+                    : "👋 Welcome to **Savora Fine Dining & Lounge AI Assistant**!\nI can help you with:\n";
             String reply = isVi
-                    ? "👋 Chào mừng bạn đến với **Trợ lý AI Nhà hàng Savora**!\n"
-                    + "Tôi có thể hỗ trợ bạn về:\n"
+                    ? welcomeVi
                     + "• 🍽️ **Thực đơn & Món hết hàng** (" + dishes.size() + " món sẵn sàng" + (soldOutCount > 0 ? ", " + soldOutCount + " món đang tạm hết hiển thị xám trên QR" : "") + ")\n"
                     + "• 🎂 **Giảm giá Sự kiện** (`Birthday -15%`, `Anniversary -10%`, `Business -10%`, `Dating -5%`) & **Voucher**\n"
                     + "• 🪑 **Bàn trống, Đặt bàn & Đặt món trước kèm ảnh** (" + tables.size() + " bàn tại 3 khu vực)\n"
                     + "• 💳 **Ví Savora (Nạp VietQR tự xác nhận 1.5s), Tiền cọc & Hoàn 100% trước 2h**\n"
                     + "• ⭐ **Gọi món & Đánh giá 1–5★ QR tại bàn** • Thanh toán **VietQR / Tiền mặt** • **OTP & Liên hệ**"
-                    : "👋 Welcome to **Savora Fine Dining & Lounge AI Assistant**!\n"
-                    + "I can help you with:\n"
+                    : welcomeEn
                     + "• 🍽️ **Signature Menu & Sold-Out Status** (" + dishes.size() + " available" + (soldOutCount > 0 ? ", " + soldOutCount + " sold-out shown grayed on QR" : "") + ")\n"
                     + "• 🎂 **Event Discounts** (`Birthday -15%`, `Anniversary -10%`, `Business -10%`, `Dating -5%`) & **Vouchers**\n"
                     + "• 🪑 **Live Tables, Reservations & Visual Pre-Order Menu** (" + tables.size() + " tables across 3 zones)\n"
@@ -1048,12 +1142,7 @@ public class SavoraAiChatbotService {
             return buildReply(
                     false,
                     reply,
-                    List.of(
-                            link("🪑 Book a Table", "/home#tables-section"),
-                            link("💳 Savora Wallet", "/customer/wallet"),
-                            link("🍽️ Signature Menu", "/home#menu"),
-                            link("🎁 Voucher Deals", "/home#deals")
-                    ),
+                    buildGuestAwareWelcomeLinks(guest),
                     "FALLBACK",
                     "Local Assistant",
                     null
@@ -1061,6 +1150,193 @@ public class SavoraAiChatbotService {
         }
 
         return null;
+    }
+
+    private GuestContext resolveGuestContext(Integer userId) {
+        if (userId == null || userRepository == null) {
+            return GuestContext.anonymous();
+        }
+        try {
+            User user = userRepository.findById(userId).orElse(null);
+            if (user == null || user.getStatus() == UserStatus.LOCKED) {
+                return GuestContext.anonymous();
+            }
+            String fullName = ((user.getFirstName() != null ? user.getFirstName().trim() : "")
+                    + " " + (user.getLastName() != null ? user.getLastName().trim() : "")).trim();
+            if (fullName.isEmpty()) {
+                fullName = user.getEmail() != null ? user.getEmail() : "Valued Guest";
+            }
+            Role primaryRole = user.getRoles() != null
+                    ? user.getRoles().stream().findFirst().orElse(null)
+                    : null;
+            String roleName = primaryRole != null && primaryRole.getRoleName() != null
+                    ? primaryRole.getRoleName().toUpperCase(Locale.ROOT)
+                    : "CUSTOMER";
+
+            BigDecimal walletBalance = user.getWalletBalance() != null ? user.getWalletBalance() : BigDecimal.ZERO;
+
+            List<Reservation> reservations = reservationRepository != null
+                    ? reservationRepository.findByCustomer_UserIdOrderByCreatedAtDesc(userId)
+                    : List.of();
+            if (reservations == null) {
+                reservations = List.of();
+            }
+
+            LocalDate today = LocalDate.now();
+            int completedVisits = 0;
+            List<String> upcomingSummaries = new ArrayList<>();
+            for (Reservation r : reservations) {
+                if (r.getStatus() == ReservationStatus.COMPLETED || r.getStatus() == ReservationStatus.SEATED) {
+                    completedVisits++;
+                }
+                boolean isUpcomingStatus = r.getStatus() == ReservationStatus.CONFIRMED
+                        || r.getStatus() == ReservationStatus.PENDING
+                        || r.getStatus() == ReservationStatus.SEATED;
+                boolean isTodayOrFuture = r.getReservationDate() == null || !r.getReservationDate().isBefore(today);
+                if (isUpcomingStatus && isTodayOrFuture && upcomingSummaries.size() < 3) {
+                    String tableCode = r.getDiningTable() != null ? r.getDiningTable().getTableCode() : "TBD";
+                    String dateStr = r.getReservationDate() != null ? r.getReservationDate().toString() : "";
+                    String timeStr = r.getReservationTime() != null ? r.getReservationTime().toString() : "";
+                    String occ = r.getOccasion() != null && !r.getOccasion().isBlank() ? ", " + r.getOccasion() : "";
+                    upcomingSummaries.add(r.getReservationCode() + " (" + dateStr + " " + timeStr + ", Table " + tableCode + ", " + r.getStatus() + occ + ")");
+                }
+            }
+
+            return new GuestContext(
+                    true,
+                    userId,
+                    fullName,
+                    user.getEmail(),
+                    roleName,
+                    walletBalance,
+                    reservations.size(),
+                    completedVisits,
+                    List.copyOf(upcomingSummaries)
+            );
+        } catch (Exception ignored) {
+            return GuestContext.anonymous();
+        }
+    }
+
+    private boolean isGuestIdentityOrRecognitionQuery(String lower) {
+        if (lower == null || lower.isBlank()) return false;
+        return containsAny(lower,
+                "you know me", "know me", "recognize me", "recognise me", "remember me",
+                "who am i", "what is my name", "what's my name", "whats my name",
+                "tell me my name", "say my name", "about me", "my status", "my info",
+                "my account", "my profile", "my booking", "my bookings", "my reservation",
+                "my reservations", "my wallet",
+                "biết tôi", "biết anh", "biết chị", "biết em", "biết mình",
+                "nhận ra tôi", "nhận ra anh", "nhận ra em", "nhớ tôi", "nhớ anh",
+                "nhớ em", "nhớ mình", "tôi là ai", "anh là ai", "chị là ai",
+                "em là ai", "mình là ai", "tên tôi", "tên anh", "tên chị",
+                "tên em", "tên mình", "thông tin của tôi", "tài khoản của tôi",
+                "ví của tôi", "đặt bàn của tôi", "khách hàng trân quý", "khách hàng chân quý",
+                "khách quen");
+    }
+
+    private Map<String, Object> buildGuestRecognitionReply(
+            String msg,
+            GuestContext guest,
+            int availableDishCount,
+            int tableCount,
+            String mode,
+            String model,
+            Map<String, Object> usage
+    ) {
+        boolean isVi = looksVietnamese(msg);
+        if (guest != null && guest.authenticated()) {
+            String loyaltyEn = guest.completedVisits() >= 2
+                    ? "a **distinguished returning guest** (" + guest.completedVisits() + " completed visits)"
+                    : "a **valued member** of **Savora Fine Dining & Lounge**";
+            String loyaltyVi = guest.completedVisits() >= 2
+                    ? "**khách hàng thân thiết** (" + guest.completedVisits() + " lần dùng bữa tại nhà hàng)"
+                    : "**khách hàng trân quý** của **Savora Fine Dining & Lounge**";
+
+            String bookingLineEn = guest.upcomingSummaries().isEmpty()
+                    ? "You currently have **" + guest.totalReservations() + "** reservation record(s) with Savora (" + tableCount + " tables ready whenever you'd like to book next)."
+                    : "Upcoming / Active: **" + String.join(" • ", guest.upcomingSummaries()) + "**";
+            String bookingLineVi = guest.upcomingSummaries().isEmpty()
+                    ? "Bạn hiện có **" + guest.totalReservations() + "** lịch sử đặt bàn tại Savora (" + tableCount + " bàn đang sẵn sàng đón tiếp)."
+                    : "Lịch hẹn sắp tới: **" + String.join(" • ", guest.upcomingSummaries()) + "**";
+
+            String reply = isVi
+                    ? "✨ Dạ tất nhiên rồi ạ! Chào mừng **" + guest.fullName() + "** — bạn luôn là " + loyaltyVi + "!\n"
+                    + "• 👤 **Tài khoản:** " + guest.fullName() + " (`" + guest.roleName() + "` • `" + guest.email() + "`)\n"
+                    + "• 💳 **Số dư Ví Savora:** **" + fmtVnd(guest.walletBalance()) + "**\n"
+                    + "• 📅 **Đặt bàn:** " + bookingLineVi + "\n\n"
+                    + "Rất hân hạnh được phục vụ quý khách! Bạn muốn đặt bàn, xem thực đơn (" + availableDishCount + " món đang sẵn sàng), hay kiểm tra ví/lịch đặt của mình ạ?"
+                    : "✨ Yes, of course! Welcome back, **" + guest.fullName() + "** — we are truly honored to have you as " + loyaltyEn + "!\n"
+                    + "• 👤 **Account:** " + guest.fullName() + " (`" + guest.roleName() + "` • `" + guest.email() + "`)\n"
+                    + "• 💳 **Savora Wallet Balance:** **" + fmtVnd(guest.walletBalance()) + "**\n"
+                    + "• 📅 **Reservations:** " + bookingLineEn + "\n\n"
+                    + "It is always our pleasure to host you! Would you like to reserve a table, explore our menu (" + availableDishCount + " dishes ready), or review your bookings?";
+
+            return buildReply(false, reply, buildGuestRecognitionLinks(guest), mode, model, usage);
+        }
+
+        String anonReply = isVi
+                ? "✨ Bạn luôn là **vị khách trân quý** của **Savora Fine Dining & Lounge**!\n"
+                + "Hiện tại bạn đang truy cập ở chế độ khách chưa đăng nhập nên mình chưa nhìn thấy hồ sơ thành viên cá nhân của bạn.\n\n"
+                + "Hãy **Đăng nhập** tài khoản Savora (hoặc Google Sign-In) để mình nhận ra tên bạn ngay lập tức, hỗ trợ kiểm tra **Ví Savora**, **Lịch đặt bàn** và các ưu đãi dành riêng cho bạn nhé!"
+                : "✨ You are always a **valued guest** here at **Savora Fine Dining & Lounge**!\n"
+                + "I don't see your personal member profile just yet because you aren't signed in right now.\n\n"
+                + "Please **Sign In** with your Savora account (or Google Sign-In) so I can greet you personally by name and help check your **Savora Wallet**, **reservations**, and bespoke recommendations!";
+        return buildReply(false, anonReply, buildGuestRecognitionLinks(guest), mode, model, usage);
+    }
+
+    private List<Map<String, String>> buildGuestRecognitionLinks(GuestContext guest) {
+        if (guest != null && guest.authenticated()) {
+            if ("ADMIN".equalsIgnoreCase(guest.roleName())) {
+                return List.of(
+                        link("📊 Admin Dashboard", "/admin/dashboard"),
+                        link("👤 My Profile", "/staff/profile"),
+                        link("🪑 Floor Map", "/home#tables-section")
+                );
+            }
+            if ("STAFF".equalsIgnoreCase(guest.roleName())) {
+                return List.of(
+                        link("🍽️ Waiter Dashboard", "/staff/tables"),
+                        link("👤 My Profile", "/staff/profile"),
+                        link("🪑 Floor Map", "/home#tables-section")
+                );
+            }
+            if ("CHEF".equalsIgnoreCase(guest.roleName())) {
+                return List.of(
+                        link("🔥 Chef KDS", "/staff/kitchen"),
+                        link("👤 My Profile", "/staff/profile")
+                );
+            }
+            return List.of(
+                    link("📅 My Bookings", "/customer/reservations"),
+                    link("💳 Savora Wallet", "/customer/wallet"),
+                    link("👤 My Profile", "/customer/profile"),
+                    link("🪑 Book a Table", "/home#tables-section")
+            );
+        }
+        return List.of(
+                link("🔐 Sign In", "/login"),
+                link("✨ Sign Up", "/register"),
+                link("🪑 Book a Table", "/home#tables-section"),
+                link("🍽️ View Menu", "/home#menu")
+        );
+    }
+
+    private List<Map<String, String>> buildGuestAwareWelcomeLinks(GuestContext guest) {
+        if (guest != null && guest.authenticated() && "CUSTOMER".equalsIgnoreCase(guest.roleName())) {
+            return List.of(
+                    link("🪑 Book a Table", "/home#tables-section"),
+                    link("📅 My Bookings", "/customer/reservations"),
+                    link("💳 Savora Wallet", "/customer/wallet"),
+                    link("👤 My Profile", "/customer/profile")
+            );
+        }
+        return List.of(
+                link("🪑 Book a Table", "/home#tables-section"),
+                link("🍽️ View Menu", "/home#menu"),
+                link("💳 Savora Wallet", "/customer/wallet"),
+                link("✉️ Contact & Feedback", "/contact")
+        );
     }
 
     private void recordUsageLog(
@@ -1116,7 +1392,7 @@ public class SavoraAiChatbotService {
                 || containsStandaloneWord(lower, "cọc")
                 || (dishes != null && dishes.stream()
                 .anyMatch(d -> d.getDishName() != null && lower.contains(d.getDishName().toLowerCase(Locale.ROOT))));
-        if (mentionsSavora) {
+        if (mentionsSavora || isGuestIdentityOrRecognitionQuery(lower)) {
             return false;
         }
         if (MATH_EXPR_PATTERN.matcher(lower).matches()) {

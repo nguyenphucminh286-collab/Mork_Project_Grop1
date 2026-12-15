@@ -27,7 +27,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Intege
             @Param("statuses") Collection<ReservationStatus> statuses
     );
 
-    @Query("SELECT r FROM Reservation r WHERE r.diningTable.tableId = :tableId AND r.reservationDate = :fromDate ORDER BY r.reservationTime ASC")
+    @Query("SELECT r FROM Reservation r WHERE r.diningTable.tableId = :tableId AND r.reservationDate >= :fromDate ORDER BY r.reservationDate ASC, r.reservationTime ASC")
     List<Reservation> findAllByTableFromDate(
             @Param("tableId") Integer tableId,
             @Param("fromDate") LocalDate fromDate

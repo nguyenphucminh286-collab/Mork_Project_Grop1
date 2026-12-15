@@ -337,4 +337,35 @@ class QrOrderServiceWalkInBookingTest {
         assertEquals(0, BigDecimal.ZERO.compareTo(session.getDiscountAmount()));
         assertEquals(0, BigDecimal.valueOf(389000).compareTo(session.getTotalAmount()));
     }
+
+    @Test
+    void getTableSession_includesUpcomingFutureBookingsWithoutBlockingTodayWalkIn() {
+        fixTime(10, 15);
+        Reservation tomorrowBooking = Reservation.builder()
+                .reservationId(103)
+                .reservationCode("SAV-TMR01")
+                .customerName("Future Guest")
+                .customerPhone("0903000111")
+                .diningTable(table)
+                .reservationDate(TEST_DATE.plusDays(1))
+                .reservationTime(LocalTime.of(12, 0))
+                .durationMinutes(120)
+                .endTime(LocalTime.of(14, 0))
+                .guestCount(2)
+                .status(ReservationStatus.CONFIRMED)
+                .build();
+
+        lenient().when(reservationRepository.findAllByTableFromDate(eq(1), any(LocalDate.class)))
+                .thenReturn(List.of(lunchBooking, tomorrowBooking));
+
+        QrTableSessionResponse session = qrOrderService.getTableSession("T1-B01");
+
+        assertTrue(session.isWalkInAllowed());
+        assertEquals(2, session.getTableReservations().size());
+        QrTableSessionResponse.TableReservationItemDto futureDto = session.getTableReservations().get(1);
+        assertEquals("SAV-TMR01", futureDto.getReservationCode());
+        assertEquals(TEST_DATE.plusDays(1).toString(), futureDto.getReservationDate());
+        assertFalse(futureDto.isCanCheckIn());
+        assertFalse(futureDto.isCanMarkNoShow());
+    }
 }

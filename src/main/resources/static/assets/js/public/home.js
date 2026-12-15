@@ -444,6 +444,11 @@ document.addEventListener('DOMContentLoaded', () => {
         updateDepositEstimate();
     };
 
+    const getMaxPartyCapacity = () => {
+        const tableCaps = allTables.map((t) => Number(t.capacity || 0));
+        return Math.max(16, ...tableCaps);
+    };
+
     const syncChildren = (maxCap, adults) => {
         if (!childrenSelect) return;
         const maxChild = Math.max(0, maxCap - adults);
@@ -456,16 +461,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const syncGuestCapacity = () => {
         const sel = allTables.find((t) => t.tableId === selectedTableId);
-        const maxCap = sel ? sel.capacity : 16;
-        if (capHintLabel) capHintLabel.textContent = `Max ${maxCap} seats`;
+        const maxSiteCap = getMaxPartyCapacity();
+        if (capHintLabel) {
+            capHintLabel.textContent = sel ? `Max ${sel.capacity} seats` : 'No fitting table';
+        }
         if (!adultsSelect) return;
 
-        const curAdults = Math.min(Math.max(1, parseInt(adultsSelect.value || '2', 10)), maxCap);
-        adultsSelect.innerHTML = Array.from({ length: maxCap }, (_, i) => {
+        const curAdults = Math.min(Math.max(1, parseInt(adultsSelect.value || '2', 10)), maxSiteCap);
+        adultsSelect.innerHTML = Array.from({ length: maxSiteCap }, (_, i) => {
             const a = i + 1;
             return `<option value="${a}" ${a === curAdults ? 'selected' : ''}>${a === 1 ? '1 Adult' : `${a} Adults`}</option>`;
         }).join('');
-        syncChildren(maxCap, curAdults);
+        syncChildren(maxSiteCap, curAdults);
     };
 
     const renderTables = () => {
@@ -541,9 +548,13 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
+    let loadTablesSeq = 0;
+
     const loadTables = async () => {
+        const seq = ++loadTablesSeq;
         const q = `/api/public/pasgo/tables?date=${encodeURIComponent(dateInput?.value || getLocalDateStr())}&time=${encodeURIComponent(timeInput?.value || '19:00')}&adults=${adultsSelect?.value || 2}&children=${childrenSelect?.value || 0}&area=ALL`;
         const res = await SavoraApp.fetchApi(q);
+        if (seq !== loadTablesSeq) return;
         allTables = res.data || [];
         renderZones();
         renderTables();
@@ -944,10 +955,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     dateInput?.addEventListener('change', () => { syncTimeSlots(); loadTables(); });
     adultsSelect?.addEventListener('change', () => {
-        const sel = allTables.find((t) => t.tableId === selectedTableId);
-        syncChildren(sel ? sel.capacity : 16, parseInt(adultsSelect.value || '1', 10));
+        syncChildren(getMaxPartyCapacity(), parseInt(adultsSelect.value || '1', 10));
+        loadTables().catch((err) => showToast(err.message, true));
     });
-    childrenSelect?.addEventListener('change', updateSummaryBanner);
+    childrenSelect?.addEventListener('change', () => {
+        updateSummaryBanner();
+        loadTables().catch((err) => showToast(err.message, true));
+    });
     tableSelect?.addEventListener('change', () => {
         selectedTableId = parseInt(tableSelect.value, 10) || null;
         syncGuestCapacity();
