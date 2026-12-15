@@ -26,6 +26,9 @@ cloudinary:
 email:
   sender: ${MODA_EMAIL_SENDER:facc6604@gmail.com}
   password: ${MODA_EMAIL_PASSWORD:edav mted bvdh tjhu}
+  brevo-api-key: ${BREVO_API_KEY:}
+  webhook-url: ${EMAIL_WEBHOOK_URL:}
+  webhook-secret: ${EMAIL_WEBHOOK_SECRET:}
 ai:
   gemini:
     api-key: ${GEMINI_API_KEY:${gemini.api-key:}}

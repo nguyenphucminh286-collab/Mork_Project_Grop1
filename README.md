@@ -74,7 +74,7 @@ mvn spring-boot:run
 mvn spring-boot:run -Dspring-boot.run.profiles=render
 ```
 
-Open `http://localhost:8080`. Sensitive local overrides (such as `GOOGLE_CLIENT_SECRET`, `email.sender`, `email.password`) belong in gitignored `src/main/resources/application-local.properties` or environment variables (`DB_PASSWORD`, `GEMINI_API_KEY`, `MODA_EMAIL_SENDER`, `MODA_EMAIL_PASSWORD`, `SAVORA_SEPAY_WEBHOOK_API_KEY`).
+Open `http://localhost:8080`. Sensitive local overrides (such as `GOOGLE_CLIENT_SECRET`, `email.sender`, `email.password`) belong in gitignored `src/main/resources/application-local.properties` or environment variables (`DB_PASSWORD`, `GEMINI_API_KEY`, `MODA_EMAIL_SENDER`, `MODA_EMAIL_PASSWORD`, `BREVO_API_KEY`, `EMAIL_WEBHOOK_URL`, `EMAIL_WEBHOOK_SECRET`, `SAVORA_SEPAY_WEBHOOK_API_KEY`). For Render Free (where outbound SMTP port 587 is blocked), configure HTTPS delivery via `EMAIL_WEBHOOK_URL` (Google Apps Script) or `BREVO_API_KEY`.
 
 ### Demo Accounts (Seeded on Empty DB, Password: `123456`)
 - **Admin:** `admin@savora.vn`
