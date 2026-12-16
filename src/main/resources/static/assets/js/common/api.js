@@ -38,6 +38,7 @@ const SavoraApp = {
         try {
             const res = await fetch(this.getBaseUrl() + '/api/auth/csrf', {
                 method: 'GET',
+                cache: 'no-store',
                 credentials: 'include'
             });
             const json = await res.json().catch(() => ({}));
@@ -61,18 +62,23 @@ const SavoraApp = {
     async fetchApi(endpoint, options = {}, retriedCsrf = false) {
         const method = (options.method || 'GET').toUpperCase();
         const isSafeMethod = ['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method);
-        if (!isSafeMethod && !this.getCsrfToken()) {
-            await this.ensureCsrfToken(false);
+        const hasCookieToken = /(?:^|;\s*)XSRF-TOKEN=([^;]+)/.test(document.cookie);
+        if (!isSafeMethod && (!this.getCsrfToken() || (!this.getBaseUrl() && !hasCookieToken))) {
+            await this.ensureCsrfToken(true);
+        }
+        const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+        const headers = {
+            ...this.getCsrfHeaders(method),
+            ...(options.headers || {})
+        };
+        if (!isFormData && !headers['Content-Type'] && !headers['content-type']) {
+            headers['Content-Type'] = 'application/json';
         }
         const res = await fetch(this.getBaseUrl() + endpoint, {
             cache: 'no-store',
             credentials: 'include',
             ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...this.getCsrfHeaders(method),
-                ...(options.headers || {})
-            }
+            headers
         });
         const rawText = await res.text();
         let result = {};

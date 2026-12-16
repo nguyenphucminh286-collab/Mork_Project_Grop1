@@ -7,6 +7,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import vn.edu.fpt.savora.common.ApiResponse;
 
 import java.util.LinkedHashMap;
@@ -37,6 +38,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiResponse<Void>> handleBad(IllegalArgumentException ex) {
         return ResponseEntity.badRequest().body(ApiResponse.error("COMMON_400", ex.getMessage()));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.error("COMMON_400", "Image size exceeds the maximum limit of 5MB."));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

@@ -1060,6 +1060,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!file) return;
         const statusEl = $('adm-upload-status');
         const saveBtn = $('btn-adm-dish-save');
+        if (file.size > 5 * 1024 * 1024) {
+            const msg = 'Image size exceeds the maximum limit of 5MB.';
+            if (statusEl) {
+                statusEl.style.display = 'block';
+                statusEl.textContent = `Upload failed: ${msg}`;
+            }
+            showToast(msg);
+            e.target.value = '';
+            return;
+        }
         if (statusEl) {
             statusEl.style.display = 'block';
             statusEl.textContent = 'Uploading image to Cloudinary (dej5mxdrt)...';
@@ -1071,16 +1081,10 @@ document.addEventListener('DOMContentLoaded', () => {
             formData.append('file', file);
             formData.append('folder', 'savora/dishes');
 
-            const resp = await fetch('/api/admin/upload-image', {
+            const json = await SavoraApp.fetchApi('/api/admin/upload-image', {
                 method: 'POST',
-                credentials: 'same-origin',
-                headers: window.SavoraApp?.getCsrfHeaders?.('POST') || {},
                 body: formData
             });
-            const json = await resp.json();
-            if (!resp.ok || !json.success) {
-                throw new Error(json.message || 'Cloudinary upload failed.');
-            }
             const imageUrl = json.data?.imageUrl;
             if (imageUrl) {
                 $('adm-dish-thumb').value = imageUrl;
