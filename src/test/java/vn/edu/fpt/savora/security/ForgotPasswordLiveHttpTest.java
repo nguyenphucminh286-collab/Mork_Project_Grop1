@@ -75,4 +75,88 @@ class ForgotPasswordLiveHttpTest {
         );
         assertNotEquals(403, barePostResp.statusCode(), "Mismatched/stale CSRF on /api/auth/forgot-password/** must not return 403; body=" + barePostResp.body());
     }
+
+    @Test
+    void realTomcatAdminDashboardIssuesXsrfAndUploadSupportsCsrfRecovery() throws Exception {
+        CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
+        HttpClient client = HttpClient.newBuilder()
+                .cookieHandler(cookies)
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
+
+        URI loginUri = URI.create("http://localhost:" + port + "/login");
+        HttpResponse<String> loginGet = client.send(
+                HttpRequest.newBuilder(loginUri).GET().build(),
+                HttpResponse.BodyHandlers.ofString()
+        );
+        assertEquals(200, loginGet.statusCode());
+        HttpCookie loginXsrf = cookies.getCookieStore().get(loginUri).stream()
+                .filter(c -> "XSRF-TOKEN".equals(c.getName()))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(loginXsrf);
+
+        String formBody = "email=admin%40savora.vn&password=123456&_csrf=" + java.net.URLEncoder.encode(loginXsrf.getValue(), java.nio.charset.StandardCharsets.UTF_8);
+        HttpResponse<String> loginPost = client.send(
+                HttpRequest.newBuilder(loginUri)
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString(formBody))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString()
+        );
+        assertEquals(200, loginPost.statusCode());
+        assertTrue(loginPost.body().contains("<meta name=\"_csrf\" content=\""), "Admin dashboard must render meta _csrf");
+
+        // Drop XSRF-TOKEN cookie (keeping only JSESSIONID) to simulate missing/cleared XSRF cookie in browser
+        List<HttpCookie> remaining = cookies.getCookieStore().get(loginUri).stream()
+                .filter(c -> !"XSRF-TOKEN".equals(c.getName()))
+                .toList();
+        cookies.getCookieStore().removeAll();
+        for (HttpCookie c : remaining) {
+            cookies.getCookieStore().add(loginUri, c);
+        }
+
+        // Simulate missing XSRF cookie/header -> 403 CSRF
+        String boundary = "----SavoraUploadBoundary";
+        String multipartPayload = "--" + boundary + "\r\n"
+                + "Content-Disposition: form-data; name=\"file\"; filename=\"bad.txt\"\r\n"
+                + "Content-Type: text/plain\r\n\r\n"
+                + "hello\r\n"
+                + "--" + boundary + "\r\n"
+                + "Content-Disposition: form-data; name=\"folder\"\r\n\r\n"
+                + "savora/dishes\r\n"
+                + "--" + boundary + "--\r\n";
+
+        HttpResponse<String> bareUpload = client.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/admin/upload-image"))
+                        .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                        .POST(HttpRequest.BodyPublishers.ofString(multipartPayload))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString()
+        );
+        assertEquals(403, bareUpload.statusCode());
+        assertTrue(bareUpload.body().contains("CSRF"));
+
+        // Recover via /api/auth/csrf and retry multipart upload -> passes CSRF and reaches 400 validation
+        HttpResponse<String> refreshCsrf = client.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/csrf")).GET().build(),
+                HttpResponse.BodyHandlers.ofString()
+        );
+        assertEquals(200, refreshCsrf.statusCode());
+        String refreshedToken = cookies.getCookieStore().get(loginUri).stream()
+                .filter(c -> "XSRF-TOKEN".equals(c.getName()))
+                .findFirst().map(HttpCookie::getValue).orElse("");
+        assertFalse(refreshedToken.isBlank());
+
+        HttpResponse<String> recoveredUpload = client.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/admin/upload-image"))
+                        .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                        .header("X-XSRF-TOKEN", refreshedToken)
+                        .POST(HttpRequest.BodyPublishers.ofString(multipartPayload))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString()
+        );
+        assertEquals(400, recoveredUpload.statusCode());
+        assertTrue(recoveredUpload.body().contains("Unsupported image extension"));
+    }
 }

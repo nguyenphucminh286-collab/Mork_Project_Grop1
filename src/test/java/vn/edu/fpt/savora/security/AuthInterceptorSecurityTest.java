@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -347,5 +348,38 @@ class AuthInterceptorSecurityTest {
             reset.setPasswordHash(origPasswordHash);
             userRepository.saveAndFlush(reset);
         }
+    }
+
+    @Test
+    void adminDashboardAndUploadSupportCsrfRecovery() throws Exception {
+        MockHttpSession adminSession = sessionForEmail("admin@savora.vn", 1, "ADMIN");
+
+        MvcResult dashRes = securedMockMvc.perform(get("/admin/dashboard").session(adminSession))
+                .andExpect(status().isOk())
+                .andReturn();
+        String dashHtml = dashRes.getResponse().getContentAsString();
+        assertTrue(dashHtml.contains("<meta name=\"_csrf\" content=\""), "Admin dashboard must expose meta _csrf");
+        assertTrue(dashHtml.contains("/assets/js/common/api.js?v=9"));
+        assertTrue(dashHtml.contains("/assets/js/admin/admin.js?v=22"));
+
+        MockMultipartFile dummyFile = new MockMultipartFile(
+                "file", "bad.txt", "text/plain", "not-an-image".getBytes());
+
+        // Missing CSRF token -> 403 CSRF
+        securedMockMvc.perform(multipart("/api/admin/upload-image")
+                        .file(dummyFile)
+                        .param("folder", "savora/dishes")
+                        .session(adminSession))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("CSRF")));
+
+        // Valid CSRF token -> passes CsrfFilter and reaches controller validation (400 on bad.txt)
+        securedMockMvc.perform(multipart("/api/admin/upload-image")
+                        .file(dummyFile)
+                        .param("folder", "savora/dishes")
+                        .with(csrf())
+                        .session(adminSession))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Unsupported image extension")));
     }
 }
